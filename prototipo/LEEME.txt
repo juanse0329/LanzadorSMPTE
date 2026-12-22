@@ -1,0 +1,37 @@
+LANZADOR SMPTE PARA RESOLUME ARENA (prototipo)
+
+INSTALAR
+1. Instala Python 3 de 64 bits desde python.org y marca "Add to PATH".
+2. Descomprime esta carpeta y abre INICIAR.bat. La primera vez necesita internet.
+3. En Arena (7.8 o superior): Preferences > Webserver > activar. Puerto 8080.
+
+CONFIGURAR
+1. Elige la tarjeta Waves SoundGrid (ASIO), el canal del SMPTE y "Usar esta entrada".
+2. En Arena, ponle un nombre distinto a cada video, columna y grupo que vayas a lanzar.
+3. "Agregar cue": hora de inicio, hora final y qué lanza (uno o varios).
+4. Pulsa el botón BLOQUEADO para pasarlo a AUTOMÁTICO.
+
+PROBAR CON EL SIMULADOR
+A. Solo la app: entrada "Simulador SMPTE", sin salida. Lanza, pero Arena no recibe timecode.
+B. App y Arena: entrada "Simulador SMPTE" y salida a la tarjeta.
+C. Recorrido completo: entrada Y salida en la tarjeta. La app lee lo que vuelve por la red.
+En B y C, la salida del computador debe volver a la entrada que escucha Arena.
+Haz ese ruteo en SuperRack, eMotion LV1 o SoundGrid Studio.
+En Arena, elige esa entrada y los mismos cuadros por segundo.
+CUIDADO: el SMPTE suena muy fuerte. No envíes ese canal a los parlantes.
+Corta el simulador antes de recibir el SMPTE real.
+
+QUÉ HACE SI ALGO FALLA
+- Se corta el SMPTE: no lanza ni detiene nada.
+- Vuelve en la misma canción: no relanza.
+- Vuelve más de 2 segundos atrás: relanza solo lo que ya no esté activo.
+- Entra a mitad de canción: lanza el cue de esa hora.
+- Hora sin cue: no hace nada.
+- Falta el video o hay nombres repetidos que no puede distinguir: no lanza y avisa en rojo.
+- BLOQUEADO: nada sale solo. "Lanzar" sigue funcionando a mano.
+- Pasar a AUTOMÁTICO en plena canción no lanza esa canción; usa "Lanzar".
+
+LÍMITES
+- Solo ve los videos del deck activo en Arena.
+- Si reemplazas un video por otro con otro nombre, edita el cue.
+- Los cues se guardan en show.json; la versión previa queda en show.anterior.json.

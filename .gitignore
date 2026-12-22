@@ -1,0 +1,6 @@
+bin/
+obj/
+.vs/
+.venv/
+__pycache__/
+show*.json

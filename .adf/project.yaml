@@ -1,0 +1,9 @@
+schema_version: 1
+project_id: lanzador-smpte
+framework:
+  name: AI Development Framework
+  repository: Andres0203/AI-Development-Framework
+  version: candidate
+  ref: 962a22a1bc8ae5b1ec8ea7ddd63c0616ffd9da9b
+  entrypoint: ENTRYPOINT.md
+  update_policy: manual

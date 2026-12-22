@@ -1,0 +1,40 @@
+# Requisitos
+| ID | Requisito | Se acepta cuando |
+|---|---|---|
+| R1 | SMPTE sin caídas | 2 horas continuas con la composición real abierta y 0 pérdidas causadas por la app |
+| R2 | Aplicación nativa | Se instala y abre con doble clic, sin Python, navegador ni consola |
+| R3 | Volumen del emulador | Control en dB y silencio, sin cortar el timecode. Arranca en un nivel moderado |
+| R4 | Más acciones | Se elige tipo de acción, luego elemento y luego valor. Ver catálogo |
+| R5 | Vista compacta | Siempre visible abajo a la derecha: timecode, canción, cue actual, siguiente, cuenta regresiva y AUTO/BLOQUEADO |
+| R6 | Integración visual con Arena | La vista compacta se acopla al área elegida sobre Arena, la sigue al moverse y se oculta al minimizarla |
+| R7 | Cues por canción | Canción con nombre, color, inicio y fin; contiene varios cues y se puede plegar, mover, duplicar y desactivar |
+| R8 | Conservar lo existente | Importa los cues del prototipo y mantiene lanzamiento por nombre, bloqueo y reglas de contingencia |
+
+### Catálogo de acciones propuesto
+
+| Elemento | Acciones |
+|---|---|
+| Video | Lanzar, seleccionar, opacidad, velocidad, vaciar el espacio* |
+| Columna | Lanzar, seleccionar |
+| Capa | Limpiar (quitar lo que suena), opacidad, master, bypass, solo, duración de transición |
+| Grupo | Lanzar columna, limpiar, opacidad, master, velocidad, bypass, solo |
+| Deck | Cambiar de deck |
+| Composición | Apagar todo, opacidad, master, velocidad, tempo |
+| Efectos | Activar o desactivar, cambiar un parámetro |
+| App | Esperar un tiempo, ejecutar otro cue, bloquear el automático |
+
+\* Vaciar un espacio borra contenido de la composición. Se propone dejarlo fuera de los cues automáticos, igual que cualquier acción de eliminar.
+
+Los valores podrán cambiar de golpe o en un tiempo definido (fade).
+
+### Reglas de tiempo
+- Cada cue guarda su hora relativa al inicio de la canción. La pantalla muestra también el SMPTE completo.
+- Al mover el inicio de una canción, todos sus cues se mueven igual.
+- El desfase SMPTE de cada clip se configura en Arena. La app no lo cambia y debe avisarlo al mover una canción.
+
+### Entrada a mitad de canción
+Se reconstruye el estado que debería haber en ese punto:
+- Por cada elemento y propiedad, vale la última acción anterior a esa hora.
+- Un fade ya terminado aplica su valor final; uno en curso continúa desde el valor que corresponde.
+- No se relanza lo que ya está activo.
+- No se repiten acciones pasadas intermedias.

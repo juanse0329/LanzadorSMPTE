@@ -1,0 +1,64 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lanzador SMPTE</title>
+<style>
+:root{--bg:#14171a;--p:#1d2125;--l:#343a40;--t:#eceff1;--m:#a0a9b0;--g:#5fd38a;--a:#f2b84b;--r:#ff7b6e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.45 "Segoe UI",system-ui,sans-serif}
+button,input,select{font:inherit;color:inherit;background:#292f34;border:1px solid var(--l);border-radius:6px;padding:8px 12px;min-width:0}
+button{cursor:pointer}button:hover{border-color:var(--m)}:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+header{position:sticky;top:0;z-index:1;background:var(--p);border-bottom:1px solid var(--l);padding:14px 20px;display:flex;gap:12px 32px;align-items:center;flex-wrap:wrap}
+#tc{font:600 56px/1 Consolas,ui-monospace,monospace;font-variant-numeric:tabular-nums}.lost #tc{color:var(--m)}
+#arm{font-size:20px;font-weight:600;padding:14px 22px;margin-left:auto;min-width:250px}#arm.on{background:var(--g);color:#10281a;border-color:var(--g)}#arm.off{background:var(--a);color:#2d2005;border-color:var(--a)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 370px;gap:28px;padding:20px;max-width:1500px;margin:auto}@media(max-width:1000px){main{grid-template-columns:minmax(0,1fr)}}
+h2{font-size:18px;margin:0 0 10px}.m{color:var(--m)}.r{color:var(--r)}.g{color:var(--g)}.a{color:var(--a)}small{font-size:14px}
+.cue{display:grid;grid-template-columns:130px minmax(0,1fr) auto;gap:4px 16px;padding:12px;border-bottom:1px solid var(--l);align-items:center}.cue.now{background:#1d3427}.cue b{font-size:18px}
+.cue .h{font:600 17px Consolas,monospace}.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+section{margin-bottom:28px}label{display:block;margin:10px 0 4px;color:var(--m);font-size:14px}aside input,aside select{width:100%}
+form.box{background:var(--p);border:1px solid var(--l);border-radius:8px;padding:16px;margin:12px 0}.f{display:grid;grid-template-columns:2fr 1fr 1fr;gap:12px}.f input{width:100%}
+.chip{border:1px solid var(--l);border-radius:6px;padding:4px 4px 4px 10px;display:inline-flex;gap:8px;align-items:center}.chip button{padding:0 8px}
+#log{max-height:340px;overflow:auto;font-size:14px}#log div{padding:3px 0}.bar{height:6px;background:#292f34;border-radius:3px;overflow:hidden;margin-top:6px}.bar i{display:block;height:100%;background:var(--g);width:0}
+[hidden]{display:none!important}
+</style></head><body>
+<header id="hd"><div><div id="tc">--:--:--:--</div><small id="sig" class="m"></small></div>
+<div><div id="now"></div><div id="nxt" class="m"></div><small id="last"></small></div><button id="arm"></button></header>
+<main><div>
+<div class="row" style="justify-content:space-between"><h2>Cues</h2><button id="new">Agregar cue</button></div>
+<form class="box" id="ed" hidden><div class="f"><div><label for="en">Nombre de la canción</label><input id="en"></div><div><label for="es">Empieza en</label><input id="es" placeholder="01:00:00:00" required></div><div><label for="ee">Termina en (opcional)</label><input id="ee" placeholder="01:04:00:00"></div></div>
+<label for="ef">Qué lanza</label><div class="row"><input id="ef" placeholder="Buscar por nombre" aria-label="Buscar por nombre"><select id="et" aria-label="Video, columna o grupo" style="flex:1"></select><button type="button" id="ea">Añadir</button></div>
+<div class="row" id="chips" style="margin:10px 0"></div><div class="row"><button>Guardar cue</button><button type="button" id="cap">Usar timecode actual</button><button type="button" id="ex">Cancelar</button><span id="er" class="r" role="alert"></span></div></form>
+<div id="cues"></div></div>
+<aside><section><h2>Entrada de audio</h2><div id="au" class="m"></div><div class="bar"><i id="lv"></i></div>
+<label for="dv">Tarjeta</label><select id="dv"></select><label for="ch">Canal del SMPTE</label><input id="ch" type="number" min="1" value="1"><div class="row" style="margin-top:10px"><button id="du">Usar esta entrada</button><button id="rs">Buscar tarjetas</button></div>
+</section>
+<section><h2>Simulador SMPTE</h2><div id="ou" class="m"></div><label for="do">Enviar el sonido a</label><select id="do"></select><label for="oc">Canal de salida</label><input id="oc" type="number" min="1" value="1"><button id="ous" style="margin-top:10px">Usar esta salida</button>
+<label for="st">Empezar en</label><input id="st" value="01:00:00:00"><label for="sf">Cuadros por segundo (igual que en Arena)</label><select id="sf"><option>24</option><option>25</option><option>29.97</option><option selected>30</option></select><div class="row" style="margin-top:10px"><button id="sg">Reproducir</button><button id="sx">Cortar</button></div><div id="se" class="r" role="alert"></div><p class="a" style="margin:10px 0 0;font-size:14px">El SMPTE es un chillido fuerte. Verifica que ese canal no salga por los parlantes.</p></section>
+<section><h2>Arena</h2><div id="ar"></div><form id="cfg"><label for="ho">IP de Arena</label><input id="ho"><label for="po">Puerto</label><input id="po" type="number"><label for="ms">Señal estable antes de lanzar (milisegundos)</label><input id="ms" type="number" min="100" max="5000"><label for="mx">Duración máxima de un cue sin final (minutos)</label><input id="mx" type="number" min="1"><button style="margin-top:10px">Guardar ajustes</button> <span id="ce" class="r" role="alert"></span></form></section>
+<section><h2>Registro</h2><div id="log"></div></section></aside></main>
+<script>
+const $=i=>document.getElementById(i),K={clip:'Video',column:'Columna',group:'Columna de grupo'};let S={cues:[]},O={items:[],devices:[]},ed=null,sig='',lg='';
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+async function api(p,b){const r=await fetch('/api/'+p,b?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b)}:{});const j=await r.json();if(!r.ok)throw Error(j.error);return j}
+const btn=(x,f)=>{const b=el('button','',x);b.type='button';b.onclick=f;return b};
+function draw(){$('hd').className=S.lost?'lost':'';$('tc').textContent=S.tc||'--:--:--:--';$('sig').textContent=(S.lost?'Sin señal SMPTE':'Señal estable, '+S.fps+' fps')+(S.sim?', SIMULADOR ENCENDIDO':'');$('sig').className=S.lost||S.sim?'a':'g';
+const n=S.cues.find(c=>c.id==S.current),x=S.cues.find(c=>c.id==S.next);$('now').textContent=n?'Ahora: '+n.name:'Fuera de los cues';$('nxt').textContent=x?'Sigue: '+x.name+' en '+(S.left>=60?Math.floor(S.left/60)+' min '+Math.floor(S.left%60)+' s':Math.ceil(S.left)+' s'):'';
+$('last').textContent=S.last?(S.last.bad?'Falló: ':'Último lanzamiento: ')+S.last.name+', '+S.last.t:'';$('last').className=S.last&&S.last.bad?'r':'m';
+$('arm').textContent=S.armed?'AUTOMÁTICO':'BLOQUEADO';$('arm').className=S.armed?'on':'off';$('arm').title=S.armed?'Clic para bloquear':'Clic para activar el lanzamiento automático';
+$('au').textContent=S.audio;$('lv').style.width=Math.min(100,Math.max(0,(20*Math.log10(S.level||1e-5)+60)/60*100))+'%';$('ou').textContent=S.sim?'Reproduciendo. '+S.out:S.out;$('ou').className=S.sim?'a':'m';
+$('ar').textContent=S.arena?'Conectado'+(S.deck?', deck '+S.deck:''):S.arena_error;$('ar').className=S.arena?'g':'r';
+const k=JSON.stringify([S.cues,S.current]);if(k!=sig){sig=k;const b=$('cues');b.replaceChildren();if(!S.cues.length)b.append(el('p','m','Todavía no hay cues. Agrega uno con la hora de cada canción.'));
+for(const c of S.cues){const r=el('div','cue'+(c.id==S.current?' now':'')),h=el('div');h.append(el('div','h',c.start),el('small','m','hasta '+c.until));const d=el('div');d.append(el('b','',c.name));for(const t of c.targets){const q=el('div',t.why?'r':'m',K[t.kind]+' «'+t.name+'»: '+(t.why?t.why+', no se lanzará':t.where+(t.on?', activo':'')));q.style.fontSize='14px';d.append(q)}
+const a=el('div','row');a.append(btn('Lanzar',()=>api('launch',{id:c.id})),btn('Editar',()=>open_(c)),btn('Borrar',()=>confirm('¿Borrar el cue «'+c.name+'»?')&&api('delete',{id:c.id})));r.append(h,d,a);b.append(r)}}
+const l=JSON.stringify(S.logs);if(l!=lg){lg=l;$('log').replaceChildren(...S.logs.map(e=>el('div',{error:'r',aviso:'a',ok:'g'}[e.level]||'m',e.t+'  '+e.text)))}}
+let down=0;async function loop(){try{S=await api('state');down=0;draw()}catch(e){if(++down>5){$('sig').textContent='El programa se cerró. Ábrelo de nuevo con INICIAR.bat';$('sig').className='r'}}setTimeout(loop,100)}
+async function opts(first){O=await api('options');const d=$('dv'),v=d.value;d.replaceChildren(...O.devices.map((x,i)=>{const o=el('option','',x.name+' ('+x.api+')');o.value=i;return o}));const s=O.settings;
+const u=$('do'),w=u.value;u.replaceChildren(el('option','','Solo dentro de la app'),...O.outputs.map((x,i)=>{const o=el('option','',x.name+' ('+x.api+')');o.value=i;return o}));u.options[0].value='';if(first&&s.out){$('oc').value=s.out.channel;const i=O.outputs.findIndex(x=>x.name==s.out.name&&x.api==s.out.api);if(i>=0)u.value=i}else if(w)u.value=w;
+if(first){$('ho').value=s.arena_host;$('po').value=s.arena_port;$('ms').value=s.stable_ms;$('mx').value=s.max_minutes;if(s.device){$('ch').value=s.device.channel;const i=O.devices.findIndex(x=>x.name==s.device.name&&x.api==s.device.api);if(i>=0)d.value=i}}else if(v)d.value=v;fill()}
+function fill(){const q=$('ef').value.toLowerCase(),s=$('et');s.replaceChildren();for(const k in K){const g=el('optgroup');g.label=K[k];O.items.forEach((x,i)=>{if(x.kind==k&&(x.name+x.where).toLowerCase().includes(q)){const o=el('option','',x.name+' ('+x.where+')');o.value=i;g.append(o)}});if(g.children.length)s.append(g)}if(!s.children.length)s.append(el('option','',S.arena?'Sin resultados':'Conecta Arena para ver los videos'))}
+function chips(){$('chips').replaceChildren(...ed.targets.map((t,i)=>{const c=el('span','chip',K[t.kind]+': '+t.name),b=btn('×',()=>{ed.targets.splice(i,1);chips()});b.setAttribute('aria-label','Quitar '+t.name);c.append(b);return c}))}
+function open_(c){ed=c?{id:c.id,targets:c.targets.slice()}:{targets:[]};$('en').value=c?c.name:'';$('es').value=c?c.start:'';$('ee').value=c?c.end:'';$('er').textContent='';$('ed').hidden=false;chips();opts();$('en').focus();$('ed').scrollIntoView({block:'center'})}
+$('new').onclick=()=>open_();$('ex').onclick=()=>$('ed').hidden=true;$('ef').oninput=fill;$('cap').onclick=()=>{if(S.tc)$('es').value=S.tc};
+$('ea').onclick=()=>{const x=O.items[$('et').value];if(x){ed.targets.push(x);chips()}};
+$('ed').onsubmit=async e=>{e.preventDefault();try{await api('cue',{id:ed.id,name:$('en').value,start:$('es').value,end:$('ee').value,targets:ed.targets});$('ed').hidden=true}catch(x){$('er').textContent=x.message}};
+$('arm').onclick=()=>api('arm',{on:!S.armed});$('du').onclick=()=>{const d=O.devices[$('dv').value];if(d)api('device',{name:d.name,api:d.api,channel:$('ch').value})};$('rs').onclick=async()=>{await api('rescan',{});setTimeout(opts,1500)};
+$('ous').onclick=()=>{const d=O.outputs[$('do').value]||{};api('out',{name:d.name,api:d.api,channel:$('oc').value})};$('sg').onclick=()=>api('sim',{tc:$('st').value,fps:$('sf').value}).then(()=>$('se').textContent='',x=>$('se').textContent=x.message);$('sx').onclick=()=>api('sim',{});
+$('cfg').onsubmit=async e=>{e.preventDefault();try{await api('settings',{arena_host:$('ho').value,arena_port:$('po').value,stable_ms:$('ms').value,max_minutes:$('mx').value});$('ce').textContent='';opts()}catch(x){$('ce').textContent=x.message}};
+opts(true);setTimeout(()=>opts(true),1500);loop();
+</script></body></html>

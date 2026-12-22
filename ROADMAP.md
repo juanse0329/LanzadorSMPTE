@@ -1,0 +1,22 @@
+# Entregas
+| Entrega | Contenido | Depende de |
+|---|---|---|
+| 1. Base confiable | App nativa, SMPTE estable, volumen, lanzamientos actuales, importar cues | Aprobación, E1 y E2 |
+| 2. Canciones y acciones | Cues agrupados y catálogo de acciones | Entrega 1, E3 |
+| 3. Vista compacta | Ventana pequeña siempre visible y acople sobre Arena | Entrega 1, E4 |
+| 4. Listo para show | Instalador, prueba de resistencia y ensayo real | Entregas 1 a 3 |
+
+### Puertas, entrega 1
+| Puerta | Aplica | Responsable | Estado |
+|---|---|---|---|
+| G0 alcance | Sí | Product Owner | Orden aprobado en D003 |
+| G1 requisitos | Sí | Product Owner | R1, R2, R3 y R8 por confirmar al iniciar |
+| G2 viabilidad | Sí | Implementador | E1 y E2 pendientes con equipo real |
+| G3 diseño | Sí, hay interfaz | Product Owner | Pendiente |
+| G4 implementación | Sí | Implementador | Sin iniciar |
+| G5 verificación | Sí | Implementador | Sin iniciar |
+| G6 auditoría | Recomendada | Revisor independiente | Por decidir |
+| G7 validación | Sí | Product Owner | Prueba de 2 horas y ensayo |
+| G8 aceptación | Sí | Product Owner | Pendiente |
+
+Las puertas de las entregas 2 a 4 se registran al planear cada una.
