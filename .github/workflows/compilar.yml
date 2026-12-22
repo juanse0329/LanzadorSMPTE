@@ -1,0 +1,38 @@
+name: Compilar
+on:
+  push:
+    branches: ["entrega-*"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Probar el núcleo
+        run: dotnet run --project tests/Pruebas -c Release -- 60
+      - name: Crear el programa
+        run: >
+          dotnet publish src/App -c Release -r win-x64 --self-contained -o salida
+          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
+          -p:EnableCompressionInSingleFile=true -p:DebugType=none
+      - name: Abrir el programa y capturar sus ventanas
+        shell: pwsh
+        run: |
+          $arena = Start-Process dotnet -ArgumentList "tests/Pruebas/bin/Release/net10.0/Pruebas.dll","--servir","18090" -PassThru
+          mkdir demo | Out-Null; Copy-Item tests/demo.json demo/show.json
+          $p = Start-Process salida/LanzadorSMPTE.exe -ArgumentList "--carpeta","$pwd\demo","--capturas","$pwd\capturas" -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "No cerró a tiempo" }
+          $arena.Kill()
+          Get-ChildItem capturas; Get-Content capturas/registro.txt
+          if (Test-Path capturas/error.txt) { Get-Content capturas/error.txt; exit 1 }
+          if (-not (Test-Path capturas/editor.png)) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with: { name: LanzadorSMPTE, path: salida/LanzadorSMPTE.exe, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas, path: capturas }

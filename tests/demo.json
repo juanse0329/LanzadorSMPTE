@@ -1,0 +1,5 @@
+{"version":1,"arenaHost":"127.0.0.1","arenaPuerto":18090,"entrada":{"api":"SIM","nombre":"Simulador SMPTE (sin tarjeta)","canal":1},
+ "cues":[
+  {"id":"a","name":"Canción de prueba 1","start":"01:00:00:00","end":"01:03:30:00","targets":[{"kind":"clip","name":"Olas azules","parent":"","id":1001},{"kind":"group","name":"Intro","parent":"Pantallas","id":50}]},
+  {"id":"b","name":"Canción de prueba 2","start":"01:04:00:00","targets":[{"kind":"column","name":"Luces rojas","parent":"","id":13}]},
+  {"id":"c","name":"Canción de prueba 3","start":"02:00:00:00","targets":[{"kind":"clip","name":"Video que ya no existe","parent":"","id":9}]}]}
