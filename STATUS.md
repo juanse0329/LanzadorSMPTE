@@ -1,6 +1,6 @@
 # Estado: 2026-12-22
-- Fase: preparación del proyecto (B10).
-- Entrega vigente: 1, estado PROPOSED. Sin código nuevo.
-- Bloqueo: falta la autorización del Product Owner para la entrega 1.
-- Última decisión: D005 aprobada.
-- Próxima acción: autorizar la entrega 1.
+- Fase: implementación.
+- Entrega vigente: 1, estado IN_REVIEW en la rama `entrega-1`.
+- Bloqueo: ninguno.
+- Última decisión: D007, autorizada la entrega 1.
+- Próxima acción: prueba del Product Owner con Arena y SoundGrid reales (docs/VALIDATION.md).

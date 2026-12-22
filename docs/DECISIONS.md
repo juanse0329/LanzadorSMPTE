@@ -9,3 +9,4 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D004 | Repositorio privado del proyecto | APPROVED |
 | D005 | Hora relativa por cue, mostrando también el SMPTE completo | APPROVED |
 | D006 | Al entrar a mitad de canción, dejar todo como debería estar en ese punto | APPROVED |
+| D007 | Autorizada la implementación de la entrega 1 | APPROVED |
