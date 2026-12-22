@@ -29,6 +29,11 @@ jobs:
           if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "No cerró a tiempo" }
           $arena.Kill()
           Get-ChildItem capturas; Get-Content capturas/registro.txt
+          # las capturas (datos ficticios) también salen en el registro, para revisarlas sin descargar nada
+          foreach ($f in Get-ChildItem capturas/*.png) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f))
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Host "IMG|$($f.BaseName)|$($b.Substring($i, [Math]::Min(4000, $b.Length - $i)))" }
+          }
           if (Test-Path capturas/error.txt) { Get-Content capturas/error.txt; exit 1 }
           if (-not (Test-Path capturas/editor.png)) { exit 1 }
       - uses: actions/upload-artifact@v4
