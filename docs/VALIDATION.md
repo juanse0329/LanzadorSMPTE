@@ -15,7 +15,14 @@ Viable. Puntos por comprobar con el equipo real:
 ## Pendiente en la entrega 1, con equipo real
 - [ ] ASIO SoundGrid: abrir, leer y no alterar la frecuencia de la red.
 - [ ] App y Arena leyendo la misma entrada a la vez (E2).
-- [ ] VB-CABLE: Arena sincroniza y el volumen y el silencio responden.
-- [ ] Mover un clip antes de su cue y confirmar que se lanza (E3).
-- [ ] Columnas y columnas de grupo.
+- [x] VB-CABLE: Arena sincroniza (Product Owner, 2026-12-22).
+- [ ] Mover un clip antes de su cue (E3). **Falló en la 0.1** con un nombre repetido. Corregido en la 0.2; falta repetirla.
+- [x] Columnas (Product Owner, 2026-12-22). Columnas de grupo sin confirmar.
 - [ ] 2 horas con la composición real, 0 cortes y 0 saltos (R1).
+- [ ] Una canción completa sin saltos de video. **Falló en la 0.1**: 2 o 3 saltos con 0 saltos en el contador, que no medía la salida. En la 0.2 hay más reserva de audio, prioridad alta y un contador de cortes de salida. Causa probable, sin confirmar.
+
+SoundGrid y la prueba de 2 horas quedan pendientes: el Product Owner no tiene equipo ni tiempo por ahora. Siguen siendo condición para usar la app en un show.
+
+## Entrega 2A
+- Compilación 51219551574 en Windows: 95 de 95 pruebas, 60 s de resistencia sin pérdidas, instalación de la 0.2.0 y actualización a una versión de prueba con reinicio. Arena y audio simulados.
+- [ ] Prueba del Product Owner con Arena real.

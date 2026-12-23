@@ -2,7 +2,8 @@
 | Entrega | Contenido | Depende de |
 |---|---|---|
 | 1. Base confiable | App nativa, SMPTE estable, volumen, lanzamientos actuales, importar cues | Aprobación, E1 y E2 |
-| 2. Canciones y acciones | Cues agrupados y catálogo de acciones | Entrega 1, E3 |
+| 2A. Canciones | Canciones con cues de hora relativa, entrada a mitad, instalador y actualización | Entrega 1 |
+| 2B. Acciones | Catálogo de acciones, efectos y Transform | Entrega 2A |
 | 3. Vista compacta | Ventana pequeña siempre visible y acople sobre Arena | Entrega 1, E4 |
 | 4. Listo para show | Instalador, prueba de resistencia y ensayo real | Entregas 1 a 3 |
 
