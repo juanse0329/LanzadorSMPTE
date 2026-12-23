@@ -1,24 +1,6 @@
 <Application x:Class="LanzadorSmpte.App" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" ThemeMode="Dark" ShutdownMode="OnMainWindowClose">
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" ShutdownMode="OnMainWindowClose">
   <Application.Resources>
-    <SolidColorBrush x:Key="Fondo" Color="#14171A"/>
-    <SolidColorBrush x:Key="Panel" Color="#1D2125"/>
-    <SolidColorBrush x:Key="Linea" Color="#343A40"/>
-    <SolidColorBrush x:Key="Texto" Color="#ECEFF1"/>
-    <SolidColorBrush x:Key="Suave" Color="#A0A9B0"/>
-    <SolidColorBrush x:Key="Bien" Color="#5FD38A"/>
-    <SolidColorBrush x:Key="Aviso" Color="#F2B84B"/>
-    <SolidColorBrush x:Key="Falla" Color="#FF7B6E"/>
-    <SolidColorBrush x:Key="Actual" Color="#1D3427"/>
-    <Style x:Key="Etiqueta" TargetType="TextBlock">
-      <Setter Property="Foreground" Value="{StaticResource Suave}"/>
-      <Setter Property="Margin" Value="0,12,0,4"/>
-      <Setter Property="TextWrapping" Value="Wrap"/>
-    </Style>
-    <Style x:Key="Titulo" TargetType="TextBlock">
-      <Setter Property="FontSize" Value="18"/>
-      <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
+    <ResourceDictionary><ResourceDictionary.MergedDictionaries><ResourceDictionary Source="Tema.xaml"/></ResourceDictionary.MergedDictionaries></ResourceDictionary>
   </Application.Resources>
 </Application>

@@ -122,14 +122,28 @@ internal static class Capturas
             can.Close();
             // la animación: a la mitad de un cue de 4 segundos el verde va por la mitad
             audio.Reproducir(Tc.Parse("01:59:59:00"), 30);
-            await Task.Delay(3000);
             v.Pestanas.SelectedIndex = 0;
+            (v.MinWidth, v.MinHeight) = (1360, 840);      // tamaño normal, aunque la pantalla de la prueba sea menor
+            await Task.Delay(3000);
             Foto(v.Vista!, "vista-llenando");
             Foto(v, "llenando");
             c.PonerAutomatico(false);
             audio.Reproducir(Tc.Parse("02:00:00:00"), 30);
             await Task.Delay(6000);
             Foto(v.Vista!, "vista-bloqueada");
+            v.Oscurecer(true);
+            await Task.Delay(300);
+            Foto(v, "oscura");
+            var av = new AvisoVentana("¿Guardar los cambios?", "La escena «Show de prueba» tiene cambios sin guardar. Si no los guardas, volverá a como estaba la última vez.", true, "Cancelar", "No guardar", "Guardar") { Owner = v };
+            av.Show();
+            await Task.Delay(400);
+            Foto(av, "aviso");
+            av.Close();
+            v.Oscurecer(false);
+            v.ReproducirIntro(t => c.Anotar(Nivel.Info, "Intro: " + t));
+            await Task.Delay(1800);
+            Foto(v, "intro");
+            await Task.Delay(4500);
             audio.Cortar();
             await Task.Delay(11500);
             Foto(v.Vista!, "vista-general");

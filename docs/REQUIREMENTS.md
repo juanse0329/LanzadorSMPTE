@@ -65,3 +65,8 @@ Una acción ya cargada se puede abrir, cambiar y guardar en su mismo lugar, sin 
 - **Escenas:** se guardan a mano (0.5.0). Lo no guardado queda en una copia de trabajo, para no perderlo si el computador se apaga. Al cambiar de escena los controles vuelven a su original y no se lanza nada.
 - **Cerrar el video al terminar:** ocurre al salir de la canción o al devolverla antes de su cue. Si se pierde la señal, a los 5 segundos (0.5.0); si vuelve en el mismo punto, se lanza de nuevo. Si la canción que sigue ocupa esa capa, o ya la reemplazó otro video, no se toca.
 - **Vista acoplada:** sigue la esquina inferior derecha de Arena, se esconde al minimizarla o al pasar a otro programa y no toma el teclado. Suelta, queda fija siempre visible. No es un panel dentro de Arena: tapa lo que tenga debajo.
+
+### CueLine (0.6.0)
+- **Línea gráfica:** colores, tipografías y movimientos de la guía, definidos en `src/App/Tema.xaml` y `Efectos.cs`. Tipografías incluidas en el programa (licencia OFL). Logo vectorial en `docs/cueline.svg`.
+- **Avisos propios:** al salir de una escena con cambios se elige Guardar, No guardar o Cancelar. Esc cancela.
+- **Entrada:** si Windows no puede reproducir el video, la app sigue sin él.

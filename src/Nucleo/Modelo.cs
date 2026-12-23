@@ -53,10 +53,10 @@ public sealed record Cue
     public bool Activo { get; init; } = true;
     public List<Destino> Targets { get; init; } = [];
 
-    /// <summary>Lo que tarda en completarse: su transición más larga, contando las esperas. Medio segundo si es inmediato.</summary>
+    /// <summary>Lo que tarda en completarse: su transición más larga, contando las esperas. Un segundo si es inmediato.</summary>
     public double Dura(Func<string, Cue?> buscar)
     {
-        double espera = 0, total = 0.5;
+        double espera = 0, total = 1;
         foreach (var d in Targets)
         {
             if (d.Accion == "esperar") espera += d.Segundos;

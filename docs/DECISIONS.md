@@ -26,3 +26,7 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D021 | La vista acoplada no se arrastra; para moverla se desacopla | APPROVED |
 | D022 | La canción que suena se despliega y sube; a los 10 segundos sin reloj vuelve la vista general como estaba | APPROVED |
 | D023 | El cue se llena de izquierda a derecha en lo que dure su cambio, mínimo 0,5 s. Amarillo si estaba bloqueado | APPROVED |
+| D024 | La app se llama CueLine y sigue su guía de línea gráfica. El repositorio, el identificador de instalación y la carpeta de datos no cambian, para conservar actualizaciones y escenas | APPROVED |
+| D025 | Precisiones a la guía: el borde de cada canción conserva su color; reloj blanco en la ventana y verde en la vista; sin señal en gris, rojo solo para fallas; brillo solo en reloj, botón AUTOMÁTICO y destello del cue | APPROVED |
+| D026 | Llenado mínimo de un cue: 1 segundo. Reemplaza los 0,5 s de D023 | APPROVED |
+| D027 | Animación de entrada a 1,5x. La app ya trabaja debajo; se cierra con clic, tecla, al terminar o si llega SMPTE | APPROVED |

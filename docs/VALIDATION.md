@@ -42,3 +42,8 @@ SoundGrid y la prueba de 2 horas quedan pendientes: el Product Owner no tiene eq
 ## 0.5.0
 - 158 de 158 pruebas en Windows y revisión visual de la animación, el bloqueo, las pestañas y la vista general.
 - [ ] Con Arena real: todo lo anterior.
+
+## 0.6.0
+- 158 de 158 pruebas en Windows, 60 s sin pérdidas, actualización real de la 0.5.0 publicada a la 0.6.0, y revisión visual contra los previews aprobados. Arena y audio simulados.
+- La prueba de resistencia falló una vez por leer el tiempo dos veces; se corrigió la prueba, con el mismo límite.
+- [ ] En el equipo del Product Owner: apariencia, animación de entrada y avisos.

@@ -1,8 +1,8 @@
 <UserControl x:Class="LanzadorSmpte.PanelEntrada" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{StaticResource Texto}">
-          <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
+          <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel><Border Style="{StaticResource Tarjeta}"><StackPanel>
             <TextBlock x:Name="EstadoEntrada" TextWrapping="Wrap"/>
-            <ProgressBar x:Name="NivelEntrada" Height="6" Margin="0,8,0,0" Maximum="60" AutomationProperties.Name="Nivel de entrada"/>
+            <ProgressBar x:Name="NivelEntrada" Margin="0,10,0,0" Maximum="60" AutomationProperties.Name="Nivel de entrada"/>
             <TextBlock Text="Tarjeta" Style="{StaticResource Etiqueta}"/>
             <ComboBox x:Name="Entradas" HorizontalAlignment="Stretch" AutomationProperties.Name="Tarjeta de entrada"/>
             <TextBlock Text="Canal del SMPTE" Style="{StaticResource Etiqueta}"/>
@@ -12,8 +12,9 @@
               <Button Content="Buscar tarjetas" Click="AlBuscar" Margin="0,0,0,8"/>
             </WrapPanel>
             <TextBlock x:Name="FallaEntrada" Foreground="{StaticResource Falla}" TextWrapping="Wrap"/>
-            <TextBlock Text="Estabilidad" Style="{StaticResource Titulo}" Margin="0,20,0,6"/>
-            <TextBlock x:Name="Estabilidad" TextWrapping="Wrap"/>
+            </StackPanel></Border><Border Style="{StaticResource Tarjeta}" Margin="0,12,0,0"><StackPanel>
+            <TextBlock Text="Estabilidad" Style="{StaticResource Titulo}" Margin="0,0,0,6"/>
+            <TextBlock x:Name="Estabilidad" TextWrapping="Wrap" LineHeight="22"/>
             <Button Content="Empezar a contar de nuevo" Click="AlContar" Margin="0,10,0,0"/>
-          </StackPanel></ScrollViewer>
+          </StackPanel></Border></StackPanel></ScrollViewer>
 </UserControl>

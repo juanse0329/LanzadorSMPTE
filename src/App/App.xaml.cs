@@ -35,7 +35,7 @@ public partial class App : Application
         _unica = new Mutex(true, "LanzadorSMPTE-" + carpeta.ToLowerInvariant().Replace('\\', '/'), out bool primera);
         if (!primera)
         {
-            MessageBox.Show("El Lanzador SMPTE ya está abierto.", "Lanzador SMPTE");
+            AvisoVentana.Decir(null, "CueLine ya está abierta", "Búscala en la barra de tareas.");
             Shutdown();
             return;
         }
@@ -58,6 +58,7 @@ public partial class App : Application
         MainWindow = v;
         v.Show();
         if (e.Args.Contains("--actualizar-ya")) _ = act.BuscarEInstalar();
+        if (!e.Args.Contains("--capturas") && !e.Args.Contains("--actualizar-ya")) v.ReproducirIntro();
         if (Arg("--capturas") is { } destino) _ = Capturas.Hacer(v, _control, _audio, destino);
     }
 
