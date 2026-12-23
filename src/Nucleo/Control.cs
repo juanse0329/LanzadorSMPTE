@@ -19,6 +19,10 @@ public sealed record Show
     /// <summary>Cuadros por segundo del último SMPTE recibido. Sirve para sumar horas.</summary>
     public int Fps { get; init; } = 30;
     public List<Cancion> Canciones { get; init; } = [];
+    /// <summary>Todas las escenas. Canciones es siempre la de la escena en uso.</summary>
+    public List<Escena> Escenas { get; init; } = [];
+    public string EscenaActual { get; init; } = "";
+    public Vista Vista { get; init; } = new();
 }
 
 public sealed record Nota(DateTime Hora, Nivel Nivel, string Texto);
@@ -38,7 +42,7 @@ public static class Archivo
         var show = JsonSerializer.Deserialize<Show>(texto, Forma) ?? throw new JsonException("El archivo está vacío");
         if (JsonSerializer.Deserialize<ShowViejo>(texto, Forma)?.Cues is { } viejos)
             show = show with { Version = 2, Canciones = [.. show.Canciones, .. viejos.Select(Convertir)] };
-        foreach (var c in show.Canciones) Revisar(c);
+        foreach (var c in show.Canciones.Concat(show.Escenas.SelectMany(e => e.Canciones))) Revisar(c);
         return show;
     }
 
@@ -86,6 +90,7 @@ public sealed class Control : IDisposable
     public Arena Arena { get; }
     public Ejecutor Ejecutor { get; }
     private sealed record Fin(string Cancion, bool Natural);
+    private sealed record Olvido;
     private sealed record Devolucion(bool Pedida, TaskCompletionSource? Lista = null);
     public Simulador Simulador { get; } = new();
     public Show Show { get; private set; } = new();
@@ -109,6 +114,7 @@ public sealed class Control : IDisposable
         _ = Task.Run(AtenderLanzamientos);
         _ = Task.Run(PrepararSiguiente);
         Cargar();
+        Show = Ordenada(Show);
         Aplicar();
         Arena.Conectar(Show.ArenaHost, Show.ArenaPuerto);
     }
@@ -123,7 +129,7 @@ public sealed class Control : IDisposable
                 var s = Archivo.Leer(ruta);
                 if (File.ReadAllText(ruta).Contains("\"cues\"") && !File.ReadAllText(ruta).Contains("\"canciones\""))
                     File.Copy(ruta, Path.Combine(_carpeta, "show-version-0.1.json"), true);
-                Show = s;
+                Show = Ordenada(s);
                 if (ruta != RutaShow) Anotar(Nivel.Aviso, "Se recuperó la copia anterior del show");
                 return;
             }
@@ -133,6 +139,14 @@ public sealed class Control : IDisposable
                 try { File.Copy(ruta, ruta + $".danado-{DateTime.Now:yyyyMMdd-HHmmss}", true); } catch (IOException) { }
             }
         }
+    }
+
+    /// <summary>Mantiene la escena en uso igual a las canciones que se están editando.</summary>
+    private static Show Ordenada(Show s)
+    {
+        var actual = s.Escenas.Find(e => e.Id == s.EscenaActual) ?? new Escena { Id = s.EscenaActual == "" ? Cue.Nuevo() : s.EscenaActual };
+        var nueva = actual with { Canciones = s.Canciones };
+        return s with { EscenaActual = nueva.Id, Escenas = s.Escenas.Exists(e => e.Id == nueva.Id) ? [.. s.Escenas.Select(e => e.Id == nueva.Id ? nueva : e)] : [nueva, .. s.Escenas] };
     }
 
     private void Aplicar()
@@ -153,7 +167,7 @@ public sealed class Control : IDisposable
         lock (_llave)
         {
             var antes = Show;
-            Show = f(Show);
+            Show = Ordenada(f(Show));
             Aplicar();
             if (Show.ArenaHost != antes.ArenaHost || Show.ArenaPuerto != antes.ArenaPuerto)
                 Arena.Conectar(Show.ArenaHost, Show.ArenaPuerto);
@@ -217,12 +231,101 @@ public sealed class Control : IDisposable
 
     public void BorrarCue(string id) => Cambiar(s => s with { Canciones = [.. s.Canciones.Select(c => c with { Cues = [.. c.Cues.Where(q => q.Id != id)] })] });
 
+    public void AlternarCue(string cancion, string id)
+    {
+        lock (_llave)
+            if (LaCancion(cancion).Cues.Find(q => q.Id == id) is { } q)
+            {
+                Cambiar(s => s with { Canciones = [.. s.Canciones.Select(c => c with { Cues = [.. c.Cues.Select(x => x.Id == id ? x with { Activo = !x.Activo } : x)] })] });
+                Anotar(Nivel.Info, $"Cue «{(q.Nombre == "" ? LaCancion(cancion).Nombre : q.Nombre)}» {(q.Activo ? "desactivado" : "activado")}");
+            }
+    }
+
+    // ---------- escenas ----------
+    public Escena Escena => Show.Escenas.First(e => e.Id == Show.EscenaActual);
+
+    private string NombreLibre(string nombre, string? id = null)
+    {
+        nombre = nombre.Trim();
+        if (nombre == "") throw new FormatException("Ponle un nombre a la escena.");
+        if (Show.Escenas.Exists(e => e.Id != id && e.Nombre.Equals(nombre, StringComparison.CurrentCultureIgnoreCase))) throw new FormatException($"Ya hay una escena «{nombre}».");
+        return nombre;
+    }
+
+    private static List<Cancion> Copia(IEnumerable<Cancion> cs) => [.. cs.Select(c => c with { Id = Cue.Nuevo(), Cues = Renombrar(c.Cues) })];
+
+    // los identificadores son nuevos, y los cues que llaman a otro de su canción siguen llamando al correcto
+    private static List<Cue> Renombrar(List<Cue> cues)
+    {
+        var id = cues.ToDictionary(q => q.Id, _ => Cue.Nuevo());
+        return [.. cues.Select(q => q with { Id = id[q.Id], Targets = [.. q.Targets.Select(d => d.Accion == "cue" && id.TryGetValue(d.Texto ?? "", out var n) ? d with { Texto = n } : d)] })];
+    }
+
+    /// <summary>Crea una escena y pasa a ella. Vacía, o como copia de la actual.</summary>
+    public void CrearEscena(string nombre, bool copia)
+    {
+        lock (_llave)
+        {
+            var e = new Escena { Nombre = NombreLibre(nombre), Canciones = copia ? Copia(Show.Canciones) : [], Deck = copia ? Escena.Deck : null };
+            Cambiar(s => s with { Escenas = [.. s.Escenas, e] });
+            Usar(e);
+        }
+    }
+
+    public void LlamarEscena(string id)
+    {
+        lock (_llave)
+            if (id != Show.EscenaActual && Show.Escenas.Find(e => e.Id == id) is { } e) Usar(e);
+    }
+
+    private void Usar(Escena e)
+    {
+        // lo que cambió la escena anterior vuelve a como estaba, y sus videos ya no se cierran solos
+        _ = DevolverControles();
+        _lanzar.Writer.TryWrite(new Olvido());
+        Cambiar(s => s with { EscenaActual = e.Id, Canciones = e.Canciones });
+        Anotar(Nivel.Info, $"Escena en uso: {e.Nombre}");
+        if (e.Deck is { } d) _lanzar.Writer.TryWrite(new Lanzamiento("Escena " + e.Nombre, [new Paso(d, "", 0)], "manual", false));
+        else if (Arena.Actual is { } comp) Aprender(comp);
+    }
+
+    public void NombrarEscena(string nombre)
+    {
+        lock (_llave)
+        {
+            nombre = NombreLibre(nombre, Show.EscenaActual);
+            Cambiar(s => s with { Escenas = [.. s.Escenas.Select(e => e.Id == s.EscenaActual ? e with { Nombre = nombre } : e)] });
+        }
+    }
+
+    /// <summary>Asocia la escena en uso al deck activo de Arena, o la suelta si ya tenía uno.</summary>
+    public void AlternarDeck()
+    {
+        Destino? d = null;
+        if (Escena.Deck is null)
+        {
+            var e = Arena.Actual?.Elementos.FirstOrDefault(x => x.Kind == "deck" && x.Visible == Arena.Actual.Deck) ?? throw new FormatException("Conecta Arena para saber cuál es el deck activo.");
+            d = new Destino { Kind = "deck", Accion = "cambiar", Name = e.Name, Id = e.Id };
+        }
+        Cambiar(s => s with { Escenas = [.. s.Escenas.Select(x => x.Id == s.EscenaActual ? x with { Deck = d } : x)] });
+    }
+
+    public void BorrarEscena(string id)
+    {
+        lock (_llave)
+        {
+            if (id == Show.EscenaActual) throw new FormatException("Esa escena está en uso. Llama otra antes de borrarla.");
+            Cambiar(s => s with { Escenas = [.. s.Escenas.Where(e => e.Id != id)] });
+        }
+    }
+
     public void DuplicarCue(string cancion, Cue q) => GuardarCue(cancion, q with { Id = Cue.Nuevo(), Nombre = (q.Nombre == "" ? "Cue" : q.Nombre) + " (copia)", Activo = false });
 
     /// <summary>Agrega las canciones de un archivo. No reemplaza las que ya existen a la misma hora.</summary>
     public (int Nuevas, int Omitidas) Importar(string ruta)
     {
-        var leidas = Archivo.Leer(ruta).Canciones;
+        var archivo = Archivo.Leer(ruta);
+        var leidas = archivo.Canciones;
         var nuevas = new List<Cancion>();
         lock (_llave)
         {
@@ -231,6 +334,13 @@ public sealed class Control : IDisposable
                 if (horas.Add(Tc.Parse(c.Inicio)))
                     nuevas.Add(c with { Id = Cue.Nuevo(), Cues = [.. c.Cues.Select(q => q with { Id = Cue.Nuevo() })] });
             if (nuevas.Count > 0) Cambiar(s => s with { Canciones = [.. s.Canciones, .. nuevas] });
+        }
+        // las demás escenas del archivo se agregan completas
+        var otras = archivo.Escenas.Where(e => e.Id != archivo.EscenaActual && !Show.Escenas.Exists(x => x.Id == e.Id || x.Nombre == e.Nombre)).ToList();
+        if (otras.Count > 0)
+        {
+            Cambiar(s => s with { Escenas = [.. s.Escenas, .. otras] });
+            Anotar(Nivel.Info, $"Escenas importadas: {string.Join(", ", otras.Select(e => e.Nombre))}");
         }
         if (Arena.Actual is { } comp) Aprender(comp);
         Anotar(Nivel.Info, $"Canciones importadas: {nuevas.Count}. Omitidas por tener la misma hora: {leidas.Count - nuevas.Count}");
@@ -263,6 +373,7 @@ public sealed class Control : IDisposable
         await foreach (var x in _lanzar.Reader.ReadAllAsync(_fin.Token))
         {
             bool auto = Monitor.Con(m => m.Automatico);
+            if (x is Olvido) { Ejecutor.OlvidarCierres(); continue; }
             if (x is Devolucion v)
             {
                 try { if (auto || v.Pedida) await Ejecutor.DevolverTodo(); else Ejecutor.CancelarEsperas(); }
@@ -273,7 +384,15 @@ public sealed class Control : IDisposable
             if (x is Fin f)
             {
                 // bloqueado = nada sale solo, tampoco los valores originales
-                try { if (auto) await (f.Natural ? Ejecutor.Terminar(f.Cancion) : Ejecutor.DevolverTodo()); else Ejecutor.CancelarEsperas(); }
+                try
+                {
+                    if (!auto) { Ejecutor.CancelarEsperas(); continue; }
+                    await (f.Natural ? Ejecutor.Terminar(f.Cancion) : Ejecutor.DevolverTodo());
+                    // si la canción que sigue ya va a ocupar esa capa, no se cierra: así no queda en negro
+                    _lanzar.Reader.TryPeek(out var sigue);
+                    var cierres = Ejecutor.TomarCierres(f.Cancion, sigue is Lanzamiento { Motivo: "automático" } s ? Ejecutor.Capas(s.Pasos) : []);
+                    if (cierres.Count > 0) _ = Ejecutor.Cerrar(cierres);
+                }
                 catch (Exception e) { Anotar(Nivel.Error, $"Al terminar la canción: {e.Message}"); }
                 continue;
             }

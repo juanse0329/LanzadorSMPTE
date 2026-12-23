@@ -1,4 +1,5 @@
 {"version":2,"arenaHost":"127.0.0.1","arenaPuerto":18090,"entrada":{"api":"SIM","nombre":"Simulador SMPTE (sin tarjeta)","canal":1},
+ "escenaActual":"e1","escenas":[{"id":"e1","nombre":"Show de prueba"},{"id":"e2","nombre":"Otro show","canciones":[]}],
  "canciones":[
   {"id":"a","nombre":"Canción de prueba 1","color":"#4DB6E5","inicio":"01:00:00:00","duracion":"00:03:30:00","cues":[
    {"id":"a1","nombre":"Entrada","desfase":"00:00:00:00","targets":[{"kind":"clip","name":"Olas azules","id":1001},{"kind":"group","name":"Intro","parent":"Pantallas","id":50}]},

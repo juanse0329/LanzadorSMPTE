@@ -13,7 +13,10 @@ using Control = LanzadorSmpte.Nucleo.Control;
 namespace LanzadorSmpte;
 
 public sealed record Linea(string Texto, Brush Color);
-public sealed record FilaCue(string Cancion, Cue Cue, string Relativa, string Completa, string Nombre, Linea[] Detalles, Brush Fondo, double Opacidad);
+public sealed record FilaCue(string Cancion, Cue Cue, string Relativa, string Completa, string Nombre, Linea[] Detalles, Brush Fondo, double Opacidad)
+{
+    public string Alternar => Cue.Activo ? "Desactivar" : "Activar";
+}
 public sealed record FilaCancion(Cancion C, Brush Color, string Flecha, string Inicio, string Hasta, string Nombre, Linea Resumen, FilaCue[] Cues, double Opacidad);
 
 public partial class MainWindow : Window
@@ -46,10 +49,12 @@ public partial class MainWindow : Window
         Pintar();
         TextoVersion.Text = $"Lanzador SMPTE {_version.Version}";
         _ = _version.Buscar();
+        Loaded += (_, _) => { if (s.Vista.Abierta) MostrarVista(true); };
+        Closed += (_, _) => _vista?.Close();
     }
 
     // ---------- mostrar ----------
-    private static string Duracion(double s) => s >= 60 ? $"{(int)s / 60} min {(int)s % 60:00} s" : $"{Math.Ceiling(s)} s";
+    public static string Duracion(double s) => s >= 60 ? $"{(int)s / 60} min {(int)s % 60:00} s" : $"{Math.Ceiling(s)} s";
 
     private void Pintar()
     {
@@ -112,6 +117,7 @@ public partial class MainWindow : Window
 
     private void PintarCanciones(EstadoSmpte e, Composicion? comp)
     {
+        NombreEscena.Text = _c.Escena.Nombre;
         Vacio.Visibility = _c.Show.Canciones.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Lista.ItemsSource = _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).ThenBy(c => !c.Activa).Select(c =>
         {
@@ -168,6 +174,7 @@ public partial class MainWindow : Window
         var m = new ContextMenu { PlacementTarget = (UIElement)s, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
         foreach (var (texto, hacer) in opciones)
         {
+            if (texto == "-") { m.Items.Add(new Separator()); continue; }
             var i = new MenuItem { Header = texto };
             i.Click += (_, _) =>
             {
@@ -176,6 +183,49 @@ public partial class MainWindow : Window
             m.Items.Add(i);
         }
         m.IsOpen = true;
+    }
+
+    private void AlAlternarCue(object s, RoutedEventArgs e) => _c.AlternarCue(CueDe(s).Cancion, CueDe(s).Cue.Id);
+
+    private void AlEscenas(object s, RoutedEventArgs e)
+    {
+        var a = _c.Escena;
+        string Cuantas(Escena x) => x.Canciones.Count == 1 ? "1 canción" : $"{x.Canciones.Count} canciones";
+        void Pedir(string titulo, string valor, Action<string> f) => new NombreVentana(titulo, valor, f) { Owner = this }.ShowDialog();
+        var opciones = _c.Show.Escenas.OrderBy(x => x.Nombre).Select(x => ((x.Id == a.Id ? "●  " : "     ") + $"{x.Nombre} ({Cuantas(x)})", (Action)(() => LlamarEscena(x)))).ToList();
+        opciones.Add(("-", () => { }));
+        opciones.Add(("Nueva escena vacía…", () => { if (PuedeCambiar()) Pedir("Nueva escena vacía", "", n => _c.CrearEscena(n, false)); }));
+        opciones.Add(("Guardar esta como otra…", () => { if (PuedeCambiar()) Pedir("Guardar como otra escena", a.Nombre + " (copia)", n => _c.CrearEscena(n, true)); }));
+        opciones.Add(("Cambiar el nombre…", () => Pedir("Nombre de la escena", a.Nombre, _c.NombrarEscena)));
+        opciones.Add((a.Deck is { } d ? $"Dejar de cambiar al deck «{d.Name}» al llamarla" : "Al llamarla, cambiar al deck activo ahora", _c.AlternarDeck));
+        foreach (var x in _c.Show.Escenas.Where(x => x.Id != a.Id).OrderBy(x => x.Nombre))
+            opciones.Add(($"Borrar «{x.Nombre}»", () => { if (Confirmar($"¿Borrar la escena «{x.Nombre}» con {Cuantas(x)}? No se puede deshacer.")) _c.BorrarEscena(x.Id); }));
+        Menu(s, [.. opciones]);
+    }
+
+    private bool PuedeCambiar() => _c.Monitor.Estado().SinSenal || Confirmar("Está llegando SMPTE. Al cambiar de escena, la canción que suena no se lanza sola: se sigue desde el próximo cue. ¿Cambiar de todas formas?");
+
+    private void LlamarEscena(Escena x)
+    {
+        if (x.Id != _c.Escena.Id && PuedeCambiar()) _c.LlamarEscena(x.Id);
+    }
+
+    private VistaVentana? _vista;
+    public VistaVentana? Vista => _vista;
+    private void AlVista(object s, RoutedEventArgs e) => MostrarVista(_vista is null);
+
+    public void MostrarVista(bool si)
+    {
+        if (si == _vista is not null) return;
+        if (si)
+        {
+            _vista = new VistaVentana(_c, this);
+            _vista.Closed += (_, _) => { _vista = null; BotonVista.Content = "Vista acoplada"; };
+            _vista.Show();
+            BotonVista.Content = "Cerrar vista";
+        }
+        else _vista!.Close();
+        _c.Cambiar(h => h with { Vista = h.Vista with { Abierta = si } });
     }
 
     private void AlMasCancion(object s, RoutedEventArgs e)
@@ -191,7 +241,6 @@ public partial class MainWindow : Window
     {
         var f = CueDe(s);
         Menu(s, ("Duplicar", () => _c.DuplicarCue(f.Cancion, f.Cue)),
-            (f.Cue.Activo ? "Desactivar" : "Activar", () => _c.GuardarCue(f.Cancion, f.Cue with { Activo = !f.Cue.Activo })),
             ("Borrar", () => { if (Confirmar($"¿Borrar el cue «{f.Nombre}»?")) _c.BorrarCue(f.Cue.Id); }));
     }
 

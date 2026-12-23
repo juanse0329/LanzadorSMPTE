@@ -273,6 +273,46 @@ using (var falso = new ArenaFalso(puerto))
     await c.Ejecutor.Ejecutar(Lz(false, App("cue", 0, "c1"))); Es(falso.Ordenes.SequenceEqual(["Intro@11"]), "un cue ejecuta otro");
     c.BorrarCue("llama");
 
+    // cerrar el video al terminar
+    int Limpiezas() { lock (falso.Ordenes) return falso.Ordenes.Count(o => o.EndsWith("/clear")); }
+    var conCierre = D("clip", "Cancion B", 21) with { Volver = true };
+    falso.Ordenes.Clear();
+    await c.Ejecutor.Ejecutar(Lz(false, conCierre));
+    Es(c.Ejecutor.TomarCierres("s1", [1]).Count == 0, "no cierra si otro va a ocupar la capa");
+    await c.Ejecutor.Cerrar(c.Ejecutor.TomarCierres("s1", []));
+    Es(falso.Ordenes[^1] == "layers/by-id/1/clear" && c.Ejecutor.TomarCierres("s1", []).Count == 0, "cierra el video al terminar");
+    lock (falso.Ordenes) falso.Capas[1][0].Activo = false;
+    await c.Ejecutor.Ejecutar(Lz(false, conCierre));
+    lock (falso.Ordenes) falso.Capas[1][0].Activo = false;
+    int previas = Limpiezas(); await c.Ejecutor.Cerrar(c.Ejecutor.TomarCierres("s1", []));
+    Es(Limpiezas() == previas, "si ya lo reemplazó otro no limpia la capa");
+    await c.Ejecutor.Ejecutar(Lz(false, conCierre)); await c.Ejecutor.Ejecutar(Lz(true, D("clip", "Cancion A", 13)) with { Atras = true });
+    Es(Limpiezas() == previas + 1, "al devolver la canción cierra el video de un cue posterior");
+
+    // escenas: cada show con sus canciones
+    int mias = c.Show.Canciones.Count; string primera = c.Escena.Id;
+    c.NombrarEscena("Gira"); c.AlternarDeck();
+    Es(c.Escena is { Nombre: "Gira", Deck.Name: "Principal" }, "nombra la escena y le asocia el deck");
+    c.CrearEscena("Boda", false);
+    Es(c.Show.Canciones.Count == 0 && c.Show.Escenas.Count == 2 && c.Escena.Nombre == "Boda", "escena nueva vacía");
+    c.GuardarCancion(new Cancion { Nombre = "Vals", Inicio = "01:00:00", Cues = [new Cue { Targets = [D("clip", "Intro", 11)] }] });
+    Es(Lanza<FormatException>(() => c.CrearEscena("gira", false)) && Lanza<FormatException>(() => c.BorrarEscena(c.Escena.Id)), "ni nombres repetidos ni borrar la que está en uso");
+    falso.Ordenes.Clear();
+    c.LlamarEscena(primera);
+    Es(c.Show.Canciones.Count == mias && c.Show.Canciones.Exists(x => x.Id == ca.Id) && await Hasta(() => falso.Ordenes.Contains("decks/by-id/1/select")), "vuelve a la anterior completa y cambia de deck");
+    Es(Archivo.Leer(c.RutaShow).Escenas.First(e => e.Nombre == "Boda").Canciones[0].Nombre == "Vals", "la otra queda guardada");
+    c.CrearEscena("Gira 2", true);
+    Es(c.Show.Canciones.Count == mias && !c.Show.Canciones.Exists(x => x.Id == ca.Id), "guardar como otra");
+    string gira2 = c.Escena.Id;
+    c.BorrarCancion(c.Show.Canciones[0].Id); c.LlamarEscena(primera); c.BorrarEscena(gira2);
+    Es(c.Show.Canciones.Count == mias && c.Show.Escenas.Count == 2, "cambiar la copia no toca la original");
+    c.AlternarDeck(); Es(c.Escena.Deck is null, "suelta el deck");
+    string respaldo = Path.Combine(carpeta, "respaldo.json"); Archivo.Guardar(respaldo, c.Show);
+    c.BorrarEscena(c.Show.Escenas.First(e => e.Nombre == "Boda").Id); c.Importar(respaldo);
+    Es(c.Show.Escenas.Exists(e => e.Nombre == "Boda" && e.Canciones.Count == 1), "importa las demás escenas de una copia");
+    await Task.Delay(1800);
+    c.AlternarCue(ca.Id, "c1"); Es(!c.BuscarCue("c1")!.Activo, "desactivar rápido"); c.AlternarCue(ca.Id, "c1");
+
     // recorrido completo con el emulador
     lock (falso.Ordenes) { foreach (var k in falso.Capas.SelectMany(x => x).Concat(falso.Columnas)) k.Activo = false; falso.Ordenes.Clear(); }
     c.PonerAutomatico(true);
@@ -296,6 +336,13 @@ using (var falso = new ArenaFalso(puerto))
     Es(await Hasta(() => Val(fx, "opacidad") == 0.25, 3000), "y el cue lo cambia de nuevo a su hora");
     c.Simulador.Iniciar(48000, 30, Tc.Parse("06:00:00:00"));
     Es(await Hasta(() => Val(fx, "opacidad") == 1, 3000), "al saltar a otra hora vuelve al original");
+    // de canción a canción: el video marcado se cierra al salir
+    c.GuardarCue(cb.Id, new Cue { Id = "ci", Desfase = "00:00:01", Targets = [conCierre] });
+    lock (falso.Ordenes) { foreach (var k in falso.Capas.SelectMany(x => x)) k.Activo = false; falso.Ordenes.Clear(); }
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:15"));
+    Es(await Hasta(() => { lock (falso.Ordenes) return falso.Ordenes.Contains("Cancion B@21"); }, 4000), "lanza el marcado");
+    await Task.Delay(700); c.Simulador.Iniciar(48000, 30, Tc.Parse("06:00:00:00"));
+    Es(await Hasta(() => Limpiezas() == 1, 3000), "y lo cierra al salir de la canción");
     c.Simulador.Cortar();
 }
 {
@@ -318,7 +365,7 @@ using (var falso = new ArenaFalso(puerto))
     Directory.CreateDirectory(otra);
     File.Copy(Path.Combine(carpeta, "prototipo.json"), Path.Combine(otra, "show.json"));
     using var c = new Control(otra);
-    Es(c.Show.Canciones.Count == 2 && File.Exists(Path.Combine(otra, "show-version-0.1.json")), "convierte el show de la versión 0.1");
+    Es(c.Show.Canciones.Count == 2 && c.Escena.Canciones.Count == 2 && File.Exists(Path.Combine(otra, "show-version-0.1.json")), "convierte el show de la versión 0.1");
 }
 
 // ---------- volumen ----------

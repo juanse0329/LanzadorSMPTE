@@ -12,6 +12,9 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
     private readonly Dictionary<string, Original> _originales = [];
     private readonly Dictionary<string, CancellationTokenSource> _transiciones = [];
     private CancellationTokenSource _esperas = new();
+    /// <summary>Videos que hay que cerrar al terminar su canción, por capa.</summary>
+    private readonly Dictionary<long, (string Cancion, Destino D)> _cerrar = [];
+    public readonly record struct Cierre(long Capa, Destino D);
 
     private static bool Fallo(Exception e) => e is HttpRequestException or OperationCanceledException or JsonException or IOException or WebSocketException or InvalidOperationException;
 
@@ -23,7 +26,13 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
         if (l.SoloControles) ahora = ahora.FindAll(p => p.D.Accion == "poner");
         if (l.Reconstruir || l.Atras) ahora = Depurar(ahora);
         bool bien = true;
-        if (l.Atras) await Devolver(o => o.Cancion == l.Cancion, [.. ahora.Select(p => Arena.Lugar(null, p.D)!)]);
+        if (l.Atras)
+        {
+            await Devolver(o => o.Cancion == l.Cancion, [.. ahora.Select(p => Arena.Lugar(null, p.D)!)]);
+            // los videos de cues que ahora no han llegado se cierran, salvo que algo vaya a ocupar su capa
+            var capas = Capas(ahora);
+            await Cerrar([.. TomarCierres(l.Cancion, capas)]);
+        }
 
         foreach (var (espera, pasos) in luego)
         {
@@ -39,7 +48,12 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
                 // los lanzamientos seguidos van juntos, para que salgan a la vez
                 int j = i;
                 while (j + 1 < ahora.Count && ahora[j + 1].D.Accion == "lanzar") j++;
-                foreach (var r in await arena.Lanzar([.. ahora.GetRange(i, j - i + 1).Select(p => p.D)])) bien &= Contar(l, r.Destino, r.Bien ? null : r.Texto, r.Texto);
+                foreach (var r in await arena.Lanzar([.. ahora.GetRange(i, j - i + 1).Select(p => p.D)]))
+                {
+                    bien &= Contar(l, r.Destino, r.Bien ? null : r.Texto, r.Texto);
+                    if (!r.Bien || Arena.Buscar(arena.Actual, r.Destino).E is not { Kind: "clip", Capa: { } capa }) continue;
+                    if (r.Destino.Volver && l.Cancion != "") _cerrar[capa] = (l.Cancion, r.Destino); else _cerrar.Remove(capa);
+                }
                 i = j;
                 continue;
             }
@@ -69,9 +83,7 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
         foreach (var cue in l.Pasos.GroupBy(p => p.Cue))
         {
             double espera = 0;
-            // un cue llamado por otro no puede llamar a un tercero: así nunca se forma un círculo
-            foreach (var p in cue.SelectMany(p => p.D is { Accion: "cue" } d
-                         ? (buscarCue(d.Texto ?? "")?.Targets ?? []).Where(t => t.Accion != "cue").Select(t => p with { D = t }) : [p]))
+            foreach (var p in cue.SelectMany(p => Abrir(p.D).Select(d => p with { D = d })))
             {
                 if (p.D.Accion == "esperar") { espera += p.D.Segundos; continue; }
                 double falta = espera - p.Hace;
@@ -82,6 +94,13 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
         }
         return ahora;
     }
+
+    // Un cue llamado por otro no llama a un tercero: así nunca se forma un círculo.
+    private IEnumerable<Destino> Abrir(Destino d, bool deOtro = false) => d.Accion switch
+    {
+        "cue" => deOtro ? [] : (buscarCue(d.Texto ?? "")?.Targets ?? []).SelectMany(t => Abrir(t, true)),
+        _ => [d]
+    };
 
     /// <summary>De varias acciones sobre lo mismo deja solo la última: Arena queda como debería estar.</summary>
     private List<Paso> Depurar(List<Paso> pasos)
@@ -131,6 +150,35 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
     {
         if (d.Kind == "app") return d.Accion == "cue" && buscarCue(d.Texto ?? "") is null ? "ese cue ya no existe" : null;
         return d.Accion == "poner" ? (await Encontrar(d)).Falla : (await arena.Verificar(d)).Falla;
+    }
+
+    /// <summary>Capas que va a ocupar un lanzamiento.</summary>
+    public HashSet<long> Capas(IEnumerable<Paso> pasos) =>
+        [.. pasos.SelectMany(p => Abrir(p.D)).Where(d => d is { Accion: "lanzar", Kind: "clip" }).Select(d => Arena.Buscar(arena.Actual, d).E?.Capa ?? d.Capa ?? -1)];
+
+    /// <summary>Saca de la lista los videos por cerrar de una canción, menos los de capas que se van a ocupar.</summary>
+    public List<Cierre> TomarCierres(string cancion, HashSet<long> ocupadas)
+    {
+        var lista = _cerrar.Where(x => x.Value.Cancion == cancion && !ocupadas.Contains(x.Key)).Select(x => new Cierre(x.Key, x.Value.D)).ToList();
+        foreach (var c in lista) _cerrar.Remove(c.Capa);
+        return lista;
+    }
+
+    /// <summary>Cierra esos videos si siguen activos. Si ya los reemplazó otro, no toca nada.</summary>
+    public async Task Cerrar(IReadOnlyList<Cierre> lista)
+    {
+        foreach (var c in lista)
+        {
+            string? falla;
+            try
+            {
+                var (e, _) = await arena.Verificar(c.D);
+                if (e is not { Activo: true }) continue;
+                falla = await arena.Ordenar($"/composition/layers/by-id/{e.Capa ?? c.Capa}/clear");
+            }
+            catch (Exception x) when (Fallo(x)) { falla = "Arena no responde"; }
+            anotar(falla is null ? Nivel.Bien : Nivel.Error, falla is null ? $"{c.D.Name}: cerrado al terminar" : $"{c.D.Name}: NO se pudo cerrar, {falla}");
+        }
     }
 
     private async Task<string?> Poner(Destino d, string cancion, double segundos)
@@ -184,6 +232,8 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
         await Devolver(o => o.Cancion == cancion && o.Volver, []);
         foreach (var (clave, _) in _originales.Where(x => x.Value.Cancion == cancion).ToArray()) _originales.Remove(clave);
     }
+
+    public void OlvidarCierres() => _cerrar.Clear();
 
     /// <summary>El reloj se detuvo o saltó: todo lo que cambió la app vuelve a como estaba.</summary>
     public Task DevolverTodo() { CancelarEsperas(); return Devolver(_ => true, []); }

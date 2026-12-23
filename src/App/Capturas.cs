@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
@@ -11,6 +13,42 @@ namespace LanzadorSmpte;
 internal static class Capturas
 {
     public static bool Activas { get; private set; }
+
+    [DllImport("user32.dll")] private static extern bool MoveWindow(IntPtr h, int x, int y, int an, int al, bool pintar);
+    [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr h, int como);
+
+    /// <summary>Usa el Bloc de notas en lugar de Arena para comprobar que la vista sigue a otra ventana.</summary>
+    private static async Task ProbarAcople(MainWindow v, Control c)
+    {
+        VistaVentana.Programa = "notepad";
+        using var p = Process.Start("notepad.exe");
+        for (int i = 0; i < 50 && p.MainWindowHandle == 0; i++) { await Task.Delay(100); p.Refresh(); }
+        IntPtr h = p.MainWindowHandle, yo = new System.Windows.Interop.WindowInteropHelper(v.Vista!).Handle;
+        try
+        {
+            if (h == 0) throw new InvalidOperationException("no abrió la ventana de prueba");
+            async Task Lugar(int x, int y, int an, int al)
+            {
+                MoveWindow(h, x, y, an, al, true);
+                await Task.Delay(2600);
+                VistaVentana.GetWindowRect(h, out var a);
+                VistaVentana.GetWindowRect(yo, out var r);
+                int dx = a.Derecha - r.Derecha, dy = a.Abajo - r.Abajo;
+                c.Anotar(Nivel.Info, $"Acople: ventana en {a.Izquierda},{a.Arriba} a {a.Derecha},{a.Abajo}; vista a {dx} y {dy} de la esquina; visible {v.Vista!.IsVisible}");
+                if (dx != c.Show.Vista.Derecha || dy != c.Show.Vista.Abajo) throw new InvalidOperationException($"La vista no siguió a la ventana: {dx}, {dy}");
+            }
+            await Lugar(20, 20, 700, 560);
+            await Lugar(120, 60, 800, 620);
+            ShowWindow(h, 6);
+            await Task.Delay(500);
+            if (v.Vista!.IsVisible) throw new InvalidOperationException("La vista no se escondió al minimizar");
+            ShowWindow(h, 9);
+            await Task.Delay(500);
+            if (!v.Vista!.IsVisible) throw new InvalidOperationException("La vista no volvió al restaurar");
+        }
+        finally { p.Kill(); }
+        await Task.Delay(300);
+    }
 
     public static async Task Hacer(MainWindow v, Control c, ServicioAudio audio, string destino)
     {
@@ -39,6 +77,10 @@ internal static class Capturas
             c.PonerAutomatico(true);
             audio.Reproducir(Tc.Parse("00:59:58:00"), 30);
             await Task.Delay(5000);
+            v.MostrarVista(true);
+            await Task.Delay(600);
+            Foto(v.Vista!, "vista");
+            await ProbarAcople(v, c);
             for (int i = 0; i < 4; i++) { v.Pestanas.SelectedIndex = i; await Task.Delay(400); Foto(v, $"principal-{i + 1}"); }
             var ed = new CueVentana(c, c.Show.Canciones[0].Id, c.Show.Canciones[0].Cues[0]) { Owner = v };
             ed.Show();
@@ -67,6 +109,7 @@ internal static class Capturas
             await Task.Delay(300);
             string final = ed.Elegidos.Items[antes - 1]!.ToString()!;
             if (ed.Elegidos.Items.Count != antes || !final.Contains("80 %")) throw new InvalidOperationException("Editar no reemplazó la acción: " + final);
+            ed.Tipo.SelectedIndex = 2;
             ed.Close();
             var can = new CancionVentana(c, c.Show.Canciones[0]) { Owner = v };
             can.Show();
