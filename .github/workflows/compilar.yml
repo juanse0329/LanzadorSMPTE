@@ -49,6 +49,21 @@ jobs:
             Get-ChildItem "$env:USERPROFILE\Desktop","$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter *.lnk | Where-Object Name -match "CueLine|Lanzador" | ForEach-Object { Write-Host "Acceso directo: $($_.FullName)" }
             Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
             if ($v2 -notlike "$env:VERSION*") { exit 1 }
+            # accesos directos con el nombre y el ícono de antes: al abrir, la app los corrige. Uno ajeno no se toca
+            $sh = New-Object -ComObject WScript.Shell
+            $esc = "$env:USERPROFILE\Desktop"; $barra = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+            mkdir $barra -Force | Out-Null
+            Get-ChildItem $esc -Filter CueLine.lnk | Rename-Item -NewName "CueLine-prueba.lnk"
+            foreach ($a in @("$esc\Lanzador SMPTE.lnk", $exe), @("$barra\Lanzador SMPTE.lnk", $exe), @("$esc\Lanzador SMPTE ajeno.lnk", "$env:WINDIR\notepad.exe")) {
+              $l = $sh.CreateShortcut($a[0]); $l.TargetPath = $a[1]; $l.IconLocation = "$($a[1]),0"; $l.Save()
+            }
+            Start-Process $exe; Start-Sleep 8
+            Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+            foreach ($a in "$esc\CueLine.lnk", "$barra\Lanzador SMPTE.lnk", "$esc\Lanzador SMPTE ajeno.lnk") {
+              if (-not (Test-Path $a)) { Write-Host "Acceso directo: falta $a"; exit 1 }
+              $i = $sh.CreateShortcut($a).IconLocation; Write-Host "Acceso directo: $a, ícono $i"
+              if (($a -like "*ajeno*") -eq ($i -like "*cueline.ico*")) { exit 1 }
+            }
           }
           Start-Process (Get-ChildItem instalador/*Setup.exe) -ArgumentList "--silent" -Wait
           $exe = "$env:LOCALAPPDATA\LanzadorSMPTE\current\LanzadorSMPTE.exe"

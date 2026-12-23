@@ -57,6 +57,7 @@ public partial class App : Application
         var v = new MainWindow(_control, _audio, act);
         MainWindow = v;
         v.Show();
+        Accesos.Corregir(t => _control.Anotar(Nivel.Info, t));
         if (e.Args.Contains("--actualizar-ya")) _ = act.BuscarEInstalar();
         if (!e.Args.Contains("--capturas") && !e.Args.Contains("--actualizar-ya")) v.ReproducirIntro();
         if (Arg("--capturas") is { } destino) _ = Capturas.Hacer(v, _control, _audio, destino);
