@@ -11,7 +11,7 @@ using Control = LanzadorSmpte.Nucleo.Control;
 namespace LanzadorSmpte;
 
 public sealed record FilaVista(string Id, Brush Color, string Flecha, string Inicio, string Nombre, double Opacidad, FilaCueVista[] Cues);
-public sealed record FilaCueVista(string Cancion, string Id, string Relativa, string Nombre, string Alternar, Brush Fondo, double Opacidad);
+public sealed record FilaCueVista(string Cancion, string Id, string Relativa, string Nombre, string Alternar, Brush Fondo, Avance? Avance, double Opacidad);
 
 /// <summary>
 /// Ventana pequeña que acompaña a Resolume. Acoplada, sigue a la ventana de Arena y se esconde con ella.
@@ -25,7 +25,10 @@ public partial class VistaVentana : Window
     private readonly Control _c;
     private readonly MainWindow _app;
     private readonly DispatcherTimer _reloj = new() { Interval = TimeSpan.FromMilliseconds(80) };
-    private readonly Dictionary<string, bool> _abiertas = [];     // las que la persona abrió o cerró a mano
+    private readonly Escenario _escenario;
+    private string? _focoVisto;
+    private double _alturaPrevia;
+    private int _vueltaVista = -1, _pestana;
     private readonly uint _yo = (uint)Environment.ProcessId;
     private IntPtr _hwnd, _arena;
     private long _buscarEn, _fueraDesde;
@@ -33,10 +36,13 @@ public partial class VistaVentana : Window
     private object? _huella;
     private Vista _v;
 
-    public VistaVentana(Control control, MainWindow app)
+    public VistaVentana(Control control, MainWindow app, ServicioAudio audio, Escenario escenario)
     {
-        (_c, _app, _v) = (control, app, control.Show.Vista);
+        (_c, _app, _v, _escenario) = (control, app, control.Show.Vista, escenario);
         InitializeComponent();
+        Entrada.Iniciar(control, audio);
+        Simulador.Iniciar(control, audio);
+        Pestana(0);
         (Width, Height) = (_v.Ancho, _v.Alto);
         var zona = SystemParameters.WorkArea;
         (Left, Top) = (zona.Right - Width - 16, zona.Bottom - Height - 16);
@@ -71,30 +77,48 @@ public partial class VistaVentana : Window
         bool falla = _c.UltimoLanzamiento is { Bien: false }, sin = !_c.Arena.Conectado;
         Aviso.Visibility = falla || sin ? Visibility.Visible : Visibility.Collapsed;
         Aviso.Text = sin ? "Arena sin conexión" : falla ? $"Falló {_c.UltimoLanzamiento!.Value.Nombre}. Mira el registro." : "";
-        BotonAcoplar.Content = _v.Acoplada ? "Soltar" : "Acoplar";
-        BotonAcoplar.ToolTip = _v.Acoplada ? "Dejar de seguir a Resolume" : "Seguir a la ventana de Resolume";
+        BotonAcoplar.Content = _v.Acoplada ? "Desacoplar" : "Acoplar";
+        BotonAcoplar.ToolTip = _v.Acoplada ? "Soltarla para poder moverla" : "Seguir a la ventana de Resolume";
 
-        var huella = (_c.Show.Canciones, _c.Show.EscenaActual, e.Actual, e.CueActual, e.Siguiente?.Id, _abiertas.Count, string.Join(",", _abiertas));
+        BarraVista.Cursor = _v.Acoplada ? Cursors.Arrow : Cursors.SizeAll;
+        BarraVista.ToolTip = _v.Acoplada ? "Fija sobre Resolume. Para moverla, pulsa Desacoplar." : "Arrastra para mover";
+        if (_pestana == 1) Entrada.Pintar(e);
+        if (_pestana == 2) Simulador.Pintar();
+
+        _escenario.Actualizar(e);
+        var huella = (_c.Show.Canciones, _c.Show.Plegadas, _c.Escena.Nombre, _c.SinGuardar, _escenario.Huella, e.Siguiente?.Id);
         if (huella.Equals(_huella)) return;
         _huella = huella;
-        NombreEscena.Text = _c.Escena.Nombre;
-        // sola se abre la canción que suena; si no suena ninguna, la que sigue
-        string? foco = e.Actual ?? _c.Show.Canciones.Find(c => c.Cues.Exists(q => q.Id == e.Siguiente?.Id))?.Id ?? _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).FirstOrDefault(c => c.Activa)?.Id;
+        NombreEscena.Text = _c.Escena.Nombre + (_c.SinGuardar ? " (sin guardar)" : "");
+        NombreEscena.Foreground = B(_c.SinGuardar ? "Aviso" : "Suave");
         var filas = _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).Select(c =>
         {
-            bool abierta = _abiertas.GetValueOrDefault(c.Id, c.Id == foco);
+            bool abierta = _escenario.Abierta(c.Id);
             return new FilaVista(c.Id, MainWindow.Pincel(c.Color), abierta ? "▾" : "▸", c.Inicio, c.Nombre + (c.Activa ? "" : " (desactivada)"), c.Activa ? 1 : 0.55, !abierta ? [] :
                 [.. c.Cues.OrderBy(q => Tc.Parse(q.Desfase).Segundos(30)).Select(q => new FilaCueVista(c.Id, q.Id, "+" + q.Desfase[..8], q.Nombre == "" ? "Cue" : q.Nombre,
-                    q.Activo ? "Desactivar" : "Activar", q.Id == e.CueActual ? B("Actual") : q.Id == e.Siguiente?.Id ? B("Panel") : Brushes.Transparent, q.Activo ? 1 : 0.5))]);
+                    q.Activo ? "Desactivar" : "Activar", _escenario.Foco is not null && q.Id == e.Siguiente?.Id ? B("Panel") : Brushes.Transparent, _escenario.Avance(q.Id), q.Activo ? 1 : 0.5))]);
         }).ToArray();
         Lista.ItemsSource = filas;
-        if (e.Actual is { } id && Array.FindIndex(filas, f => f.Id == id) is >= 0 and var i)
-            Dispatcher.BeginInvoke(() => (Lista.ItemContainerGenerator.ContainerFromIndex(i) as FrameworkElement)?.BringIntoView(), DispatcherPriority.Background);
+        int i = Array.FindIndex(filas, f => f.Id == _escenario.Foco);
+        Escenario.Rodar(_escenario, Rodillo, Lista, i, ref _focoVisto, ref _alturaPrevia, ref _vueltaVista, i < 0 ? -1 : Array.FindIndex(filas[i].Cues, q => q.Avance is not null));
+    }
+
+    // En Entrada y Simulador hay que escribir, así que ahí la ventana sí recibe el teclado.
+    private void AlPestana(object s, RoutedEventArgs e) => Pestana(int.Parse((string)((FrameworkElement)s).Tag));
+
+    public void Pestana(int cual)
+    {
+        _pestana = cual;
+        static Visibility V(bool si) => si ? Visibility.Visible : Visibility.Collapsed;
+        (Rodillo.Visibility, Entrada.Visibility, Simulador.Visibility) = (V(cual == 0), V(cual == 1), V(cual == 2));
+        foreach (var (b, n) in new[] { (PestanaCues, 0), (PestanaEntrada, 1), (PestanaSimulador, 2) }) b.Background = n == cual ? B("Linea") : B("Fondo");
+        long estilo = (long)GetWindowLongPtr(_hwnd, -20);
+        if (_hwnd != 0) SetWindowLongPtr(_hwnd, -20, (IntPtr)(cual == 0 ? estilo | 0x08000000 : estilo & ~0x08000000L));
     }
 
     private void AlArmar(object s, RoutedEventArgs e) => _c.PonerAutomatico(!_c.Monitor.Estado().Automatico);
     private void AlAlternar(object s, RoutedEventArgs e) { var f = (FilaCueVista)((FrameworkElement)s).DataContext; _c.AlternarCue(f.Cancion, f.Id); }
-    private void AlPlegar(object s, MouseButtonEventArgs e) { var f = (FilaVista)((FrameworkElement)s).DataContext; _abiertas[f.Id] = f.Flecha == "▸"; Pintar(); }
+    private void AlPlegar(object s, MouseButtonEventArgs e) { _escenario.Alternar(((FilaVista)((FrameworkElement)s).DataContext).Id); Pintar(); }
     private void AlAbrir(object s, RoutedEventArgs e) { if (_app.WindowState == WindowState.Minimized) _app.WindowState = WindowState.Normal; _app.Activate(); }
     private void AlCerrar(object s, RoutedEventArgs e) => _app.MostrarVista(false);
 
@@ -115,7 +139,7 @@ public partial class VistaVentana : Window
     }
 
     // ---------- acople ----------
-    private void AlArrastrar(object s, MouseButtonEventArgs e) { if (e.ButtonState == MouseButtonState.Pressed) DragMove(); }
+    private void AlArrastrar(object s, MouseButtonEventArgs e) { if (!_v.Acoplada && e.ButtonState == MouseButtonState.Pressed) DragMove(); }
 
     private void AlAcoplar(object s, RoutedEventArgs e)
     {
@@ -123,23 +147,23 @@ public partial class VistaVentana : Window
         if (!_v.Acoplada) { Mostrar(true); return; }
         _buscarEn = 0;
         if (Ubicar() is null) { Aviso.Text = "No encuentro la ventana de Resolume"; Aviso.Visibility = Visibility.Visible; }
-        else Medir();
+        else Medir(true);
     }
 
     private IntPtr Mensajes(IntPtr h, int m, IntPtr w, IntPtr l, ref bool hecho)
     {
         if (m == 0x0231) _moviendo = true;                               // empieza a mover o a cambiar el tamaño
-        else if (m == 0x0232) { _moviendo = false; Medir(); }            // termina
-        else if (m == 0x0021) { hecho = true; return 3; }                // clic sin quitarle el foco a Arena
+        else if (m == 0x0232) { _moviendo = false; Medir(false); }            // termina
+        else if (m == 0x0021 && _pestana == 0) { hecho = true; return 3; }                // clic sin quitarle el foco a Arena
         return 0;
     }
 
-    /// <summary>Recuerda el tamaño y, si está acoplada, su distancia a la esquina de Arena.</summary>
-    private void Medir()
+    /// <summary>Recuerda el tamaño y, solo al acoplarla, su distancia a la esquina de Arena.</summary>
+    private void Medir(bool lugar)
     {
         if (!_lista) return;
         var v = _v with { Ancho = ActualWidth, Alto = ActualHeight };
-        if (_v.Acoplada && Ubicar() is { } a && GetWindowRect(_hwnd, out var r)) v = v with { Derecha = a.Derecha - r.Derecha, Abajo = a.Abajo - r.Abajo };
+        if (lugar && Ubicar() is { } a && GetWindowRect(_hwnd, out var r)) v = v with { Derecha = a.Derecha - r.Derecha, Abajo = a.Abajo - r.Abajo };
         if (v != _v) Guardar(v);
     }
 

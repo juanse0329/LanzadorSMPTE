@@ -4,7 +4,8 @@ namespace LanzadorSmpte.Nucleo;
 public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anotar)
 {
     public const double Perdida = 0.5;     // segundos sin cuadros = sin señal
-    public const double Gracia = 2;        // segundos sin señal para devolver los controles: un corte breve no se nota
+    public const double Gracia = 5;        // segundos sin señal para volver al estado inicial: un corte breve no se nota
+    public const double Pausa = 10;        // segundos sin señal para dejar de mostrar la canción
     public const double Retroceso = 0.2;   // cualquier retroceso real es un cambio de reloj
 
     private sealed record Marca(Cue Cue, Tc Desfase);
@@ -29,6 +30,13 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
     public double? Ultimo { get; private set; }
     public string? Actual { get; private set; }
     public string? CueActual { get; private set; }
+    /// <summary>Cambia cada vez que entra un cue, aunque sea el mismo.</summary>
+    public int Vuelta { get; private set; }
+    /// <summary>El cue actual llegó estando bloqueado: no se lanzó.</summary>
+    public bool CueBloqueado { get; private set; }
+    private double _cueHora;
+    public double CueHace => Math.Max(0, (Ultimo ?? 0) - _cueHora);
+    public bool EnPausa(double reloj) => SinSenal && reloj - _previoReloj > Pausa;
     public int Perdidas { get; private set; }
     public int Saltos { get; private set; }
 
@@ -152,16 +160,18 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
         {
             if (Hora_(tramo, q) > t + 1e-6) break;
             CueActual = q.Cue.Id;
+            _cueHora = Hora_(tramo, q);
             if (_hechos.Add(q.Cue.Id)) (toca ??= []).Add(q);
         }
         if (_hechos.Count == 0) CueActual = null;
         if (regreso && !otra && !atras && Automatico)
         {
             // el reloj se había detenido y los controles volvieron a su original: se ponen como iban
-            var antes = tramo.Cues.Where(q => _hechos.Contains(q.Cue.Id) && toca?.Contains(q) != true && Hora_(tramo, q) <= t && q.Cue.Targets.Any(d => d.Accion != "lanzar")).ToArray();
+            var antes = tramo.Cues.Where(q => _hechos.Contains(q.Cue.Id) && toca?.Contains(q) != true && Hora_(tramo, q) <= t && q.Cue.Targets.Any(d => d.Accion != "lanzar" || d.Volver)).ToArray();
             if (antes.Length > 0) lanzar(new(tramo.C.Nombre, Pasos(tramo, antes, t), "volvió la señal", true) { Cancion = tramo.C.Id, SoloControles = true });
         }
         if (toca is null && !(atras && !otra)) return;
+        if (toca is not null || atras) (Vuelta, CueBloqueado) = (Vuelta + 1, !Automatico);
         toca ??= [];
         string nombre = toca.Count == 0 ? tramo.C.Nombre : Nombre(tramo.C, toca[^1].Cue);
         if (Automatico)

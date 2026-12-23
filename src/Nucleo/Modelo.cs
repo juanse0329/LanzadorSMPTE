@@ -52,6 +52,19 @@ public sealed record Cue
     public string Desfase { get; init; } = "00:00:00:00";
     public bool Activo { get; init; } = true;
     public List<Destino> Targets { get; init; } = [];
+
+    /// <summary>Lo que tarda en completarse: su transición más larga, contando las esperas. Medio segundo si es inmediato.</summary>
+    public double Dura(Func<string, Cue?> buscar)
+    {
+        double espera = 0, total = 0.5;
+        foreach (var d in Targets)
+        {
+            if (d.Accion == "esperar") espera += d.Segundos;
+            total = Math.Max(total, espera + (d.Accion == "poner" ? d.Segundos : d.Accion == "cue" ? buscar(d.Texto ?? "")?.Dura(_ => null) ?? 0 : 0));
+        }
+        return total;
+    }
+
     public static string Nuevo() => Guid.NewGuid().ToString("N")[..8];
 }
 

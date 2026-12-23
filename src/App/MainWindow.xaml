@@ -1,5 +1,5 @@
 <Window x:Class="LanzadorSmpte.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Lanzador SMPTE" Icon="icono.ico"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LanzadorSmpte" Title="Lanzador SMPTE" Icon="icono.ico"
         Width="1360" Height="840" MinWidth="1100" MinHeight="620" WindowStartupLocation="CenterScreen"
         Background="{StaticResource Fondo}" Foreground="{StaticResource Texto}" FontSize="14">
   <DockPanel>
@@ -39,18 +39,22 @@
       <Grid Margin="0,0,24,0">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/><RowDefinition Height="150"/></Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,10">
-          <Button x:Name="BotonEscena" Click="AlEscenas" ToolTip="Cambiar, crear o copiar escenas" MaxWidth="330">
+<StackPanel Orientation="Horizontal">
+          <Button x:Name="BotonEscena" Click="AlEscenas" ToolTip="Cambiar, crear o copiar escenas" MaxWidth="300">
             <StackPanel Orientation="Horizontal"><TextBlock Text="Escena: " Foreground="{StaticResource Suave}"/><TextBlock x:Name="NombreEscena" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="210"/><TextBlock Text="  ▾"/></StackPanel>
           </Button>
+            <Button x:Name="BotonGuardar" Content="Guardar" Click="AlGuardarEscena" Margin="6,0,0,0" ToolTip="Guardar los cambios en la escena (Ctrl+S)"/>
+            <TextBlock x:Name="SinGuardar" Text="Cambios sin guardar" Foreground="{StaticResource Aviso}" VerticalAlignment="Center" Margin="10,0,0,0"/>
+          </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Content="Importar…" Click="AlImportar"/>
-            <Button Content="Guardar copia…" Click="AlExportar" Margin="8,0,0,0"/>
+            <Button Content="Exportar…" Click="AlExportar" Margin="8,0,0,0"/>
             <Button Content="Agregar canción" Click="AlAgregar" Margin="8,0,0,0" FontWeight="SemiBold"/>
           </StackPanel>
         </DockPanel>
         <TextBlock x:Name="Vacio" Grid.Row="1" Foreground="{StaticResource Suave}" TextWrapping="Wrap"
                    Text="Todavía no hay canciones. Agrega una con su hora SMPTE y después ponle cues, o importa un show guardado."/>
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+        <ScrollViewer x:Name="Rodillo" Grid.Row="1" VerticalScrollBarVisibility="Auto">
           <ItemsControl x:Name="Lista">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
@@ -75,7 +79,7 @@
                     <ItemsControl ItemsSource="{Binding Cues}" Focusable="False">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                          <Border Background="{Binding Fondo}" BorderBrush="{StaticResource Linea}" BorderThickness="0,1,0,0" Padding="50,7,8,7">
+                          <Border BorderBrush="{StaticResource Linea}" BorderThickness="0,1,0,0"><Grid><Rectangle local:Llenado.Avance="{Binding Avance}"/><Border Padding="50,7,8,7">
                             <Grid Opacity="{Binding Opacidad}">
                               <Grid.ColumnDefinitions><ColumnDefinition Width="120"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                               <StackPanel VerticalAlignment="Center">
@@ -97,7 +101,7 @@
                                 <Button Content="Más" Click="AlMasCue" Margin="6,0,0,0"/>
                               </StackPanel>
                             </Grid>
-                          </Border>
+                          </Border></Grid></Border>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -121,49 +125,8 @@
         </ListBox>
       </Grid>
       <TabControl x:Name="Pestanas" Grid.Column="1">
-        <TabItem Header="Entrada">
-          <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
-            <TextBlock x:Name="EstadoEntrada" TextWrapping="Wrap"/>
-            <ProgressBar x:Name="NivelEntrada" Height="6" Margin="0,8,0,0" Maximum="60" AutomationProperties.Name="Nivel de entrada"/>
-            <TextBlock Text="Tarjeta" Style="{StaticResource Etiqueta}"/>
-            <ComboBox x:Name="Entradas" HorizontalAlignment="Stretch" AutomationProperties.Name="Tarjeta de entrada"/>
-            <TextBlock Text="Canal del SMPTE" Style="{StaticResource Etiqueta}"/>
-            <TextBox x:Name="CanalEntrada" Text="1" AutomationProperties.Name="Canal del SMPTE"/>
-            <WrapPanel Margin="0,12,0,0">
-              <Button Content="Usar esta entrada" Click="AlUsarEntrada" Margin="0,0,8,8"/>
-              <Button Content="Buscar tarjetas" Click="AlBuscar" Margin="0,0,0,8"/>
-            </WrapPanel>
-            <TextBlock x:Name="FallaEntrada" Foreground="{StaticResource Falla}" TextWrapping="Wrap"/>
-            <TextBlock Text="Estabilidad" Style="{StaticResource Titulo}" Margin="0,20,0,6"/>
-            <TextBlock x:Name="Estabilidad" TextWrapping="Wrap"/>
-            <Button Content="Empezar a contar de nuevo" Click="AlContar" Margin="0,10,0,0"/>
-          </StackPanel></ScrollViewer>
-        </TabItem>
-        <TabItem Header="Simulador">
-          <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
-            <TextBlock x:Name="EstadoSalida" TextWrapping="Wrap"/>
-            <TextBlock Text="Enviar el sonido a" Style="{StaticResource Etiqueta}"/>
-            <ComboBox x:Name="Salidas" HorizontalAlignment="Stretch" AutomationProperties.Name="Tarjeta de salida"/>
-            <TextBlock Text="Canal de salida" Style="{StaticResource Etiqueta}"/>
-            <TextBox x:Name="CanalSalida" Text="1" AutomationProperties.Name="Canal de salida"/>
-            <Button Content="Usar esta salida" Click="AlUsarSalida" Margin="0,12,0,0"/>
-            <DockPanel Margin="0,16,0,0">
-              <CheckBox x:Name="Silencio" Content="Silencio" DockPanel.Dock="Right" Click="AlSilenciar" MinWidth="0"/>
-              <TextBlock x:Name="TextoVolumen" VerticalAlignment="Center" Foreground="{StaticResource Suave}"/>
-            </DockPanel>
-            <Slider x:Name="Volumen" Minimum="-60" Maximum="0" SmallChange="1" LargeChange="3" ValueChanged="AlVolumen" AutomationProperties.Name="Volumen de salida"/>
-            <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition Width="110"/></Grid.ColumnDefinitions>
-              <StackPanel><TextBlock Text="Empezar en" Style="{StaticResource Etiqueta}"/><TextBox x:Name="Desde" Text="01:00:00:00" AutomationProperties.Name="Empezar en"/></StackPanel>
-              <StackPanel Grid.Column="2"><TextBlock Text="Cuadros/s" Style="{StaticResource Etiqueta}"/>
-                <ComboBox x:Name="Cuadros" SelectedIndex="3" HorizontalAlignment="Stretch" AutomationProperties.Name="Cuadros por segundo"><ComboBoxItem Content="24"/><ComboBoxItem Content="25"/><ComboBoxItem Content="29,97"/><ComboBoxItem Content="30"/></ComboBox></StackPanel>
-            </Grid>
-            <WrapPanel Margin="0,12,0,0"><Button Content="Reproducir" Click="AlReproducir" Margin="0,0,8,0"/><Button Content="Cortar" Click="AlCortar"/></WrapPanel>
-            <TextBlock x:Name="FallaSimulador" Foreground="{StaticResource Falla}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-            <TextBlock Foreground="{StaticResource Aviso}" TextWrapping="Wrap" Margin="0,8,0,0"
-                       Text="El SMPTE es un chillido fuerte. Verifica que ese canal no salga por los parlantes."/>
-          </StackPanel></ScrollViewer>
-        </TabItem>
+        <TabItem Header="Entrada"><local:PanelEntrada x:Name="PanelEntrada"/></TabItem>
+        <TabItem Header="Simulador"><local:PanelSimulador x:Name="PanelSimulador"/></TabItem>
         <TabItem Header="Arena">
           <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Margin="12">
             <TextBlock x:Name="EstadoArena" TextWrapping="Wrap"/>

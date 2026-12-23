@@ -23,7 +23,7 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
     {
         if (l.Atras) CancelarEsperas();
         var ahora = Ordenar(l, out var luego);
-        if (l.SoloControles) ahora = ahora.FindAll(p => p.D.Accion == "poner");
+        if (l.SoloControles) ahora = ahora.FindAll(p => p.D.Accion == "poner" || p.D is { Accion: "lanzar", Kind: "clip", Volver: true });
         if (l.Reconstruir || l.Atras) ahora = Depurar(ahora);
         bool bien = true;
         if (l.Atras)
@@ -157,9 +157,9 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
         [.. pasos.SelectMany(p => Abrir(p.D)).Where(d => d is { Accion: "lanzar", Kind: "clip" }).Select(d => Arena.Buscar(arena.Actual, d).E?.Capa ?? d.Capa ?? -1)];
 
     /// <summary>Saca de la lista los videos por cerrar de una canción, menos los de capas que se van a ocupar.</summary>
-    public List<Cierre> TomarCierres(string cancion, HashSet<long> ocupadas)
+    public List<Cierre> TomarCierres(string? cancion, HashSet<long> ocupadas)
     {
-        var lista = _cerrar.Where(x => x.Value.Cancion == cancion && !ocupadas.Contains(x.Key)).Select(x => new Cierre(x.Key, x.Value.D)).ToList();
+        var lista = _cerrar.Where(x => (cancion is null || x.Value.Cancion == cancion) && !ocupadas.Contains(x.Key)).Select(x => new Cierre(x.Key, x.Value.D)).ToList();
         foreach (var c in lista) _cerrar.Remove(c.Capa);
         return lista;
     }
@@ -177,7 +177,7 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
                 falla = await arena.Ordenar($"/composition/layers/by-id/{e.Capa ?? c.Capa}/clear");
             }
             catch (Exception x) when (Fallo(x)) { falla = "Arena no responde"; }
-            anotar(falla is null ? Nivel.Bien : Nivel.Error, falla is null ? $"{c.D.Name}: cerrado al terminar" : $"{c.D.Name}: NO se pudo cerrar, {falla}");
+            anotar(falla is null ? Nivel.Bien : Nivel.Error, falla is null ? $"{c.D.Name}: cerrado" : $"{c.D.Name}: NO se pudo cerrar, {falla}");
         }
     }
 

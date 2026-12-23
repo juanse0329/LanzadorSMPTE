@@ -19,9 +19,14 @@ public sealed record Show
     /// <summary>Cuadros por segundo del último SMPTE recibido. Sirve para sumar horas.</summary>
     public int Fps { get; init; } = 30;
     public List<Cancion> Canciones { get; init; } = [];
-    /// <summary>Todas las escenas. Canciones es siempre la de la escena en uso.</summary>
+    /// <summary>
+    /// Las escenas como se guardaron por última vez. Canciones es la copia de trabajo de la que está en uso:
+    /// también queda en el archivo, para no perderla si el computador se apaga, pero solo pasa a la escena al guardar.
+    /// </summary>
     public List<Escena> Escenas { get; init; } = [];
     public string EscenaActual { get; init; } = "";
+    /// <summary>Canciones plegadas en la vista general. Es comodidad de la pantalla: no forma parte de la escena.</summary>
+    public List<string>? Plegadas { get; init; }
     public Vista Vista { get; init; } = new();
 }
 
@@ -115,6 +120,8 @@ public sealed class Control : IDisposable
         _ = Task.Run(PrepararSiguiente);
         Cargar();
         Show = Ordenada(Show);
+        Comparar();
+        if (SinGuardar) Anotar(Nivel.Aviso, $"La escena «{Escena.Nombre}» tiene cambios sin guardar de la última vez");
         Aplicar();
         Arena.Conectar(Show.ArenaHost, Show.ArenaPuerto);
     }
@@ -141,13 +148,21 @@ public sealed class Control : IDisposable
         }
     }
 
-    /// <summary>Mantiene la escena en uso igual a las canciones que se están editando.</summary>
+    /// <summary>Se asegura de que la escena en uso exista.</summary>
     private static Show Ordenada(Show s)
     {
-        var actual = s.Escenas.Find(e => e.Id == s.EscenaActual) ?? new Escena { Id = s.EscenaActual == "" ? Cue.Nuevo() : s.EscenaActual };
-        var nueva = actual with { Canciones = s.Canciones };
-        return s with { EscenaActual = nueva.Id, Escenas = s.Escenas.Exists(e => e.Id == nueva.Id) ? [.. s.Escenas.Select(e => e.Id == nueva.Id ? nueva : e)] : [nueva, .. s.Escenas] };
+        s = s with { Plegadas = s.Plegadas ?? [.. s.Canciones.Where(c => c.Plegada).Select(c => c.Id)] };
+        if (s.Escenas.Exists(e => e.Id == s.EscenaActual)) return s;
+        var nueva = new Escena { Id = s.EscenaActual == "" ? Cue.Nuevo() : s.EscenaActual, Canciones = s.Canciones };
+        return s with { EscenaActual = nueva.Id, Escenas = [nueva, .. s.Escenas] };
     }
+
+    /// <summary>La copia de trabajo es distinta de la escena guardada.</summary>
+    public bool SinGuardar { get; private set; }
+
+    private static string Huella(IEnumerable<Cancion> cs) => JsonSerializer.Serialize(cs.OrderBy(c => c.Id, StringComparer.Ordinal)
+        .Select(c => c with { Plegada = false, Cues = [.. c.Cues.OrderBy(q => q.Id, StringComparer.Ordinal)] }));
+    private void Comparar() => SinGuardar = Huella(Show.Canciones) != Huella(Escena.Canciones);
 
     private void Aplicar()
     {
@@ -168,6 +183,7 @@ public sealed class Control : IDisposable
         {
             var antes = Show;
             Show = Ordenada(f(Show));
+            if (!ReferenceEquals(antes.Canciones, Show.Canciones) || !ReferenceEquals(antes.Escenas, Show.Escenas)) Comparar();
             Aplicar();
             if (Show.ArenaHost != antes.ArenaHost || Show.ArenaPuerto != antes.ArenaPuerto)
                 Arena.Conectar(Show.ArenaHost, Show.ArenaPuerto);
@@ -184,9 +200,13 @@ public sealed class Control : IDisposable
         {
             bool cambio = false;
             Destino D(Destino d) { var n = Arena.Aprender(comp, d); cambio |= !ReferenceEquals(n, d); return n; }
-            var nuevas = Show.Canciones.Select(c => c with { Cues = [.. c.Cues.Select(q => q with { Targets = [.. q.Targets.Select(D)] })] }).ToList();
+            List<Cancion> Todas(List<Cancion> cs) => [.. cs.Select(c => c with { Cues = [.. c.Cues.Select(q => q with { Targets = [.. q.Targets.Select(D)] })] })];
+            var nuevas = Todas(Show.Canciones);
+            // saber dónde está un video no es un cambio de la persona: se anota también en la escena guardada
+            var guardadas = Todas(Escena.Canciones);
             int fps = Monitor.Con(m => m.Fps);
-            if (cambio || fps != Show.Fps) Cambiar(s => s with { Canciones = nuevas, Fps = fps });
+            if (cambio || fps != Show.Fps) Cambiar(s => s with { Canciones = nuevas, Fps = fps,
+                Escenas = [.. s.Escenas.Select(e => e.Id == s.EscenaActual ? e with { Canciones = guardadas } : e)] });
         }
     }
 
@@ -214,7 +234,7 @@ public sealed class Control : IDisposable
             Cues = [.. c.Cues.Select(q => q with { Id = Cue.Nuevo() })] }] });
     }
 
-    public void Plegar(string id, bool si) => Cambiar(s => s with { Canciones = [.. s.Canciones.Select(c => c.Id == id ? c with { Plegada = si } : c)] });
+    public void Plegar(string id, bool si) => Cambiar(s => s with { Plegadas = [.. s.Plegadas!.Where(x => x != id), .. si ? new[] { id } : []] });
 
     /// <summary>Guarda un cue en una canción. Si estaba en otra, lo pasa.</summary>
     public void GuardarCue(string cancion, Cue cue)
@@ -244,6 +264,16 @@ public sealed class Control : IDisposable
     // ---------- escenas ----------
     public Escena Escena => Show.Escenas.First(e => e.Id == Show.EscenaActual);
 
+    /// <summary>Pasa la copia de trabajo a la escena en uso.</summary>
+    public void GuardarEscena()
+    {
+        Cambiar(s => s with { Escenas = [.. s.Escenas.Select(e => e.Id == s.EscenaActual ? e with { Canciones = s.Canciones } : e)] });
+        Anotar(Nivel.Bien, $"Escena guardada: {Escena.Nombre}");
+    }
+
+    /// <summary>Vuelve a la escena como se guardó por última vez.</summary>
+    public void DescartarCambios() => Cambiar(s => s with { Canciones = s.Escenas.First(e => e.Id == s.EscenaActual).Canciones });
+
     private string NombreLibre(string nombre, string? id = null)
     {
         nombre = nombre.Trim();
@@ -261,7 +291,7 @@ public sealed class Control : IDisposable
         return [.. cues.Select(q => q with { Id = id[q.Id], Targets = [.. q.Targets.Select(d => d.Accion == "cue" && id.TryGetValue(d.Texto ?? "", out var n) ? d with { Texto = n } : d)] })];
     }
 
-    /// <summary>Crea una escena y pasa a ella. Vacía, o como copia de la actual.</summary>
+    /// <summary>Crea una escena y pasa a ella: vacía, o con lo que se ve ahora. La anterior queda como se guardó.</summary>
     public void CrearEscena(string nombre, bool copia)
     {
         lock (_llave)
@@ -376,7 +406,11 @@ public sealed class Control : IDisposable
             if (x is Olvido) { Ejecutor.OlvidarCierres(); continue; }
             if (x is Devolucion v)
             {
-                try { if (auto || v.Pedida) await Ejecutor.DevolverTodo(); else Ejecutor.CancelarEsperas(); }
+                try
+                {
+                    if (auto || v.Pedida) await Ejecutor.DevolverTodo(); else Ejecutor.CancelarEsperas();
+                    if (auto && !v.Pedida) await Ejecutor.Cerrar(Ejecutor.TomarCierres(null, []));     // se detuvo el reloj
+                }
                 catch (Exception e) { Anotar(Nivel.Error, $"Al devolver los controles: {e.Message}"); }
                 v.Lista?.TrySetResult();
                 continue;
