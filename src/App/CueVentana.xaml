@@ -1,0 +1,73 @@
+<Window x:Class="LanzadorSmpte.CueVentana" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="Cue" Width="1000" Height="860" MinWidth="860" MinHeight="700"
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource Fondo}" Foreground="{StaticResource Texto}" FontSize="14">
+  <Grid Margin="20">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="0"/><RowDefinition Height="2*"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+    <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition/><RowDefinition/></Grid.RowDefinitions>
+      <StackPanel><TextBlock Text="Canción" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/><ComboBox x:Name="Canciones" DisplayMemberPath="Nombre" SelectionChanged="AlCambiarCancion" HorizontalAlignment="Stretch" AutomationProperties.Name="Canción"/></StackPanel>
+      <StackPanel Grid.Column="2"><TextBlock Text="Nombre del cue (opcional)" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/><TextBox x:Name="Nombre" AutomationProperties.Name="Nombre del cue"/></StackPanel>
+      <StackPanel Grid.Row="1"><TextBlock Text="Desde el inicio de la canción" Style="{StaticResource Etiqueta}"/><TextBox x:Name="Desfase" TextChanged="AlCambiarDesfase" AutomationProperties.Name="Desde el inicio de la canción"/></StackPanel>
+      <StackPanel Grid.Row="1" Grid.Column="2"><TextBlock Text="SMPTE completo" Style="{StaticResource Etiqueta}"/><TextBox x:Name="Completa" TextChanged="AlCambiarCompleta" AutomationProperties.Name="SMPTE completo"/></StackPanel>
+    </Grid>
+    <Grid Grid.Row="2" Margin="0,16,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="1.25*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="0.8*"/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <DockPanel Grid.Column="0">
+        <TextBlock DockPanel.Dock="Top" Text="1. Dónde" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/>
+        <ComboBox x:Name="Tipo" DockPanel.Dock="Top" SelectedIndex="2" SelectionChanged="AlFiltrar" HorizontalAlignment="Stretch" AutomationProperties.Name="Dónde">
+          <ComboBoxItem Content="Grupos" Tag="layergroup"/><ComboBoxItem Content="Capas" Tag="layer"/><ComboBoxItem Content="Videos" Tag="clip"/>
+          <ComboBoxItem Content="Columnas" Tag="column"/><ComboBoxItem Content="Columnas de grupo" Tag="group"/><ComboBoxItem Content="Decks" Tag="deck"/>
+          <ComboBoxItem Content="Composición" Tag="composition"/><ComboBoxItem Content="Esta app" Tag="app"/>
+        </ComboBox>
+        <TextBox x:Name="Busca" DockPanel.Dock="Top" TextChanged="AlFiltrar" Margin="0,6,0,6" ToolTip="Buscar por nombre o lugar" AutomationProperties.Name="Buscar por nombre o lugar"/>
+        <ListBox x:Name="Elementos" SelectionChanged="AlElegirElemento" AutomationProperties.Name="Elementos de Arena">
+          <ListBox.ItemTemplate><DataTemplate><StackPanel>
+            <TextBlock Text="{Binding Visible}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Donde}" FontSize="12" Foreground="{StaticResource Suave}" TextTrimming="CharacterEllipsis"/>
+          </StackPanel></DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+      <DockPanel Grid.Column="2">
+        <TextBlock DockPanel.Dock="Top" Text="2. Efecto u opción" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/>
+        <ListBox x:Name="Grupos" SelectionChanged="AlElegirGrupo" AutomationProperties.Name="Efecto u opción"/>
+      </DockPanel>
+      <DockPanel Grid.Column="4">
+        <TextBlock DockPanel.Dock="Top" Text="3. Control" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/>
+        <ListBox x:Name="Controles" SelectionChanged="AlElegirControl" AutomationProperties.Name="Control">
+          <ListBox.ItemTemplate><DataTemplate><StackPanel>
+            <TextBlock Text="{Binding Texto}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Ahora}" FontSize="12" Foreground="{StaticResource Suave}" Visibility="{Binding VerAhora}" TextTrimming="CharacterEllipsis"/>
+          </StackPanel></DataTemplate></ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Grid>
+    <Border Grid.Row="3" Background="{StaticResource Panel}" CornerRadius="6" Padding="12" Margin="0,12,0,0" MinHeight="76">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Bottom">
+          <Button x:Name="BotonProbar" Content="Probar ahora" Click="AlProbar" ToolTip="Lo hace ya mismo en Arena"/>
+          <Button x:Name="BotonAnadir" Content="Añadir al cue" Click="AlAnadir" Margin="8,0,0,0" FontWeight="SemiBold"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal">
+          <TextBlock x:Name="Indicacion" Text="Elige dónde, qué efecto u opción y qué control." VerticalAlignment="Center" Foreground="{StaticResource Suave}"/>
+          <StackPanel x:Name="PanelValor" Margin="0,0,14,0"><TextBlock x:Name="TituloValor" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/>
+            <Grid><TextBox x:Name="Valor" Width="190" HorizontalAlignment="Left" AutomationProperties.Name="Valor"/><ComboBox x:Name="Lista" Width="190" HorizontalAlignment="Left" AutomationProperties.Name="Valor"/></Grid></StackPanel>
+          <StackPanel x:Name="PanelTiempo" Margin="0,0,14,0"><TextBlock x:Name="TituloTiempo" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/><TextBox x:Name="Tiempo" Text="0" Width="110" AutomationProperties.Name="Segundos"/></StackPanel>
+          <CheckBox x:Name="Volver" VerticalAlignment="Bottom" Margin="0,0,0,2"><TextBlock Text="Volver al valor original&#10;al terminar la canción" FontSize="12"/></CheckBox>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Row="4" Margin="0,14,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <DockPanel><TextBlock DockPanel.Dock="Top" Text="Este cue hace, en orden" Style="{StaticResource Titulo}" Margin="0,0,0,6"/><ListBox x:Name="Elegidos" AutomationProperties.Name="Este cue hace"/></DockPanel>
+      <StackPanel Grid.Column="1" Margin="10,30,0,0">
+        <Button Content="Subir" Click="AlSubir" HorizontalAlignment="Stretch"/><Button Content="Bajar" Click="AlBajar" HorizontalAlignment="Stretch" Margin="0,6,0,0"/><Button Content="Quitar" Click="AlQuitar" HorizontalAlignment="Stretch" Margin="0,6,0,0"/>
+      </StackPanel>
+    </Grid>
+    <DockPanel Grid.Row="5" Margin="0,14,0,0">
+      <Button DockPanel.Dock="Left" Content="Usar timecode actual" Click="AlUsarHora"/>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button Content="Cancelar" IsCancel="True"/><Button Content="Guardar cue" Click="AlGuardar" Margin="8,0,0,0" FontWeight="SemiBold"/>
+      </StackPanel>
+      <TextBlock x:Name="Falla" Foreground="{StaticResource Falla}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="12,0"/>
+    </DockPanel>
+  </Grid>
+</Window>

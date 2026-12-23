@@ -38,3 +38,16 @@ Se reconstruye el estado que debería haber en ese punto:
 - Un fade ya terminado aplica su valor final; uno en curso continúa desde el valor que corresponde.
 - No se relanza lo que ya está activo.
 - No se repiten acciones pasadas intermedias.
+
+### Nombres repetidos
+Se busca por nombre. Si hay varios iguales se usa, en orden: el identificador, el único que apareció nuevo y el único en la misma capa. Sin certeza no se lanza y se avisa.
+
+### Límite conocido de 2A
+Al volver atrás en una canción no se apagan las capas que encendió un cue posterior. Requiere la acción "limpiar capa", de 2B.
+
+### Acciones (2B)
+- El control se guarda por su lugar (efecto y nombre), no por su identificador, para seguirlo si el video se mueve.
+- Después de escribir un valor se lee de nuevo; si Arena no lo tomó, se avisa.
+- El valor original se recuerda mientras la app está abierta. Si se cierra en plena canción, no se devuelve.
+- Bloqueado: tampoco se devuelven valores ni continúan las esperas.
+- No hay acciones que borren videos ni que agreguen o quiten efectos.

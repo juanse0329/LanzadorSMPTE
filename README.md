@@ -17,4 +17,6 @@ App nativa de Windows que ejecuta acciones en Resolume Arena según el timecode 
 - [Entregas y puertas](ROADMAP.md)
 - [Estado](STATUS.md)
 
+`src/Nucleo` es la lógica, `src/App` el programa de Windows y `tests/Pruebas` las pruebas (`dotnet run --project tests/Pruebas`).
+
 `prototipo/` guarda la versión en Python como referencia. No usar en shows: pierde el SMPTE con composiciones grandes.

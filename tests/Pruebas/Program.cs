@@ -1,0 +1,329 @@
+using System.Diagnostics;
+using LanzadorSmpte.Nucleo;
+using LanzadorSmpte.Pruebas;
+using Monitor = LanzadorSmpte.Nucleo.Monitor;
+
+if (args is ["--servir", var pto])     // Arena simulado para las capturas de pantalla
+{
+    using var f = new ArenaFalso(int.Parse(pto));
+    string[] nombres = ["Intro", "Olas azules", "Ciudad de noche", "Luces rojas", "Coro final"];
+    for (int l = 0; l < 4; l++) f.Capas.Add([.. nombres.Select((n, i) => new ArenaFalso.Clip { Pars = ArenaFalso.Video(), Id = 1000 + l * 100 + i, Nombre = l == 0 ? n : $"{n} capa {l + 1}" })]);
+    f.Columnas.AddRange(nombres.Select((n, i) => new ArenaFalso.Clip { Id = 10 + i, Nombre = n }));
+    f.ColumnasGrupo.AddRange(nombres.Select((n, i) => new ArenaFalso.Clip { Id = 50 + i, Nombre = n }));
+    await Task.Delay(Timeout.Infinite);
+}
+int fallas = 0, hechas = 0;
+void Es(bool ok, string que) { hechas++; if (!ok) { fallas++; Console.WriteLine("  FALLA: " + que); } }
+async Task<bool> Hasta(Func<bool> f, int ms = 5000)
+{
+    var t = Stopwatch.StartNew();
+    while (t.ElapsedMilliseconds < ms) { if (f()) return true; await Task.Delay(10); }
+    return f();
+}
+bool Lanza<T>(Action a) where T : Exception { try { a(); return false; } catch (T) { return true; } }
+
+// ---------- lectura y generación ----------
+var azar = new Random(1);
+double Ruido() => Math.Sqrt(-2 * Math.Log(1 - azar.NextDouble())) * Math.Cos(2 * Math.PI * azar.NextDouble());
+foreach (var sr in new[] { 44100, 48000, 96000 })
+    foreach (var fps in new[] { 24, 25, 29.97, 30 })
+        foreach (var (amp, ruido, dc) in new[] { (1f, 0.0, 0f), (0.02f, 0.0006, 0.05f), (-0.5f, 0.02, 0f) })
+        {
+            var x = new float[sr * 4];
+            new GeneradorLtc(sr, fps, new Tc(1, 59, 57, 0)).Escribir(x);
+            for (int i = x.Length - 1; i > 1; i--) x[i] = (x[i] + x[i - 1] + x[i - 2]) / 3;
+            for (int i = 0; i < x.Length; i++) x[i] = x[i] * amp + (float)(ruido * Ruido()) + dc;
+            var l = new LectorLtc(sr);
+            var leidos = new List<double>();
+            int nom = (int)Math.Round(fps);
+            for (int i = 0; i < x.Length; i += 317) l.Leer(x.AsSpan(i, Math.Min(317, x.Length - i)), t => leidos.Add(t.Segundos(nom)));
+            var firmes = leidos.Skip(nom).ToList();
+            Es(l.Fps == nom && leidos.Count > nom * 3 && firmes.Zip(firmes.Skip(1)).All(p => Math.Abs(p.Second - p.First - 1.0 / nom) < 1e-6),
+                $"LTC {sr} {fps} amp {amp}: {leidos.Count} cuadros, fps {l.Fps}");
+        }
+{
+    var r = new float[480000];
+    int n = 0;
+    for (int i = 0; i < r.Length; i++) r[i] = (float)Ruido() * 0.3f;
+    new LectorLtc(48000).Leer(r, _ => n++);
+    for (int i = 0; i < r.Length; i++) r[i] = MathF.Sin(i * 0.157f);
+    new LectorLtc(48000).Leer(r, _ => n++);
+    Es(n == 0, "ruido o tono leído como timecode");
+}
+Es(Tc.Parse("1:2:3") == new Tc(1, 2, 3, 0) && Tc.Parse("01:02:03;04").F == 4, "leer hora");
+Es(Lanza<FormatException>(() => Tc.Parse("25:0:0")) && Lanza<FormatException>(() => Tc.Parse("hola")), "hora inválida");
+
+Es(Tc.Parse("02:31:00:20").Mas(Tc.Parse("00:00:30:10"), 25) == new Tc(2, 31, 31, 5) && Tc.Parse("02:31:31:05").Menos(Tc.Parse("02:31:00:20"), 25) == new Tc(0, 0, 30, 10), "sumar y restar horas");
+
+// ---------- motor ----------
+double reloj = 0;
+Destino T(string n) => new() { Name = n };
+Cue Q(string n, string d = "00:00:00") => new() { Id = n, Nombre = n, Desfase = d, Targets = [T(n)] };
+(Motor, List<string>) Nuevo(params Cancion[] cs)
+{
+    var L = new List<string>();
+    var m = new Motor(l => L.Add(string.Join("+", l.Targets.Select(t => t.Name)) + (l.Reconstruir ? "*" : "")), (_, _) => { }) { Automatico = true };
+    m.Poner(cs.Length > 0 ? cs : [new Cancion { Id = "b", Nombre = "B", Inicio = "02:00:00:00", Cues = [Q("B")] },
+        new Cancion { Id = "a", Nombre = "A", Inicio = "01:00:00:00", Duracion = "00:03:00:00", Cues = [Q("A")] }]);
+    return (m, L);
+}
+void Toca(Motor m, double desde, double dura, int fps = 30)
+{
+    for (int n = 0; n < dura * fps; n++)
+    {
+        reloj += 1.0 / fps;
+        m.Cuadro(Tc.DeCuadros((long)Math.Round(desde * fps) + n, fps), reloj, fps);
+    }
+}
+{
+    var (m, L) = Nuevo();
+    Toca(m, 3595, 10); Es(L.SequenceEqual(["A"]), "lanza al llegar");
+    Es(m.Saltos == 0 && m.Perdidas == 0, "conteo limpio");
+    reloj += 20; Toca(m, 3605, 5); Es(L.Count == 1 && m.Perdidas == 1, "corte y reanuda: no relanza");
+    Toca(m, 3600, 5); Es(L.Count == 2, "reinicio de canción");
+    Toca(m, 3700, 3); Es(L.Count == 2 && m.Saltos == 2, "salto adelante en la misma canción");
+    Toca(m, 7230, 3); Es(L.Count == 3 && L[^1] == "B", "entrar a la mitad");
+    Toca(m, 3600, 0.2); Es(L.Count == 3, "ráfaga accidental");
+    Toca(m, 3900, 3); Es(L.Count == 3, "hora sin canción");
+    Toca(m, 7900, 2); Es(L.Count == 3, "duración máxima");
+    Toca(m, 7201, 2); Es(L.Count == 4, "vuelve a entrar");
+    (m, L) = Nuevo(); m.Automatico = false; Toca(m, 3600, 3); m.Automatico = true; Toca(m, 3603, 3);
+    Es(L.Count == 0, "activar en plena canción no lanza"); Toca(m, 7200, 2); Es(L.SequenceEqual(["B"]), "la siguiente sí");
+}
+{
+    Cancion larga = new() { Id = "x", Nombre = "X", Inicio = "03:00:00:00", Cues = [Q("c3", "00:01:00"), Q("c1"), Q("c2", "00:00:30")] };
+    var (m, L) = Nuevo(larga);
+    Toca(m, 10799, 95); Es(L.SequenceEqual(["c1", "c2", "c3"]), "varios cues en orden: " + string.Join(",", L));
+    Toca(m, 10845, 3); Es(L[^1] == "c1+c2*" && L.Count == 4, "volver a la mitad reconstruye");
+    Toca(m, 10847, 20); Es(L[^1] == "c3" && L.Count == 5, "después sigue normal");
+    Toca(m, 10866, 0.5); Toca(m, 10865.5, 3); Es(L.Count == 5, "un retroceso corto no repite");
+    (m, L) = Nuevo(larga); Toca(m, 10890, 3); Es(L.SequenceEqual(["c1+c2+c3*"]) && m.CueActual == "c3", "entrar a mitad reconstruye");
+    (m, L) = Nuevo(larga); Toca(m, 10801, 3); Toca(m, 10870, 3); Es(L.SequenceEqual(["c1", "c2+c3*"]), "adelantar dentro de la canción");
+    (m, L) = Nuevo(larga); Toca(m, 10800, 3);
+    m.Poner([larga with { Cues = [.. larga.Cues, Q("nuevo", "00:00:01")] }]); Toca(m, 10803, 3); Es(L.SequenceEqual(["c1"]), "editar en vivo no dispara");
+    m.Poner([larga with { Inicio = "04:00:00:00" }]); Toca(m, 14429, 3); Es(L[^1].Contains("c2"), "mover la canción mueve sus cues");
+    Es(m.Siguiente() is { Id: "c3" } s && Math.Abs(s.Falta - 28) < 0.5, "el siguiente");
+    var fin = new List<string>();
+    (m, L) = Nuevo(larga with { Duracion = "00:02:00:00" }); m.AlTerminar = fin.Add;
+    Toca(m, 10915, 10); Es(fin.SequenceEqual(["x"]), "avisa al terminar la canción");
+    var crudos = new List<Lanzamiento>();
+    m = new Motor(crudos.Add, (_, _) => { }) { Automatico = true }; m.Poner([larga]); Toca(m, 10845, 1);
+    Es(crudos.Count == 1 && Math.Abs(crudos[0].Pasos[1].Hace - 15.27) < 0.1 && !crudos[0].Atras, "sabe hace cuánto era el cue");
+    Toca(m, 10805, 1); Es(crudos.Count == 2 && crudos[1].Atras, "sabe que se devolvió");
+    (m, L) = Nuevo(larga with { Activa = false }); Toca(m, 10800, 40); Es(L.Count == 0, "canción desactivada");
+    (m, L) = Nuevo(larga with { Cues = [Q("c1"), Q("c2", "00:00:05") with { Activo = false }] }); Toca(m, 10800, 10); Es(L.SequenceEqual(["c1"]), "cue desactivado");
+}
+
+// ---------- Arena y control ----------
+string carpeta = Path.Combine(Path.GetTempPath(), "lanzador-" + Guid.NewGuid().ToString("N"));
+Directory.CreateDirectory(carpeta);
+int puerto = 18080;
+ArenaFalso.Clip C(long id, string n) => new() { Id = id, Nombre = n };
+Destino D(string k, string n, long? id = null, string p = "") => new() { Kind = k, Name = n, Id = id, Parent = p };
+void Preparar(ArenaFalso f)
+{
+    f.Capas.Add([C(11, "Intro"), C(12, "Cancion A"), C(13, "")]);
+    f.Capas.Add([C(21, "Cancion B"), C(22, "Loop"), C(23, "Loop")]);
+    f.Columnas.AddRange([C(100, "Column #"), C(101, "Final"), C(102, "Column #")]);
+    f.ColumnasGrupo.Add(C(200, "Coro"));
+}
+File.WriteAllText(Path.Combine(carpeta, "show.json"), $$"""{"version":1,"arenaHost":"127.0.0.1","arenaPuerto":{{puerto}},"cues":[]}""");
+using (var falso = new ArenaFalso(puerto))
+{
+    Preparar(falso);
+    using var c = new Control(carpeta);
+    Es(await Hasta(() => c.Arena.Conectado && c.Arena.Actual is not null), "conecta");
+    Es(c.Arena.Actual!.Deck == "Principal" && c.Arena.Actual.Elementos.Count(e => e.Kind == "clip") == 5, "lee la composición");
+
+    async Task<string> Uno(Destino d) { var r = (await c.Arena.Lanzar([d]))[0]; return r.Bien ? r.Texto : "NO " + r.Texto; }
+    Destino Sabe(Destino d) => Arena.Aprender(c.Arena.Actual!, d);
+    ArenaFalso.Clip Tomar(int capa, int i) { var x = falso.Capas[capa][i]; falso.Capas[capa][i] = C(x.Id + 5000, ""); return x; }
+    Es(await Uno(D("clip", "Cancion B", 21)) == "lanzado", "lanza clip");
+    Es(await Uno(D("clip", "Cancion B", 21)) == "ya estaba activo", "no relanza lo activo");
+    lock (falso.Ordenes) { falso.Capas[0][1].Nombre = ""; falso.Capas[0][2].Nombre = "Cancion A"; }
+    Es(await Uno(D("clip", "Cancion A", 12)) == "lanzado" && falso.Ordenes[^1] == "Cancion A@13", "encuentra el clip movido");
+    lock (falso.Ordenes) (falso.Capas[0][0], falso.Capas[1][1]) = (falso.Capas[1][1], falso.Capas[0][0]);
+    Es(await Uno(D("clip", "Intro", 11)) == "lanzado" && falso.Ordenes[^1] == "Intro@11", "clip movido de capa");
+    Es((await Uno(D("clip", "Loop", 999))).Contains("hay 2"), "nombre repetido no se adivina");
+    int antes = falso.Ordenes.Count;
+    Es((await Uno(D("clip", "Borrado", 12))).StartsWith("NO") && falso.Ordenes.Count == antes, "si no existe no lanza otra cosa");
+    Es(await Uno(D("column", "Final", 101)) == "lanzado" && await Uno(D("group", "Coro", 200, "Pantallas")) == "lanzado", "columna y grupo");
+
+    // el caso real: nombre repetido, se mueve, y Arena le da otro identificador
+    await c.Arena.Actualizar();
+    var loop = Sabe(D("clip", "Loop", 23));
+    lock (falso.Ordenes) { Tomar(1, 2); falso.Capas[0][1] = C(77, "Loop"); }
+    Es(await Uno(loop) == "lanzado" && falso.Ordenes[^1] == "Loop@77", "sigue al repetido que se movió: " + falso.Ordenes[^1]);
+    await c.Arena.Actualizar();
+    loop = Sabe(loop);
+    Es(loop.Id == 77, "aprende el nuevo lugar");
+    lock (falso.Ordenes) falso.Capas[0][1] = C(5077, "");
+    antes = falso.Ordenes.Count;
+    Es((await Uno(loop)).Contains("ya no está") && falso.Ordenes.Count == antes, "si borran el elegido no lanza su gemelo");
+    lock (falso.Ordenes) { falso.Capas[0][1] = C(901, "Doble"); falso.Capas[1][2] = C(902, "Doble"); }
+    await c.Arena.Actualizar();
+    var doble = Sabe(D("clip", "Doble", 902));
+    lock (falso.Ordenes) { falso.Capas[0][1] = C(911, "Doble"); falso.Capas[1][2] = C(912, "Doble"); }
+    Es(await Uno(doble) == "lanzado" && falso.Ordenes[^1] == "Doble@912", "con todos los identificadores nuevos usa la capa");
+
+    // reconstruir: de cada capa solo lo último, y después de una columna no se omite nada
+    lock (falso.Ordenes) { falso.Ordenes.Clear(); foreach (var k in falso.Capas.SelectMany(x => x)) k.Activo = k.Nombre == "Cancion A"; }
+    Lanzamiento Lz(bool rec, params Destino[] ds) => new("Prueba", [.. ds.Select(d => new Paso(d, "q", 0))], "prueba", rec) { Cancion = "s1" };
+    await c.Ejecutor.Ejecutar(Lz(true, D("clip", "Cancion B", 21), D("clip", "Doble", 912), D("column", "Final", 101), D("clip", "Cancion A", 13)));
+    Es(falso.Ordenes.SequenceEqual(["Doble@912", "Final@101", "Cancion A@13"]), "reconstruye: " + string.Join(",", falso.Ordenes));
+
+    // ---------- efectos, Transform y demás acciones ----------
+    ArenaFalso.Clip fx, capa1, elGrupo;
+    lock (falso.Ordenes)
+    {
+        falso.Capas[1][0].Pars = ArenaFalso.Video(); fx = falso.Capas[1][0];
+        falso.Elementos.AddRange([capa1 = new() { Id = 1, Pars = ArenaFalso.Video() }, elGrupo = new() { Id = 1005, Pars = ArenaFalso.Video() }]);
+        falso.Ordenes.Clear();
+    }
+    await c.Arena.Actualizar();
+    var comp = c.Arena.Actual!;
+    var lista = (await c.Arena.Controles(Arena.Buscar(comp, D("clip", "Cancion B", 21)).E!))!;
+    Es(string.Join("|", lista.Select(x => $"{x.Grupo}>{x.Nombre}")) == "Imagen>Opacidad|Imagen>Modo de mezcla|Transform>Position X|Transform>Scale|FX: Blur>Bypass|FX: Blur>Mezcla: Opacidad|FX: Blur>Amount",
+        "menú de controles: " + string.Join("|", lista.Select(x => $"{x.Grupo}>{x.Nombre}")));
+    var esc = lista.First(x => x.Nombre == "Scale");
+    Es(esc.Mostrar(esc.Numero, null) == "100 %" && esc.Entender("120").Numero is 1.2 && esc.Entender("50 %").Numero is 0.5 && Lanza<FormatException>(() => esc.Entender("2000")) && Lanza<FormatException>(() => esc.Entender("x")), "unidades de Arena");
+    Destino Pon(string kind, string name, long? id, string control, double? n, string? t = null, double seg = 0, bool volver = false)
+    {
+        var p = lista.First(x => x.Nombre == control);
+        return new() { Kind = kind, Name = name, Id = id, Accion = "poner", Ruta = p.Ruta, Control = $"{p.Grupo}, {p.Nombre}", Numero = n, Texto = t, Muestra = p.Mostrar(n, t), Segundos = seg, Volver = volver };
+    }
+    double Val(ArenaFalso.Clip k, string q) { lock (falso.Ordenes) return Convert.ToDouble(k.Pars[q].Valor); }
+    Es(await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Scale", 1.2), Pon("clip", "Cancion B", 21, "Bypass", 0), Pon("clip", "Cancion B", 21, "Modo de mezcla", null, "Add")))
+        && Val(fx, "escala") == 1.2 && Val(fx, "bypass") == 0 && (string)fx.Pars["mezcla"].Valor == "Add", "cambia Transform, enciende un efecto y elige de una lista");
+    Es(await c.Ejecutor.Ejecutar(Lz(false, Pon("layer", "Layer #", 1, "Opacidad", 0.3), Pon("layergroup", "Pantallas", 5, "Opacidad", 0.4))) && Val(capa1, "opacidad") == 0.3 && Val(elGrupo, "opacidad") == 0.4, "controles de capa y de grupo");
+    // el video cambia de identificadores: se busca el control por su lugar
+    lock (falso.Ordenes) { var n = ArenaFalso.Video(); falso.Capas[1][0] = fx = new() { Id = 2121, Nombre = "Cancion B", Pars = n }; }
+    Es(await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Amount", 0.7))) && Val(fx, "blur") == 0.7, "encuentra el efecto en el video movido");
+    Es(!await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Amount", 0.7) with { Ruta = "video/effects[Glow#1]/params/X" })) && c.Notas()[0].Texto.Contains("ya no existe"), "efecto quitado: avisa");
+
+    falso.Recorrido.Clear();
+    await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Scale", 2, seg: 1, volver: true)));
+    Es(await Hasta(() => Val(fx, "escala") == 2, 3000) && falso.Recorrido.Count > 15 && falso.Recorrido.Zip(falso.Recorrido.Skip(1)).All(p => p.Second >= p.First), $"transición suave: {falso.Recorrido.Count} pasos");
+    await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Scale", 5, seg: 5), Pon("clip", "Cancion B", 21, "Position X", 300)));
+    await Task.Delay(300);
+    await c.Ejecutor.Terminar("s1");
+    await Task.Delay(200);
+    Es(Val(fx, "escala") == 1 && Val(fx, "x") == 300, $"al terminar vuelve solo lo marcado: {Val(fx, "escala")} {Val(fx, "x")}");
+
+    await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Position X", 900), Pon("clip", "Cancion B", 21, "Opacidad", 0.2)));
+    await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Opacidad", 0.5)) with { Atras = true });
+    Es(Val(fx, "x") == 300 && Val(fx, "opacidad") == 0.5, "al devolver la canción deshace lo posterior");
+
+    falso.Ordenes.Clear();
+    Destino App(string accion, double seg = 0, string? cue = null) => new() { Kind = "app", Accion = accion, Segundos = seg, Texto = cue, Name = "x" };
+    await c.Ejecutor.Ejecutar(Lz(false, D("layer", "Layer #", 1) with { Accion = "limpiar" }, D("deck", "Deck #", 2) with { Accion = "cambiar" }, D("composition", "Composición") with { Accion = "apagar" },
+        App("esperar", 0.5), D("clip", "Cancion B", 21) with { Accion = "seleccionar" }));
+    Es(falso.Ordenes.SequenceEqual(["layers/by-id/1/clear", "decks/by-id/2/select", "disconnect-all"]), "órdenes: " + string.Join(",", falso.Ordenes));
+    Es(await Hasta(() => falso.Ordenes.Count == 4, 1500) && falso.Ordenes[^1] == "clips/by-id/2121/select", "sigue después de la espera");
+    await c.Ejecutor.Ejecutar(Lz(false, App("esperar", 0.4), D("composition", "Composición") with { Accion = "apagar" }));
+    await c.Ejecutor.Terminar("s1"); await Task.Delay(700);
+    Es(falso.Ordenes.Count == 4, "si termina la canción, la espera se cancela");
+    await c.Ejecutor.Ejecutar(new("Prueba", [new(App("esperar", 2), "q", 5), new(D("composition", "Composición") with { Accion = "apagar" }, "q", 5)], "prueba", true));
+    Es(falso.Ordenes.Count == 5, "una espera que ya pasó no se repite");
+    c.PonerAutomatico(true);
+    await c.Ejecutor.Ejecutar(Lz(true, App("bloquear"))); Es(c.Monitor.Estado().Automatico, "reconstruir no bloquea");
+    await c.Ejecutor.Ejecutar(Lz(false, App("bloquear"))); Es(!c.Monitor.Estado().Automatico, "bloquear");
+    lock (falso.Ordenes) falso.Capas[1][0] = new() { Id = 21, Nombre = "Cancion B" };
+    await c.Arena.Actualizar();
+
+    string viejo = Path.Combine(carpeta, "prototipo.json");
+    File.WriteAllText(viejo, """
+    {"arena_host":"127.0.0.1","device":{"name":"x","api":"ASIO","channel":1},"out":null,"stable_ms":300,"max_minutes":10,"cues":[
+     {"id":"a1","name":"Canción A","start":"01:00:00:00","end":"01:03:00:00","targets":[{"kind":"clip","name":"Cancion A","parent":"","id":12},{"kind":"column","name":"Final","parent":"","id":101}]},
+     {"id":"b1","name":"Canción B","start":"02:00:00:00","end":"","targets":[{"kind":"clip","name":"Cancion B","parent":"","id":21}]}]}
+    """);
+    Es(c.Importar(viejo) == (2, 0) && c.Importar(viejo) == (0, 2), "importa sin duplicar");
+    var leido = Archivo.Leer(c.RutaShow);
+    Es(leido.Canciones.Count == 2 && leido.Canciones[0].Duracion == "00:03:00:00" && leido.Canciones[0].Cues[0].Targets[0] is { Id: 13, Capa: 0 }, "guarda y ubica lo importado");
+    var ca = c.Show.Canciones.First(x => x.Nombre == "Canción A");
+    var cb = c.Show.Canciones.First(x => x.Nombre == "Canción B");
+    Es(Lanza<FormatException>(() => c.GuardarCancion(cb with { Inicio = "01:00:00" })), "dos canciones a la misma hora");
+    Es(Lanza<FormatException>(() => c.GuardarCue(ca.Id, new Cue())), "cue vacío");
+    Es(Lanza<FormatException>(() => c.GuardarCue(ca.Id, new Cue { Desfase = "00:04:00", Targets = [D("clip", "x")] })), "cue después del final");
+    c.GuardarCue(cb.Id, new Cue { Id = "c1", Desfase = "00:00:10", Targets = [D("clip", "Intro", 11)] });
+    c.GuardarCue(ca.Id, new Cue { Id = "c1", Desfase = "00:00:10", Targets = [D("clip", "Intro", 11)] });
+    Es(c.Show.Canciones.Sum(x => x.Cues.Count(q => q.Id == "c1")) == 1 && c.Show.Canciones.First(x => x.Id == ca.Id).Cues.Count == 2, "pasa un cue a otra canción");
+    c.DuplicarCancion(ca.Id); Es(c.Show.Canciones.Count == 3 && c.Show.Canciones[^1] is { Activa: false, Cues.Count: 2 }, "duplica desactivada");
+
+    c.GuardarCue(cb.Id, new Cue { Id = "llama", Desfase = "00:00:20", Targets = [App("cue", 0, "c1") with { Name = "otro" }] });
+    falso.Ordenes.Clear();
+    lock (falso.Ordenes) foreach (var k in falso.Capas.SelectMany(x => x)) k.Activo = false;
+    await c.Ejecutor.Ejecutar(Lz(false, App("cue", 0, "c1"))); Es(falso.Ordenes.SequenceEqual(["Intro@11"]), "un cue ejecuta otro");
+    c.BorrarCue("llama");
+
+    // recorrido completo con el emulador
+    lock (falso.Ordenes) { foreach (var k in falso.Capas.SelectMany(x => x).Concat(falso.Columnas)) k.Activo = false; falso.Ordenes.Clear(); }
+    c.PonerAutomatico(true);
+    using var ri = new RelojInterno(c.Simulador, c.Monitor.NuevaCola(48000));
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("00:59:59:00"));
+    Es(await Hasta(() => falso.Ordenes.Count == 2, 4000) && falso.Ordenes.SequenceEqual(["Cancion A@13", "Final@101"]), "automático: " + string.Join(",", falso.Ordenes));
+    c.Simulador.Silencio = true; await Task.Delay(700);
+    Es(!c.Monitor.Estado().SinSenal, "silencio no corta el timecode");
+    c.Simulador.Cortar();
+    Es(await Hasta(() => c.Monitor.Estado().SinSenal, 1500), "detecta el corte");
+}
+{
+    using var falso = new ArenaFalso(puerto + 1) { ConWebSocket = false };
+    Preparar(falso);
+    using var a = new Arena((_, _) => { });
+    a.Conectar("127.0.0.1", puerto + 1);
+    Es(await Hasta(() => a.Conectado), "funciona sin avisos en vivo");
+    Es((await a.Lanzar([D("clip", "Intro", 11)]))[0].Bien, "lanza sin avisos en vivo");
+    a.Conectar("127.0.0.1", 1);
+    Es(!(await a.Lanzar([D("clip", "Intro", 11)]))[0].Bien && await Hasta(() => a.Estado.StartsWith("Sin"), 12000), "Arena apagado");
+}
+{
+    File.WriteAllText(Path.Combine(carpeta, "show.json"), "{ dañado");
+    using var c = new Control(carpeta);
+    Es(c.Show.Canciones.Count > 0, "recupera la copia anterior");
+}
+{
+    string otra = Path.Combine(carpeta, "v01");
+    Directory.CreateDirectory(otra);
+    File.Copy(Path.Combine(carpeta, "prototipo.json"), Path.Combine(otra, "show.json"));
+    using var c = new Control(otra);
+    Es(c.Show.Canciones.Count == 2 && File.Exists(Path.Combine(otra, "show-version-0.1.json")), "convierte el show de la versión 0.1");
+}
+
+// ---------- volumen ----------
+{
+    var s = new Simulador { Db = -20 };
+    s.Iniciar(48000, 30, default);
+    var b = new float[9600];
+    s.Generar(b); s.Volumen(b);
+    Es(Math.Abs(b[^20..].Max(Math.Abs) - 0.1) < 0.001, "volumen en dB");
+    s.Silencio = true; s.Generar(b); s.Volumen(b);
+    Es(b[^20..].Max(Math.Abs) < 0.0001, "silencio");
+}
+
+// ---------- resistencia: la causa de las caídas del prototipo ----------
+int segundos = args.Length > 0 ? int.Parse(args[0]) : 20;
+{
+    using var falso = new ArenaFalso(puerto + 2) { Relleno = 80 };
+    long id = 1;
+    for (int l = 0; l < 19; l++) falso.Capas.Add([.. Enumerable.Range(0, 78).Select(k => C(id++, $"Video {l}-{k}"))]);
+    falso.Columnas.AddRange(Enumerable.Range(0, 78).Select(k => C(id++, $"Col {k}")));
+    double mb = falso.Composicion().Length / 1e6;
+    using var a = new Arena((_, _) => { });
+    using var m = new Monitor(_ => { }, (_, _) => { });
+    using var sim = new RelojInterno(new Simulador() is var s ? s : s, m.NuevaCola(48000));
+    s.Iniciar(48000, 30, Tc.Parse("02:31:00:00"));
+    a.Conectar("127.0.0.1", puerto + 2);
+    await Hasta(() => a.Conectado && !m.Estado().SinSenal);
+    m.ReiniciarConteo();
+    var t = Stopwatch.StartNew();
+    double inicio = m.Estado().Hora!.Value.Segundos(30);
+    while (t.Elapsed.TotalSeconds < segundos) { await falso.Avisar(); await a.Actualizar(); await Task.Delay(100); }
+    var e = m.Estado();
+    double avance = e.Hora!.Value.Segundos(30) - inicio;
+    Console.WriteLine($"Resistencia: {segundos} s, composición de 1.482 espacios y {mb:0.0} MB leída {falso.LecturasCompletas} veces. Pérdidas {e.Perdidas}, saltos {e.Saltos}, avance {avance:0.00} s de {t.Elapsed.TotalSeconds:0.00}");
+    Es(e.Perdidas == 0 && e.Saltos == 0 && Math.Abs(avance - t.Elapsed.TotalSeconds) < 0.3, "resistencia");
+}
+try { Directory.Delete(carpeta, true); } catch (IOException) { }
+Console.WriteLine($"{hechas - fallas} de {hechas} pruebas correctas");
+return fallas == 0 ? 0 : 1;

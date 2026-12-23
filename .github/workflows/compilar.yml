@@ -1,0 +1,86 @@
+name: Compilar
+on:
+  push:
+    branches: ["entrega-*", main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Probar el núcleo
+        run: dotnet run --project tests/Pruebas -c Release -- 60
+      - name: Crear el programa y su instalador
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content src/App/App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          $sig = "$($v.Split('.')[0..1] -join '.').999"      # versión ficticia, solo para probar la actualización
+          dotnet tool install -g vpk --version 1.2.158
+          foreach ($x in $v, $sig) {
+            dotnet publish src/App -c Release -r win-x64 --self-contained -o "salida-$x" -p:Version=$x -p:DebugType=none
+            if ($LASTEXITCODE) { exit 1 }
+            $destino = if ($x -eq $v) { "instalador" } else { "prueba" }
+            vpk pack --packId LanzadorSMPTE --packVersion $x --packDir "salida-$x" --mainExe LanzadorSMPTE.exe --packTitle "Lanzador SMPTE" --packAuthors juanse0329 --icon src/App/icono.ico --outputDir $destino
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          Rename-Item "salida-$v" salida
+          Get-ChildItem instalador
+          "VERSION=$v" >> $env:GITHUB_ENV; "SIGUIENTE=$sig" >> $env:GITHUB_ENV
+      - name: Instalar y actualizar de verdad
+        shell: pwsh
+        run: |
+          Start-Process (Get-ChildItem instalador/*Setup.exe) -ArgumentList "--silent" -Wait
+          $exe = "$env:LOCALAPPDATA\LanzadorSMPTE\current\LanzadorSMPTE.exe"
+          $antes = (Get-Item $exe).VersionInfo.ProductVersion
+          Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          Start-Process $exe -ArgumentList "--fuente","$pwd\prueba","--actualizar-ya"
+          for ($i = 0; $i -lt 40; $i++) { Start-Sleep 2; $ahora = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($ahora -like "$env:SIGUIENTE*") { break } }
+          Start-Sleep 5
+          $abierta = [bool](Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue)
+          Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host "Instalada $antes, actualizada a $ahora, abierta de nuevo: $abierta"
+          Get-Content "$env:APPDATA\LanzadorSMPTE\registro-*.txt" -ErrorAction SilentlyContinue
+          if ($antes -notlike "$env:VERSION*" -or $ahora -notlike "$env:SIGUIENTE*" -or -not $abierta) { exit 1 }
+      - name: Abrir el programa y capturar sus ventanas
+        shell: pwsh
+        run: |
+          $arena = Start-Process dotnet -ArgumentList "tests/Pruebas/bin/Release/net10.0/Pruebas.dll","--servir","18090" -PassThru
+          mkdir demo | Out-Null; Copy-Item tests/demo.json demo/show.json
+          $p = Start-Process salida/LanzadorSMPTE.exe -ArgumentList "--carpeta","$pwd\demo","--capturas","$pwd\capturas" -PassThru
+          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "No cerró a tiempo" }
+          $arena.Kill()
+          Get-ChildItem capturas; Get-Content capturas/registro.txt
+          # las capturas (datos ficticios) también salen en el registro, para revisarlas sin descargar nada
+          foreach ($f in Get-ChildItem capturas/*.png) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f))
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Host "IMG|$($f.BaseName)|$($b.Substring($i, [Math]::Min(4000, $b.Length - $i)))" }
+          }
+          if (Test-Path capturas/error.txt) { Get-Content capturas/error.txt; exit 1 }
+          if (-not (Test-Path capturas/editor.png)) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with: { name: Instalador-LanzadorSMPTE, path: instalador/*Setup.exe, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: publicacion, path: instalador, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: capturas, path: capturas }
+  publicar:
+    # Al integrar una entrega en main se publica su versión. Si esa versión ya existe, no hace nada.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: publicacion, path: archivos }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v="v$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/App/App.csproj)"
+          if gh release view "$v" >/dev/null 2>&1; then echo "$v ya está publicada"; exit 0; fi
+          gh release create "$v" archivos/* --target "$GITHUB_SHA" --title "Lanzador SMPTE $v" --notes "Para instalar por primera vez, descarga el archivo que termina en Setup.exe. Si ya la tienes, actualiza desde la pestaña App."
