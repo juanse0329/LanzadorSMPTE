@@ -38,3 +38,7 @@ SoundGrid y la prueba de 2 horas quedan pendientes: el Product Owner no tiene eq
 - Compilación en Windows de la rama `entrega-3`: 143 de 143 pruebas. La vista siguió a otra ventana al moverla, cambiarle el tamaño, minimizarla y restaurarla (Bloc de notas en lugar de Arena).
 - [ ] Vista acoplada sobre Arena real.
 - [ ] Dos escenas con sus canciones, y cerrar un video al terminar, con Arena real.
+
+## 0.5.0
+- 158 de 158 pruebas en Windows y revisión visual de la animación, el bloqueo, las pestañas y la vista general.
+- [ ] Con Arena real: todo lo anterior.

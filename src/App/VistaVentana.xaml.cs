@@ -66,13 +66,14 @@ public partial class VistaVentana : Window
     private void Pintar()
     {
         var e = _c.Monitor.Estado();
+        _escenario.Actualizar(e);
         Hora.Text = e.Hora?.ToString() ?? "--:--:--:--";
         Hora.Foreground = e.SinSenal ? B("Suave") : B("Texto");
         Armar.Content = e.Automatico ? "AUTOMÁTICO" : "BLOQUEADO";
         Armar.Background = e.Automatico ? B("Bien") : B("Aviso");
-        var cancion = _c.Show.Canciones.Find(c => c.Id == e.Actual);
+        var cancion = _c.Show.Canciones.Find(c => c.Id == _escenario.Foco);
         var cue = cancion?.Cues.Find(q => q.Id == e.CueActual);
-        Ahora.Text = (e.SinSenal ? "Sin señal. " : "") + (cancion is null ? "Fuera de las canciones" : cue is null || cue.Nombre == "" ? cancion.Nombre : $"{cancion.Nombre}, {cue.Nombre}");
+        Ahora.Text = (e.SinSenal && !e.EnPausa ? "Sin señal. " : "") + (e.EnPausa ? "Reloj detenido" : cancion is null ? "Fuera de las canciones" : cue is null || cue.Nombre == "" ? cancion.Nombre : $"{cancion.Nombre}, {cue.Nombre}");
         Sigue.Text = e.Siguiente is { } n ? $"Sigue {n.Nombre} en {MainWindow.Duracion(n.Falta)}" : "Sigue: nada";
         bool falla = _c.UltimoLanzamiento is { Bien: false }, sin = !_c.Arena.Conectado;
         Aviso.Visibility = falla || sin ? Visibility.Visible : Visibility.Collapsed;
@@ -85,7 +86,6 @@ public partial class VistaVentana : Window
         if (_pestana == 1) Entrada.Pintar(e);
         if (_pestana == 2) Simulador.Pintar();
 
-        _escenario.Actualizar(e);
         var huella = (_c.Show.Canciones, _c.Show.Plegadas, _c.Escena.Nombre, _c.SinGuardar, _escenario.Huella, e.Siguiente?.Id);
         if (huella.Equals(_huella)) return;
         _huella = huella;

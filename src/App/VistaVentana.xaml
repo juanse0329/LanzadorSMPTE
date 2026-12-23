@@ -17,7 +17,7 @@
       <DockPanel DockPanel.Dock="Top" Background="{StaticResource Panel}" x:Name="BarraVista" MouseLeftButtonDown="AlArrastrar">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,5,6,5" Cursor="Arrow">
           <Button Content="A−" Click="AlReducir" ToolTip="Letra más pequeña"/><Button Content="A+" Click="AlAgrandar" Margin="4,0,0,0" ToolTip="Letra más grande"/>
-          <Button x:Name="BotonAcoplar" Click="AlAcoplar" Margin="4,0,0,0"/><Button Content="Abrir app" Click="AlAbrir" Margin="4,0,0,0"/><Button Content="✕" Click="AlCerrar" Margin="4,0,0,0" ToolTip="Cerrar la vista"/>
+          <Button x:Name="BotonAcoplar" Click="AlAcoplar" Margin="4,0,0,0"/><Button Content="App" ToolTip="Abrir la ventana completa" Click="AlAbrir" Margin="4,0,0,0"/><Button Content="✕" Click="AlCerrar" Margin="4,0,0,0" ToolTip="Cerrar la vista"/>
         </StackPanel>
         <TextBlock x:Name="NombreEscena" Foreground="{StaticResource Suave}" VerticalAlignment="Center" Margin="10,0" TextTrimming="CharacterEllipsis"/>
       </DockPanel>

@@ -44,7 +44,6 @@
             <StackPanel Orientation="Horizontal"><TextBlock Text="Escena: " Foreground="{StaticResource Suave}"/><TextBlock x:Name="NombreEscena" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="210"/><TextBlock Text="  ▾"/></StackPanel>
           </Button>
             <Button x:Name="BotonGuardar" Content="Guardar" Click="AlGuardarEscena" Margin="6,0,0,0" ToolTip="Guardar los cambios en la escena (Ctrl+S)"/>
-            <TextBlock x:Name="SinGuardar" Text="Cambios sin guardar" Foreground="{StaticResource Aviso}" VerticalAlignment="Center" Margin="10,0,0,0"/>
           </StackPanel>
           <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
             <Button Content="Importar…" Click="AlImportar"/>

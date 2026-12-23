@@ -86,8 +86,11 @@ public sealed class Escenario(Control c)
         bool general = yo.Foco is null;
         rodillo.Dispatcher.BeginInvoke(() =>
         {
-            if (general) { rodillo.ScrollToVerticalOffset(volver); return; }
+            if (general) { lista.Margin = default; rodillo.UpdateLayout(); rodillo.ScrollToVerticalOffset(volver); return; }
             if (cancion < 0 || lista.ItemContainerGenerator.ContainerFromIndex(cancion) is not FrameworkElement fila) return;
+            // espacio al final, para que también las últimas canciones puedan quedar arriba
+            lista.Margin = new Thickness(0, 0, 0, Math.Max(0, rodillo.ViewportHeight - fila.ActualHeight));
+            rodillo.UpdateLayout();
             double arriba = fila.TranslatePoint(new Point(0, 0), lista).Y;
             rodillo.ScrollToVerticalOffset(arriba);
             rodillo.UpdateLayout();
