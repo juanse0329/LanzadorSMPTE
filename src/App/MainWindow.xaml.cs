@@ -92,7 +92,7 @@ public partial class MainWindow : Window
         BotonActualizar.Visibility = _version.HayNueva ? Visibility.Visible : Visibility.Collapsed;
         BotonActualizar.IsEnabled = !_version.Ocupado;
         BotonGuardar.IsEnabled = _c.SinGuardar;
-        BotonGuardar.Content = _c.SinGuardar ? "● Guardar cambios" : "Guardado";
+        BotonGuardar.Content = _c.SinGuardar ? "● Guardar" : "Guardado";
         BotonGuardar.Foreground = B(_c.SinGuardar ? "Aviso" : "Suave");
         var huella = (_c.Show, comp, _escenario.Huella, e.Fps);
         if (!huella.Equals(_huella)) { _huella = huella; PintarCanciones(e, comp); Rodar(); }

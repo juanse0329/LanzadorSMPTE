@@ -41,7 +41,7 @@
         <DockPanel Margin="0,0,0,10">
 <StackPanel Orientation="Horizontal">
           <Button x:Name="BotonEscena" Click="AlEscenas" ToolTip="Cambiar, crear o copiar escenas" MaxWidth="300">
-            <StackPanel Orientation="Horizontal"><TextBlock Text="Escena: " Foreground="{StaticResource Suave}"/><TextBlock x:Name="NombreEscena" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="210"/><TextBlock Text="  ▾"/></StackPanel>
+            <StackPanel Orientation="Horizontal"><TextBlock Text="Escena: " Foreground="{StaticResource Suave}"/><TextBlock x:Name="NombreEscena" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" MaxWidth="150"/><TextBlock Text="  ▾"/></StackPanel>
           </Button>
             <Button x:Name="BotonGuardar" Content="Guardar" Click="AlGuardarEscena" Margin="6,0,0,0" ToolTip="Guardar los cambios en la escena (Ctrl+S)"/>
           </StackPanel>
