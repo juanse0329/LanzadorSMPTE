@@ -4,8 +4,15 @@ using System.Text.Json;
 
 namespace LanzadorSmpte.Nucleo;
 
-public sealed record Elemento(string Kind, long? Id, string Name, string Parent, string Donde, bool Activo, string Ruta, long? Capa = null);
-public sealed record Composicion(Elemento[] Elementos, string? Deck, DateTime Leida);
+public sealed record Elemento(string Kind, long? Id, string Name, string Parent, string Donde, bool Activo, string Ruta, long? Capa = null)
+{
+    public string Visible { get; init; } = Name;
+}
+public sealed record Composicion(Elemento[] Elementos, string? Deck, DateTime Leida)
+{
+    /// <summary>Controles de capas, grupos y composición, por tipo e identificador. Los de cada video se piden aparte.</summary>
+    public Dictionary<(string Kind, long? Id), List<Parametro>> Controles { get; init; } = [];
+}
 public sealed record Resultado(Destino Destino, bool Bien, string Texto);
 
 /// <summary>
@@ -20,6 +27,8 @@ public sealed class Arena : IDisposable
     private readonly Action<Nivel, string> _anotar;
     private CancellationTokenSource _corte = new();
     private volatile Composicion? _comp;
+    private volatile ClientWebSocket? _ws;
+    private readonly SemaphoreSlim _envio = new(1, 1);
 
     /// <summary>Avisa cada composición nueva, venga de Arena o de una lectura pedida.</summary>
     public event Action<Composicion>? Cambio;
@@ -62,6 +71,7 @@ public sealed class Arena : IDisposable
                 plazo.CancelAfter(4000);
                 await ws.ConnectAsync(Url("", "ws"), plazo.Token);
                 Marcar(true, "Arena conectado");
+                _ws = ws;
                 if (_comp is null) _ = Actualizar(c);
                 var datos = new MemoryStream();
                 var trozo = new byte[1 << 16];
@@ -133,23 +143,34 @@ public sealed class Arena : IDisposable
 
     private static long? IdDe(JsonElement o) => o.TryGetProperty("id", out var p) && p.TryGetInt64(out var v) ? v : null;
     private static bool EstaActivo(JsonElement o) => Valor(o, "connected").StartsWith("Connected", StringComparison.Ordinal);
-    private static string RutaDe(string kind, long id) => $"/composition/{(kind == "clip" ? "clips" : "columns")}/by-id/{id}";
+    private static string RutaDe(string kind, long id) => $"/composition/{kind switch
+        { "clip" => "clips", "layer" => "layers", "layergroup" => "layergroups", "deck" => "decks", _ => "columns" }}/by-id/{id}";
 
     public static Composicion Interpretar(JsonElement comp)
     {
         var salida = new List<Elemento>();
+        var controles = new Dictionary<(string, long?), List<Parametro>>();
         void Poner(string kind, JsonElement o, string donde, string padre = "", long? capaId = null)
         {
             string nombre = Valor(o, "name");
             if (IdDe(o) is not { } id || nombre == "" || (kind == "clip" && Valor(o, "connected") == "Empty")) return;
             salida.Add(new(kind, id, nombre, padre, donde, EstaActivo(o), RutaDe(kind, id), capaId));
         }
+        void PonerFijo(string kind, JsonElement o, string crudo, string visible, string donde)
+        {
+            long? id = IdDe(o);
+            if (id is null && kind != "composition") return;
+            salida.Add(new(kind, id, crudo, "", donde, false, id is { } i ? RutaDe(kind, i) : "/composition") { Visible = visible });
+            if (kind != "deck") controles[(kind, id)] = Parametro.Leer(o);
+        }
+        PonerFijo("composition", comp, "Composición", "Composición", Valor(comp, "name"));
         string Visible(JsonElement o, int i, string defecto) => (Valor(o, "name") is { Length: > 0 } n ? n : defecto).Replace("#", i.ToString());
 
         int capa = 0, col = 0, grupo = 0;
         foreach (var l in Lista(comp, "layers"))
         {
             string nombre = Visible(l, ++capa, "Layer #");
+            PonerFijo("layer", l, Valor(l, "name") is { Length: > 0 } cn ? cn : "Layer #", nombre, $"capa {capa}");
             int j = 0;
             foreach (var c in Lista(l, "clips")) Poner("clip", c, $"{nombre}, posición {++j}", "", IdDe(l));
         }
@@ -157,6 +178,7 @@ public sealed class Arena : IDisposable
         foreach (var g in Lista(comp, "layergroups"))
         {
             string crudo = Valor(g, "name") is { Length: > 0 } n ? n : "Group #", visible = crudo.Replace("#", (++grupo).ToString());
+            PonerFijo("layergroup", g, crudo, visible, $"grupo {grupo}");
             int j = 0;
             foreach (var c in Lista(g, "columns")) Poner("group", c, $"{visible}, posición {++j}", crudo);
             if (j == 0)       // versiones que no publican las columnas del grupo: solo por posición
@@ -165,8 +187,19 @@ public sealed class Arena : IDisposable
                         $"/composition/layergroups/{grupo}/columns/{i}"));
         }
         string? deck = null;
-        foreach (var d in Lista(comp, "decks")) if (Valor(d, "selected") == "True") deck = Valor(d, "name");
-        return new([.. salida], deck, DateTime.UtcNow);
+        int nd = 0;
+        foreach (var d in Lista(comp, "decks"))
+        {
+            string crudo = Valor(d, "name") is { Length: > 0 } dn ? dn : "Deck #", visible = crudo.Replace("#", (++nd).ToString());
+            bool activo = Valor(d, "selected") == "True";
+            PonerFijo("deck", d, crudo, visible, activo ? "activo" : $"deck {nd}");
+            if (activo) deck = visible;
+        }
+        // a los nombres por defecto ("Column #") se les pone su número, como los muestra Arena
+        for (int i = 0; i < salida.Count; i++)
+            if (salida[i].Kind is "column" or "group" && salida[i].Name.Contains('#') && salida[i].Donde.LastIndexOf(' ') is var k)
+                salida[i] = salida[i] with { Visible = salida[i].Name.Replace("#", salida[i].Donde[(k + 1)..]) };
+        return new([.. salida], deck, DateTime.UtcNow) { Controles = controles };
     }
 
     /// <summary>
@@ -175,9 +208,10 @@ public sealed class Arena : IDisposable
     /// </summary>
     public static (Elemento? E, string? Falla) Buscar(Composicion? comp, Destino d)
     {
+        if (d.Kind == "app") return (new("app", null, d.Name, "", "", false, ""), null);
         if (comp is null) return (null, "Arena sin conexión");
         var iguales = Array.FindAll(comp.Elementos, e => e.Kind == d.Kind && e.Name == d.Name && e.Parent == d.Parent);
-        if (iguales.Length == 0) return (null, "no está en el deck activo");
+        if (iguales.Length == 0) return (null, d.Kind is "clip" or "column" or "group" ? "no está en el deck activo" : "ya no existe en Arena");
         if (Array.Find(iguales, e => e.Id is not null && e.Id == d.Id) is { } exacto) return (exacto, null);
         if (d.Otros is { } otros)
         {
@@ -194,7 +228,7 @@ public sealed class Arena : IDisposable
     /// <summary>Actualiza lo que se sabe del elemento, para poder seguirlo si lo mueven.</summary>
     public static Destino Aprender(Composicion comp, Destino d)
     {
-        if (Buscar(comp, d).E is not { Id: { } id } e) return d;
+        if (d.Kind is "app" or "composition" || Buscar(comp, d).E is not { Id: { } id } e) return d;
         var otros = comp.Elementos.Where(x => x.Kind == d.Kind && x.Name == d.Name && x.Parent == d.Parent && x.Id is not null && x.Id != id)
                                   .Select(x => x.Id!.Value).Order().ToArray();
         return d.Id == id && d.Capa == e.Capa && d.Otros is { } o && o.SequenceEqual(otros) ? d : d with { Id = id, Capa = e.Capa, Otros = otros };
@@ -214,6 +248,7 @@ public sealed class Arena : IDisposable
     {
         var (e, falla) = Buscar(_comp, d);
         if (e is null && d.Id is { } id) e = new(d.Kind, id, d.Name, d.Parent, "", false, RutaDe(d.Kind, id), d.Capa);
+        if (e is not null && d.Kind is not ("clip" or "column" or "group")) return (e, null);     // estos vienen en los avisos de Arena
         if (e?.Id is not null)
         {
             var (codigo, nombre, activo) = await Consultar(e.Ruta);
@@ -223,11 +258,72 @@ public sealed class Arena : IDisposable
         return Buscar(_comp, d);
     }
 
-    /// <summary>
-    /// Lanza en orden. Al reconstruir, de cada capa, grupo y columna general solo se lanza lo último,
-    /// para que Arena quede como debería estar sin repetir todo lo anterior.
-    /// </summary>
-    public async Task<List<Resultado>> Lanzar(IReadOnlyList<Destino> destinos, bool reconstruir = false)
+    /// <summary>Qué parte de Arena cambia una acción. Dos acciones con el mismo lugar se pisan: vale la última.</summary>
+    public static string? Lugar(Composicion? comp, Destino d) => d.Accion switch
+    {
+        "poner" => $"control {d.Kind}|{d.Parent}|{d.Name}|{d.Id}|{d.Ruta}",
+        "limpiar" => d.Kind == "layer" ? $"capa {d.Id}" : $"grupo {d.Name}",
+        "apagar" => "columna",
+        "cambiar" => "deck",
+        "seleccionar" => "selección",
+        "lanzar" => d.Kind switch
+        {
+            "column" => "columna", "group" => $"grupo {d.Parent}",
+            _ => (Buscar(comp, d).E?.Capa ?? d.Capa) is { } c ? $"capa {c}" : null
+        },
+        _ => null
+    };
+
+    /// <summary>Una orden sin valor: limpiar, seleccionar, cambiar de deck o apagar todo.</summary>
+    public async Task<string?> Ordenar(string ruta)
+    {
+        using var plazo = new CancellationTokenSource(2000);
+        using var r = await _http.PostAsync(Url(ruta), null, plazo.Token);
+        return r.IsSuccessStatusCode ? null : $"Arena respondió {(int)r.StatusCode}";
+    }
+
+    /// <summary>Controles de un elemento, con su valor actual si es un video.</summary>
+    public async Task<List<Parametro>?> Controles(Elemento e)
+    {
+        if (e.Kind != "clip") return _comp?.Controles.GetValueOrDefault((e.Kind, e.Id));
+        using var plazo = new CancellationTokenSource(2000);
+        using var r = await _http.GetAsync(Url(e.Ruta), plazo.Token);
+        if (!r.IsSuccessStatusCode) return null;
+        using var doc = JsonDocument.Parse(await r.Content.ReadAsByteArrayAsync(plazo.Token));
+        return Parametro.Leer(doc.RootElement);
+    }
+
+    /// <summary>Lee el valor actual de un control. Nulo si Arena ya no lo conoce.</summary>
+    public async Task<Parametro?> LeerControl(Parametro p)
+    {
+        using var plazo = new CancellationTokenSource(2000);
+        using var r = await _http.GetAsync(Url($"/parameter/by-id/{p.Id}"), plazo.Token);
+        if (!r.IsSuccessStatusCode) return null;
+        using var doc = JsonDocument.Parse(await r.Content.ReadAsByteArrayAsync(plazo.Token));
+        return p.ConValorDe(doc.RootElement);
+    }
+
+    public async Task<string?> Escribir(Parametro p, double? numero, string? texto)
+    {
+        using var plazo = new CancellationTokenSource(2000);
+        using var cuerpo = new ByteArrayContent(p.Cuerpo(numero, texto));
+        cuerpo.Headers.ContentType = new("application/json");
+        using var r = await _http.PutAsync(Url($"/parameter/by-id/{p.Id}"), cuerpo, plazo.Token);
+        return r.IsSuccessStatusCode ? null : $"Arena respondió {(int)r.StatusCode}";
+    }
+
+    /// <summary>Envío rápido para transiciones. No confirma: el valor final se escribe y se comprueba aparte.</summary>
+    public async Task Deslizar(Parametro p, double numero)
+    {
+        if (_ws is not { State: WebSocketState.Open } ws) { await Escribir(p, numero, null); return; }
+        var datos = JsonSerializer.SerializeToUtf8Bytes(new { action = "set", parameter = $"/parameter/by-id/{p.Id}", value = numero });
+        await _envio.WaitAsync();
+        try { await ws.SendAsync(datos, WebSocketMessageType.Text, true, CancellationToken.None); }
+        finally { _envio.Release(); }
+    }
+
+    /// <summary>Lanza en orden videos y columnas.</summary>
+    public async Task<List<Resultado>> Lanzar(IReadOnlyList<Destino> destinos)
     {
         // Primero se verifica todo en paralelo y luego se lanza seguido, para que salgan juntos.
         var listos = (await Task.WhenAll(destinos.Select(async d =>
@@ -236,16 +332,6 @@ public sealed class Arena : IDisposable
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or IOException)
             { return (D: d, E: null, Falla: "Arena no responde"); }
         }))).ToList();
-        if (reconstruir)
-        {
-            var vistos = new HashSet<string>();
-            for (int i = listos.Count - 1; i >= 0; i--)
-            {
-                var (d, e, _) = listos[i];
-                string? lugar = d.Kind switch { "column" => "columna", "group" => "grupo " + d.Parent, _ => (e?.Capa ?? d.Capa) is { } c ? $"capa {c}" : null };
-                if (lugar is not null && !vistos.Add(lugar)) listos.RemoveAt(i);
-            }
-        }
         var salida = new List<Resultado>();
         bool desplazado = false;      // una columna recién lanzada pudo cambiar lo que estaba activo
         foreach (var (d, e, falla) in listos)

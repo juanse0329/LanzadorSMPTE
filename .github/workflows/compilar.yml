@@ -1,8 +1,7 @@
 name: Compilar
 on:
   push:
-    branches: ["entrega-*"]
-    tags: ["v*"]
+    branches: ["entrega-*", main]
   pull_request:
 permissions:
   contents: read
@@ -71,13 +70,17 @@ jobs:
         if: always()
         with: { name: capturas, path: capturas }
   publicar:
-    # crea una versión descargable cuando se marca con v0.2.0, v0.3.0, etc.
-    if: startsWith(github.ref, 'refs/tags/v')
+    # Al integrar una entrega en main se publica su versión. Si esa versión ya existe, no hace nada.
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
     needs: windows
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with: { name: publicacion, path: archivos }
-      - run: gh release create "$GITHUB_REF_NAME" archivos/* --repo "$GITHUB_REPOSITORY" --title "Lanzador SMPTE $GITHUB_REF_NAME" --notes "Descarga el archivo que termina en Setup.exe."
-        env: { GH_TOKEN: "${{ github.token }}" }
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          v="v$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/App/App.csproj)"
+          if gh release view "$v" >/dev/null 2>&1; then echo "$v ya está publicada"; exit 0; fi
+          gh release create "$v" archivos/* --target "$GITHUB_SHA" --title "Lanzador SMPTE $v" --notes "Para instalar por primera vez, descarga el archivo que termina en Setup.exe. Si ya la tienes, actualiza desde la pestaña App."

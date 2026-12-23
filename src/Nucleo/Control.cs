@@ -57,7 +57,7 @@ public static class Archivo
         if (dura is <= 0) throw new FormatException("La hora final debe ser mayor que la inicial.");
         foreach (var q in c.Cues)
         {
-            if (q.Targets is not { Count: > 0 }) throw new FormatException("Elige al menos un video, columna o grupo.");
+            if (q.Targets is not { Count: > 0 }) throw new FormatException("Agrega al menos una acción.");
             if (Tc.Parse(q.Desfase).Segundos(30) >= dura) throw new FormatException($"El cue «{(q.Nombre == "" ? c.Nombre : q.Nombre)}» queda después del final de la canción.");
         }
     }
@@ -78,12 +78,14 @@ public sealed class Control : IDisposable
     private readonly string _carpeta;
     private readonly object _llave = new();
     private readonly LinkedList<Nota> _notas = new();
-    private readonly Channel<Lanzamiento> _lanzar = Channel.CreateUnbounded<Lanzamiento>();
+    private readonly Channel<object> _lanzar = Channel.CreateUnbounded<object>();
     private readonly Channel<string> _escribir = Channel.CreateUnbounded<string>();
     private readonly CancellationTokenSource _fin = new();
 
     public Monitor Monitor { get; }
     public Arena Arena { get; }
+    public Ejecutor Ejecutor { get; }
+    private sealed record Fin(string Cancion);
     public Simulador Simulador { get; } = new();
     public Show Show { get; private set; } = new();
     public int VersionNotas { get; private set; }
@@ -97,6 +99,8 @@ public sealed class Control : IDisposable
         Monitor = new Monitor(l => _lanzar.Writer.TryWrite(l), Anotar);
         Arena = new Arena(Anotar);
         Arena.Cambio += Aprender;
+        Monitor.Con(m => m.AlTerminar = c => _lanzar.Writer.TryWrite(new Fin(c)));
+        Ejecutor = new Ejecutor(Arena, Anotar, BuscarCue, () => PonerAutomatico(false), l => _lanzar.Writer.TryWrite(l with { Diferido = true }));
         _ = Task.Run(EscribirRegistro);
         _ = Task.Run(AtenderLanzamientos);
         _ = Task.Run(PrepararSiguiente);
@@ -235,28 +239,36 @@ public sealed class Control : IDisposable
         Anotar(Nivel.Info, si ? "Lanzamiento AUTOMÁTICO" : "Lanzamiento BLOQUEADO");
     }
 
-    public void LanzarManual(Cancion c, Cue q) => _lanzar.Writer.TryWrite(new(q.Nombre == "" ? c.Nombre : $"{c.Nombre}, {q.Nombre}", q.Targets, "manual", false));
+    public void LanzarManual(Cancion c, Cue q) => _lanzar.Writer.TryWrite(new Lanzamiento(q.Nombre == "" ? c.Nombre : $"{c.Nombre}, {q.Nombre}",
+        [.. q.Targets.Select(d => new Paso(d, q.Id, 0))], "manual", false) { Cancion = c.Id });
+
+    /// <summary>Hace una acción suelta ya mismo, para ver cómo queda.</summary>
+    public void Probar(Destino d) => _lanzar.Writer.TryWrite(new Lanzamiento("Prueba", [new Paso(d, "", 0)], "manual", false));
+
+    public Cue? BuscarCue(string id) => Show.Canciones.SelectMany(c => c.Cues).FirstOrDefault(q => q.Id == id);
 
     private async Task AtenderLanzamientos()
     {
-        await foreach (var l in _lanzar.Reader.ReadAllAsync(_fin.Token))
+        await foreach (var x in _lanzar.Reader.ReadAllAsync(_fin.Token))
         {
-            bool bien = true;
-            try
+            bool auto = Monitor.Con(m => m.Automatico);
+            if (x is Fin f)
             {
-                foreach (var r in await Arena.Lanzar(l.Targets, l.Reconstruir))
-                {
-                    bien &= r.Bien;
-                    Anotar(r.Bien ? Nivel.Bien : Nivel.Error,
-                        $"«{l.Nombre}» → {r.Destino.Name}: {(r.Bien ? "" : "NO se lanzó, ")}{r.Texto} ({l.Motivo})");
-                }
+                // bloqueado = nada sale solo, tampoco los valores originales
+                try { if (auto) await Ejecutor.Terminar(f.Cancion); else Ejecutor.CancelarEsperas(); }
+                catch (Exception e) { Anotar(Nivel.Error, $"Al terminar la canción: {e.Message}"); }
+                continue;
             }
+            var l = (Lanzamiento)x;
+            if (l is { Diferido: true, Motivo: "automático" } && !auto) { Anotar(Nivel.Aviso, $"BLOQUEADO: no siguió «{l.Nombre}»"); continue; }
+            bool bien = true;
+            try { bien = await Ejecutor.Ejecutar(l); }
             catch (Exception e)
             {
                 bien = false;
                 Anotar(Nivel.Error, $"«{l.Nombre}»: error inesperado, {e.Message}");
             }
-            UltimoLanzamiento = (l.Nombre, bien, DateTime.Now);
+            if (l.Pasos.Count > 0) UltimoLanzamiento = (l.Nombre, bien, DateTime.Now);
         }
     }
 
@@ -275,8 +287,7 @@ public sealed class Control : IDisposable
             {
                 try
                 {
-                    var (e, falla) = await Arena.Verificar(d);
-                    if (e is null) Anotar(Nivel.Error, $"En {cue.Falta:0} s toca «{cue.Nombre}», pero {d.Name}: {falla}");
+                    if (await Ejecutor.Comprobar(d) is { } falla) Anotar(Nivel.Error, $"En {cue.Falta:0} s toca «{cue.Nombre}», pero {d.Name}: {falla}");
                 }
                 catch (Exception) { Anotar(Nivel.Error, $"En {cue.Falta:0} s toca «{cue.Nombre}» y Arena no responde"); break; }
             }

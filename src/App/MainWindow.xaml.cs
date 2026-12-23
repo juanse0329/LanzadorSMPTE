@@ -94,7 +94,16 @@ public partial class MainWindow : Window
         if (!huella.Equals(_huella)) { _huella = huella; PintarCanciones(e, comp); }
     }
 
-    public static string Tipo(string kind) => kind switch { "clip" => "Video", "column" => "Columna", _ => "Columna de grupo" };
+    public static string Tipo(string kind) => kind switch
+    {
+        "clip" => "Video", "column" => "Columna", "group" => "Columna de grupo", "layer" => "Capa", "layergroup" => "Grupo", "deck" => "Deck", _ => "Composición"
+    };
+
+    public static string Frase(Destino d, string nombre)
+    {
+        string hace = d.Describir();
+        return d.Kind == "app" ? char.ToUpper(hace[0]) + hace[1..] : d.Kind == "composition" ? $"Composición: {hace}" : $"{Tipo(d.Kind)} «{nombre}»: {hace}";
+    }
 
     public static Brush Pincel(string color)
     {
@@ -115,7 +124,7 @@ public partial class MainWindow : Window
                 {
                     var (el, falla) = Arena.Buscar(comp, t);
                     if (falla is not null) malos++;
-                    return new Linea($"{Tipo(t.Kind)} «{t.Name}»: {falla ?? el!.Donde}", falla is null ? B("Suave") : B("Falla"));
+                    return new Linea(Frase(t, el?.Visible ?? t.Name) + (falla is not null ? $". {char.ToUpper(falla[0])}{falla[1..]}" : t.Kind is "clip" or "column" or "group" ? $" ({el!.Donde})" : ""), falla is null ? B("Suave") : B("Falla"));
                 })],
                 q.Id == e.CueActual ? B("Actual") : Brushes.Transparent, q.Activo ? 1 : 0.55)).ToArray();
             string cuenta = filas.Length == 1 ? "1 cue" : $"{filas.Length} cues";

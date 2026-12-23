@@ -42,8 +42,17 @@ internal static class Capturas
             for (int i = 0; i < 4; i++) { v.Pestanas.SelectedIndex = i; await Task.Delay(400); Foto(v, $"principal-{i + 1}"); }
             var ed = new CueVentana(c, c.Show.Canciones[0].Id, c.Show.Canciones[0].Cues[0]) { Owner = v };
             ed.Show();
-            ed.Mostrar(2);
             await Task.Delay(1200);
+            ed.Elementos.SelectedIndex = 1;
+            await Task.Delay(800);
+            ed.Grupos.SelectedItem = "Transform";
+            await Task.Delay(300);
+            ed.Controles.SelectedIndex = 1;
+            ed.Valor.Text = "120 %";
+            ed.Tiempo.Text = "2";
+            ed.Volver.IsChecked = true;
+            ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Task.Delay(300);
             Foto(ed, "editor");
             ed.Close();
             var can = new CancionVentana(c, c.Show.Canciones[0]) { Owner = v };

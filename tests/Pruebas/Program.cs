@@ -7,7 +7,7 @@ if (args is ["--servir", var pto])     // Arena simulado para las capturas de pa
 {
     using var f = new ArenaFalso(int.Parse(pto));
     string[] nombres = ["Intro", "Olas azules", "Ciudad de noche", "Luces rojas", "Coro final"];
-    for (int l = 0; l < 4; l++) f.Capas.Add([.. nombres.Select((n, i) => new ArenaFalso.Clip { Id = 1000 + l * 100 + i, Nombre = l == 0 ? n : $"{n} capa {l + 1}" })]);
+    for (int l = 0; l < 4; l++) f.Capas.Add([.. nombres.Select((n, i) => new ArenaFalso.Clip { Pars = ArenaFalso.Video(), Id = 1000 + l * 100 + i, Nombre = l == 0 ? n : $"{n} capa {l + 1}" })]);
     f.Columnas.AddRange(nombres.Select((n, i) => new ArenaFalso.Clip { Id = 10 + i, Nombre = n }));
     f.ColumnasGrupo.AddRange(nombres.Select((n, i) => new ArenaFalso.Clip { Id = 50 + i, Nombre = n }));
     await Task.Delay(Timeout.Infinite);
@@ -103,6 +103,13 @@ void Toca(Motor m, double desde, double dura, int fps = 30)
     m.Poner([larga with { Cues = [.. larga.Cues, Q("nuevo", "00:00:01")] }]); Toca(m, 10803, 3); Es(L.SequenceEqual(["c1"]), "editar en vivo no dispara");
     m.Poner([larga with { Inicio = "04:00:00:00" }]); Toca(m, 14429, 3); Es(L[^1].Contains("c2"), "mover la canción mueve sus cues");
     Es(m.Siguiente() is { Id: "c3" } s && Math.Abs(s.Falta - 28) < 0.5, "el siguiente");
+    var fin = new List<string>();
+    (m, L) = Nuevo(larga with { Duracion = "00:02:00:00" }); m.AlTerminar = fin.Add;
+    Toca(m, 10915, 10); Es(fin.SequenceEqual(["x"]), "avisa al terminar la canción");
+    var crudos = new List<Lanzamiento>();
+    m = new Motor(crudos.Add, (_, _) => { }) { Automatico = true }; m.Poner([larga]); Toca(m, 10845, 1);
+    Es(crudos.Count == 1 && Math.Abs(crudos[0].Pasos[1].Hace - 15.27) < 0.1 && !crudos[0].Atras, "sabe hace cuánto era el cue");
+    Toca(m, 10805, 1); Es(crudos.Count == 2 && crudos[1].Atras, "sabe que se devolvió");
     (m, L) = Nuevo(larga with { Activa = false }); Toca(m, 10800, 40); Es(L.Count == 0, "canción desactivada");
     (m, L) = Nuevo(larga with { Cues = [Q("c1"), Q("c2", "00:00:05") with { Activo = false }] }); Toca(m, 10800, 10); Es(L.SequenceEqual(["c1"]), "cue desactivado");
 }
@@ -161,8 +168,68 @@ using (var falso = new ArenaFalso(puerto))
 
     // reconstruir: de cada capa solo lo último, y después de una columna no se omite nada
     lock (falso.Ordenes) { falso.Ordenes.Clear(); foreach (var k in falso.Capas.SelectMany(x => x)) k.Activo = k.Nombre == "Cancion A"; }
-    await c.Arena.Lanzar([D("clip", "Cancion B", 21), D("clip", "Doble", 912), D("column", "Final", 101), D("clip", "Cancion A", 13)], true);
+    Lanzamiento Lz(bool rec, params Destino[] ds) => new("Prueba", [.. ds.Select(d => new Paso(d, "q", 0))], "prueba", rec) { Cancion = "s1" };
+    await c.Ejecutor.Ejecutar(Lz(true, D("clip", "Cancion B", 21), D("clip", "Doble", 912), D("column", "Final", 101), D("clip", "Cancion A", 13)));
     Es(falso.Ordenes.SequenceEqual(["Doble@912", "Final@101", "Cancion A@13"]), "reconstruye: " + string.Join(",", falso.Ordenes));
+
+    // ---------- efectos, Transform y demás acciones ----------
+    ArenaFalso.Clip fx, capa1, elGrupo;
+    lock (falso.Ordenes)
+    {
+        falso.Capas[1][0].Pars = ArenaFalso.Video(); fx = falso.Capas[1][0];
+        falso.Elementos.AddRange([capa1 = new() { Id = 1, Pars = ArenaFalso.Video() }, elGrupo = new() { Id = 1005, Pars = ArenaFalso.Video() }]);
+        falso.Ordenes.Clear();
+    }
+    await c.Arena.Actualizar();
+    var comp = c.Arena.Actual!;
+    var lista = (await c.Arena.Controles(Arena.Buscar(comp, D("clip", "Cancion B", 21)).E!))!;
+    Es(string.Join("|", lista.Select(x => $"{x.Grupo}>{x.Nombre}")) == "Imagen>Opacidad|Imagen>Modo de mezcla|Transform>Position X|Transform>Scale|FX: Blur>Bypass|FX: Blur>Mezcla: Opacidad|FX: Blur>Amount",
+        "menú de controles: " + string.Join("|", lista.Select(x => $"{x.Grupo}>{x.Nombre}")));
+    var esc = lista.First(x => x.Nombre == "Scale");
+    Es(esc.Mostrar(esc.Numero, null) == "100 %" && esc.Entender("120").Numero is 1.2 && esc.Entender("50 %").Numero is 0.5 && Lanza<FormatException>(() => esc.Entender("2000")) && Lanza<FormatException>(() => esc.Entender("x")), "unidades de Arena");
+    Destino Pon(string kind, string name, long? id, string control, double? n, string? t = null, double seg = 0, bool volver = false)
+    {
+        var p = lista.First(x => x.Nombre == control);
+        return new() { Kind = kind, Name = name, Id = id, Accion = "poner", Ruta = p.Ruta, Control = $"{p.Grupo}, {p.Nombre}", Numero = n, Texto = t, Muestra = p.Mostrar(n, t), Segundos = seg, Volver = volver };
+    }
+    double Val(ArenaFalso.Clip k, string q) { lock (falso.Ordenes) return Convert.ToDouble(k.Pars[q].Valor); }
+    Es(await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Scale", 1.2), Pon("clip", "Cancion B", 21, "Bypass", 0), Pon("clip", "Cancion B", 21, "Modo de mezcla", null, "Add")))
+        && Val(fx, "escala") == 1.2 && Val(fx, "bypass") == 0 && (string)fx.Pars["mezcla"].Valor == "Add", "cambia Transform, enciende un efecto y elige de una lista");
+    Es(await c.Ejecutor.Ejecutar(Lz(false, Pon("layer", "Layer #", 1, "Opacidad", 0.3), Pon("layergroup", "Pantallas", 5, "Opacidad", 0.4))) && Val(capa1, "opacidad") == 0.3 && Val(elGrupo, "opacidad") == 0.4, "controles de capa y de grupo");
+    // el video cambia de identificadores: se busca el control por su lugar
+    lock (falso.Ordenes) { var n = ArenaFalso.Video(); falso.Capas[1][0] = fx = new() { Id = 2121, Nombre = "Cancion B", Pars = n }; }
+    Es(await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Amount", 0.7))) && Val(fx, "blur") == 0.7, "encuentra el efecto en el video movido");
+    Es(!await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Amount", 0.7) with { Ruta = "video/effects[Glow#1]/params/X" })) && c.Notas()[0].Texto.Contains("ya no existe"), "efecto quitado: avisa");
+
+    falso.Recorrido.Clear();
+    await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Scale", 2, seg: 1, volver: true)));
+    Es(await Hasta(() => Val(fx, "escala") == 2, 3000) && falso.Recorrido.Count > 15 && falso.Recorrido.Zip(falso.Recorrido.Skip(1)).All(p => p.Second >= p.First), $"transición suave: {falso.Recorrido.Count} pasos");
+    await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Scale", 5, seg: 5), Pon("clip", "Cancion B", 21, "Position X", 300)));
+    await Task.Delay(300);
+    await c.Ejecutor.Terminar("s1");
+    await Task.Delay(200);
+    Es(Val(fx, "escala") == 1 && Val(fx, "x") == 300, $"al terminar vuelve solo lo marcado: {Val(fx, "escala")} {Val(fx, "x")}");
+
+    await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Position X", 900), Pon("clip", "Cancion B", 21, "Opacidad", 0.2)));
+    await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Opacidad", 0.5)) with { Atras = true });
+    Es(Val(fx, "x") == 300 && Val(fx, "opacidad") == 0.5, "al devolver la canción deshace lo posterior");
+
+    falso.Ordenes.Clear();
+    Destino App(string accion, double seg = 0, string? cue = null) => new() { Kind = "app", Accion = accion, Segundos = seg, Texto = cue, Name = "x" };
+    await c.Ejecutor.Ejecutar(Lz(false, D("layer", "Layer #", 1) with { Accion = "limpiar" }, D("deck", "Deck #", 2) with { Accion = "cambiar" }, D("composition", "Composición") with { Accion = "apagar" },
+        App("esperar", 0.5), D("clip", "Cancion B", 21) with { Accion = "seleccionar" }));
+    Es(falso.Ordenes.SequenceEqual(["layers/by-id/1/clear", "decks/by-id/2/select", "disconnect-all"]), "órdenes: " + string.Join(",", falso.Ordenes));
+    Es(await Hasta(() => falso.Ordenes.Count == 4, 1500) && falso.Ordenes[^1] == "clips/by-id/2121/select", "sigue después de la espera");
+    await c.Ejecutor.Ejecutar(Lz(false, App("esperar", 0.4), D("composition", "Composición") with { Accion = "apagar" }));
+    await c.Ejecutor.Terminar("s1"); await Task.Delay(700);
+    Es(falso.Ordenes.Count == 4, "si termina la canción, la espera se cancela");
+    await c.Ejecutor.Ejecutar(new("Prueba", [new(App("esperar", 2), "q", 5), new(D("composition", "Composición") with { Accion = "apagar" }, "q", 5)], "prueba", true));
+    Es(falso.Ordenes.Count == 5, "una espera que ya pasó no se repite");
+    c.PonerAutomatico(true);
+    await c.Ejecutor.Ejecutar(Lz(true, App("bloquear"))); Es(c.Monitor.Estado().Automatico, "reconstruir no bloquea");
+    await c.Ejecutor.Ejecutar(Lz(false, App("bloquear"))); Es(!c.Monitor.Estado().Automatico, "bloquear");
+    lock (falso.Ordenes) falso.Capas[1][0] = new() { Id = 21, Nombre = "Cancion B" };
+    await c.Arena.Actualizar();
 
     string viejo = Path.Combine(carpeta, "prototipo.json");
     File.WriteAllText(viejo, """
@@ -182,6 +249,12 @@ using (var falso = new ArenaFalso(puerto))
     c.GuardarCue(ca.Id, new Cue { Id = "c1", Desfase = "00:00:10", Targets = [D("clip", "Intro", 11)] });
     Es(c.Show.Canciones.Sum(x => x.Cues.Count(q => q.Id == "c1")) == 1 && c.Show.Canciones.First(x => x.Id == ca.Id).Cues.Count == 2, "pasa un cue a otra canción");
     c.DuplicarCancion(ca.Id); Es(c.Show.Canciones.Count == 3 && c.Show.Canciones[^1] is { Activa: false, Cues.Count: 2 }, "duplica desactivada");
+
+    c.GuardarCue(cb.Id, new Cue { Id = "llama", Desfase = "00:00:20", Targets = [App("cue", 0, "c1") with { Name = "otro" }] });
+    falso.Ordenes.Clear();
+    lock (falso.Ordenes) foreach (var k in falso.Capas.SelectMany(x => x)) k.Activo = false;
+    await c.Ejecutor.Ejecutar(Lz(false, App("cue", 0, "c1"))); Es(falso.Ordenes.SequenceEqual(["Intro@11"]), "un cue ejecuta otro");
+    c.BorrarCue("llama");
 
     // recorrido completo con el emulador
     lock (falso.Ordenes) { foreach (var k in falso.Capas.SelectMany(x => x).Concat(falso.Columnas)) k.Activo = false; falso.Ordenes.Clear(); }

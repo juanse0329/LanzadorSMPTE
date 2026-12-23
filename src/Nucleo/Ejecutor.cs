@@ -1,0 +1,202 @@
+using System.Diagnostics;
+using System.Net.Http;
+using System.Net.WebSockets;
+using System.Text.Json;
+
+namespace LanzadorSmpte.Nucleo;
+
+/// <summary>Hace en Arena lo que pide cada cue. Trabaja de a un lanzamiento; las transiciones corren aparte.</summary>
+public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<string, Cue?> buscarCue, Action bloquear, Action<Lanzamiento> despues)
+{
+    private sealed record Original(string Cancion, Destino D, Parametro P) { public bool Volver { get; set; } }
+    private readonly Dictionary<string, Original> _originales = [];
+    private readonly Dictionary<string, CancellationTokenSource> _transiciones = [];
+    private CancellationTokenSource _esperas = new();
+
+    private static bool Fallo(Exception e) => e is HttpRequestException or OperationCanceledException or JsonException or IOException or WebSocketException or InvalidOperationException;
+
+    /// <summary>Devuelve si todo salió bien.</summary>
+    public async Task<bool> Ejecutar(Lanzamiento l)
+    {
+        if (l.Atras) CancelarEsperas();
+        var ahora = Ordenar(l, out var luego);
+        if (l.Reconstruir || l.Atras) ahora = Depurar(ahora);
+        bool bien = true;
+        if (l.Atras) await Devolver(l.Cancion, false, [.. ahora.Select(p => Arena.Lugar(null, p.D)!)]);
+
+        foreach (var (espera, pasos) in luego)
+        {
+            var c = _esperas.Token;
+            _ = Task.Delay(TimeSpan.FromSeconds(espera), c).ContinueWith(_ => despues(new(l.Nombre, pasos, l.Motivo, false) { Cancion = l.Cancion }),
+                c, TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+        }
+
+        for (int i = 0; i < ahora.Count; i++)
+        {
+            if (ahora[i].D is { Accion: "lanzar" })
+            {
+                // los lanzamientos seguidos van juntos, para que salgan a la vez
+                int j = i;
+                while (j + 1 < ahora.Count && ahora[j + 1].D.Accion == "lanzar") j++;
+                foreach (var r in await arena.Lanzar([.. ahora.GetRange(i, j - i + 1).Select(p => p.D)])) bien &= Contar(l, r.Destino, r.Bien ? null : r.Texto, r.Texto);
+                i = j;
+                continue;
+            }
+            var paso = ahora[i];
+            string? falla;
+            try { falla = await Una(paso, l); }
+            catch (Exception e) when (Fallo(e)) { falla = "Arena no responde"; }
+            bien &= Contar(l, paso.D, falla, paso.D.Describir());
+        }
+        return bien;
+    }
+
+    private bool Contar(Lanzamiento l, Destino d, string? falla, string hecho)
+    {
+        string que = d.Kind == "app" ? "" : $" → {d.Name}";
+        anotar(falla is null ? Nivel.Bien : Nivel.Error, falla is null
+            ? $"«{l.Nombre}»{que}: {hecho} ({l.Motivo})"
+            : $"«{l.Nombre}»{que}: NO se pudo {(d.Accion == "poner" ? "cambiar " + d.Control : d.Describir())}, {falla} ({l.Motivo})");
+        return falla is null;
+    }
+
+    /// <summary>Separa lo que toca ya de lo que va después de una espera, y abre los cues que llaman a otros.</summary>
+    private List<Paso> Ordenar(Lanzamiento l, out List<(double Espera, List<Paso> Pasos)> luego)
+    {
+        var ahora = new List<Paso>();
+        luego = [];
+        foreach (var cue in l.Pasos.GroupBy(p => p.Cue))
+        {
+            double espera = 0;
+            // un cue llamado por otro no puede llamar a un tercero: así nunca se forma un círculo
+            foreach (var p in cue.SelectMany(p => p.D is { Accion: "cue" } d
+                         ? (buscarCue(d.Texto ?? "")?.Targets ?? []).Where(t => t.Accion != "cue").Select(t => p with { D = t }) : [p]))
+            {
+                if (p.D.Accion == "esperar") { espera += p.D.Segundos; continue; }
+                double falta = espera - p.Hace;
+                if (espera == 0 || falta <= 0.02) ahora.Add(p with { Hace = Math.Max(0, p.Hace - espera) });
+                else if (luego.Count > 0 && Math.Abs(luego[^1].Espera - falta) < 0.001) luego[^1].Pasos.Add(p with { Hace = 0 });
+                else luego.Add((falta, [p with { Hace = 0 }]));
+            }
+        }
+        return ahora;
+    }
+
+    /// <summary>De varias acciones sobre lo mismo deja solo la última: Arena queda como debería estar.</summary>
+    private List<Paso> Depurar(List<Paso> pasos)
+    {
+        var vistos = new HashSet<string>();
+        var salida = new List<Paso>();
+        for (int i = pasos.Count - 1; i >= 0; i--)
+        {
+            if (pasos[i].D.Accion == "bloquear") continue;
+            string? lugar = Arena.Lugar(arena.Actual, pasos[i].D);
+            if (lugar is null || vistos.Add(lugar)) salida.Insert(0, pasos[i]);
+        }
+        return salida;
+    }
+
+    private async Task<string?> Una(Paso paso, Lanzamiento l)
+    {
+        var d = paso.D;
+        if (d.Accion == "bloquear") { bloquear(); return null; }
+        if (d.Accion == "apagar") return await arena.Ordenar("/composition/disconnect-all");
+        if (d.Accion == "poner") return await Poner(d, l.Cancion, d.Segundos - paso.Hace);
+        var (e, falla) = await arena.Verificar(d);
+        if (e is null) return falla;
+        string orden = d.Accion switch { "limpiar" when d.Kind is "layer" or "layergroup" => "/clear", "seleccionar" => "/select", "cambiar" when d.Kind == "deck" => "/select", _ => "" };
+        if (orden == "") return "acción desconocida";
+        falla = await arena.Ordenar(e.Ruta + orden);
+        if (falla is null && d.Accion == "cambiar") { await Task.Delay(300); await arena.Actualizar(); }    // los videos del otro deck son otros
+        return falla;
+    }
+
+    private async Task<(Parametro? P, string? Falla)> Encontrar(Destino d)
+    {
+        for (int intento = 0; ; intento++)
+        {
+            var (e, falla) = await arena.Verificar(d);
+            if (e is null) return (null, falla);
+            var p = (await arena.Controles(e))?.Find(x => x.Ruta == d.Ruta);
+            // en capas y grupos el valor puede ser viejo: se lee el actual
+            if (p is not null && (e.Kind == "clip" ? p : await arena.LeerControl(p)) is { } listo) return (listo, null);
+            if (intento > 0) return (null, "ese control ya no existe. ¿Quitaste el efecto?");
+            await arena.Actualizar();
+        }
+    }
+
+    /// <summary>Para avisar antes de tiempo si a un cue le falta algo.</summary>
+    public async Task<string?> Comprobar(Destino d)
+    {
+        if (d.Kind == "app") return d.Accion == "cue" && buscarCue(d.Texto ?? "") is null ? "ese cue ya no existe" : null;
+        return d.Accion == "poner" ? (await Encontrar(d)).Falla : (await arena.Verificar(d)).Falla;
+    }
+
+    private async Task<string?> Poner(Destino d, string cancion, double segundos)
+    {
+        string clave = Arena.Lugar(null, d)!;
+        Detener(clave);
+        var (p, falla) = await Encontrar(d);
+        if (p is null) return falla;
+        if (cancion != "")
+        {
+            if (!_originales.TryGetValue(clave, out var o)) _originales[clave] = o = new(cancion, d, p);
+            else if (o.Cancion != cancion) _originales[clave] = o = o with { Cancion = cancion };
+            o.Volver |= d.Volver;
+        }
+        double? meta = d.Numero is { } n ? Math.Clamp(n, p.Min, p.Max) : null;
+        if (p.Tipo != "rango" || segundos <= 0.05 || p.Numero is not { } desde) return await Fijar(p, meta, d.Texto);
+        var corte = _transiciones[clave] = new();
+        _ = Deslizar(p, desde, meta ?? desde, segundos, d, corte.Token);
+        return null;
+    }
+
+    private async Task<string?> Fijar(Parametro p, double? numero, string? texto)
+    {
+        if (await arena.Escribir(p, numero, texto) is { } falla) return falla;
+        return await arena.LeerControl(p) is { } leido && !leido.Tiene(numero, texto) ? "Arena no tomó el valor" : null;
+    }
+
+    private async Task Deslizar(Parametro p, double desde, double hasta, double segundos, Destino d, CancellationToken c)
+    {
+        try
+        {
+            var t = Stopwatch.StartNew();
+            while (t.Elapsed.TotalSeconds < segundos)
+            {
+                await arena.Deslizar(p, desde + (hasta - desde) * t.Elapsed.TotalSeconds / segundos);
+                await Task.Delay(33, c);
+            }
+            c.ThrowIfCancellationRequested();
+            if (await Fijar(p, hasta, null) is { } falla) anotar(Nivel.Error, $"{d.Name}, {d.Control}: la transición no terminó bien, {falla}");
+        }
+        catch (OperationCanceledException) when (c.IsCancellationRequested) { }
+        catch (Exception e) when (Fallo(e)) { anotar(Nivel.Error, $"{d.Name}, {d.Control}: la transición se interrumpió, Arena no responde"); }
+    }
+
+    private void Detener(string clave) { if (_transiciones.Remove(clave, out var c)) c.Cancel(); }
+    public void CancelarEsperas() { _esperas.Cancel(); _esperas = new(); }
+
+    /// <summary>Al salir de una canción, devuelve los controles marcados y olvida los demás.</summary>
+    public Task Terminar(string cancion) { CancelarEsperas(); return Devolver(cancion, true, []); }
+
+    private async Task Devolver(string cancion, bool final, HashSet<string> salvo)
+    {
+        int devueltos = 0;
+        foreach (var (clave, o) in _originales.Where(x => x.Value.Cancion == cancion && !salvo.Contains(x.Key)).ToArray())
+        {
+            _originales.Remove(clave);
+            if (final && !o.Volver) continue;
+            Detener(clave);
+            try
+            {
+                var (p, falla) = await Encontrar(o.D);
+                if (p is not null) falla = await Fijar(p, o.P.Numero, o.P.Texto);
+                if (falla is null) devueltos++;
+                else anotar(Nivel.Error, $"{o.D.Name}, {o.D.Control}: no volvió a su valor original, {falla}");
+            }
+            catch (Exception e) when (Fallo(e)) { anotar(Nivel.Error, $"{o.D.Name}, {o.D.Control}: no volvió a su valor original, Arena no responde"); }
+        }
+        if (devueltos > 0) anotar(Nivel.Info, devueltos == 1 ? "Un control volvió a su valor original" : $"{devueltos} controles volvieron a su valor original");
+    }
+}

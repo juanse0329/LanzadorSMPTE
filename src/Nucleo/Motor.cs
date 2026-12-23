@@ -14,6 +14,8 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
     private double _previoReloj, _ultimoAvisoSalto = double.NegativeInfinity;
     private int _seguidos;
 
+    /// <summary>Avisa que se salió de una canción, antes de lanzar lo que sigue.</summary>
+    public Action<string>? AlTerminar { get; set; }
     public int Fps { get; set; } = 30;
     public bool Automatico { get; set; }
     public double Estable { get; set; } = 0.3;
@@ -126,7 +128,9 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
         bool atras = Ultimo is { } u && t < u - Retroceso;
         Ultimo = t;
         var tramo = Buscar(t);
-        if (tramo?.C.Id != Actual || atras) _hechos.Clear();
+        bool otra = tramo?.C.Id != Actual;
+        if (otra && Actual is { } vieja) AlTerminar?.Invoke(vieja);
+        if (otra || atras) _hechos.Clear();
         Actual = tramo?.C.Id;
         if (tramo is null) { CueActual = null; return; }
 
@@ -138,11 +142,13 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
             if (_hechos.Add(q.Cue.Id)) (toca ??= []).Add(q);
         }
         if (_hechos.Count == 0) CueActual = null;
-        if (toca is null) return;
-        string nombre = Nombre(tramo.C, toca[^1].Cue);
+        if (toca is null && !(atras && !otra)) return;
+        toca ??= [];
+        string nombre = toca.Count == 0 ? tramo.C.Nombre : Nombre(tramo.C, toca[^1].Cue);
         if (Automatico)
-            lanzar(new(nombre, [.. toca.SelectMany(q => q.Cue.Targets)], "automático", toca.Count > 1));
-        else anotar(Nivel.Aviso, $"BLOQUEADO: no se lanzó «{nombre}»");
+            lanzar(new(nombre, [.. toca.SelectMany(q => q.Cue.Targets.Select(d => new Paso(d, q.Cue.Id, Math.Max(0, t - Hora_(tramo, q)))))],
+                "automático", toca.Count > 1) { Cancion = tramo.C.Id, Atras = atras && !otra });
+        else if (toca.Count > 0) anotar(Nivel.Aviso, $"BLOQUEADO: no se lanzó «{nombre}»");
     }
 
     public void ReiniciarConteo() => (Perdidas, Saltos) = (0, 0);
