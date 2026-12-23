@@ -48,6 +48,12 @@ Al volver atrás en una canción no se apagan las capas que encendió un cue pos
 ### Acciones (2B)
 - El control se guarda por su lugar (efecto y nombre), no por su identificador, para seguirlo si el video se mueve.
 - Después de escribir un valor se lee de nuevo; si Arena no lo tomó, se avisa.
-- El valor original se recuerda mientras la app está abierta. Si se cierra en plena canción, no se devuelve.
-- Bloqueado: tampoco se devuelven valores ni continúan las esperas.
+- El valor original se recuerda mientras la app está abierta. Al cerrarla con normalidad se devuelve; si se cierra de golpe, no.
+- Bloqueado: tampoco se devuelven valores ni continúan las esperas. Hay un botón para devolverlos a mano.
 - No hay acciones que borren videos ni que agreguen o quiten efectos.
+
+### Cambio de reloj (0.3.1)
+Si el SMPTE se detiene, salta, se devuelve o pasa a otra canción, los controles que cambió la app vuelven a su valor original y quedan como corresponde a la hora nueva.
+- Señal detenida: se espera 2 segundos, para que un corte breve no se note en pantalla. Los videos siguen como están.
+- Si vuelve en el mismo punto, se ponen otra vez los controles sin relanzar videos.
+- Al llegar al final natural de una canción solo vuelven los controles marcados.

@@ -75,6 +75,8 @@ public sealed record Lanzamiento(string Nombre, IReadOnlyList<Paso> Pasos, strin
     public bool Atras { get; init; }
     /// <summary>Es la continuación de un cue, después de una espera.</summary>
     public bool Diferido { get; init; }
+    /// <summary>Volvió la señal: se ponen otra vez los controles, sin relanzar videos.</summary>
+    public bool SoloControles { get; init; }
     public IEnumerable<Destino> Targets => Pasos.Select(p => p.D);
 }
 

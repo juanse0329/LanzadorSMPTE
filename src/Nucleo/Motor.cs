@@ -4,7 +4,8 @@ namespace LanzadorSmpte.Nucleo;
 public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anotar)
 {
     public const double Perdida = 0.5;     // segundos sin cuadros = sin señal
-    public const double Retroceso = 2;     // retroceso que cuenta como "reiniciaron la canción"
+    public const double Gracia = 2;        // segundos sin señal para devolver los controles: un corte breve no se nota
+    public const double Retroceso = 0.2;   // cualquier retroceso real es un cambio de reloj
 
     private sealed record Marca(Cue Cue, Tc Desfase);
     private sealed record Tramo(Cancion C, Tc Inicio, Tc? Duracion, Marca[] Cues);
@@ -13,9 +14,12 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
     private double? _previo;
     private double _previoReloj, _ultimoAvisoSalto = double.NegativeInfinity;
     private int _seguidos;
+    private bool _devuelto = true;
 
-    /// <summary>Avisa que se salió de una canción, antes de lanzar lo que sigue.</summary>
-    public Action<string>? AlTerminar { get; set; }
+    /// <summary>Avisa que se salió de una canción, antes de lanzar lo que sigue. Verdadero si llegó a su final; falso si el reloj saltó.</summary>
+    public Action<string, bool>? AlTerminar { get; set; }
+    /// <summary>Avisa que el reloj se detuvo.</summary>
+    public Action? AlDetenerse { get; set; }
     public int Fps { get; set; } = 30;
     public bool Automatico { get; set; }
     public double Estable { get; set; } = 0.3;
@@ -87,11 +91,17 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
 
     public void Pulso(double reloj)
     {
-        if (SinSenal || reloj - _previoReloj <= Perdida) return;
+        double quieto = reloj - _previoReloj;
+        if (!_devuelto && quieto > Gracia)
+        {
+            _devuelto = true;
+            AlDetenerse?.Invoke();
+        }
+        if (SinSenal || quieto <= Perdida) return;
         SinSenal = true;
         _seguidos = 0;
         Perdidas++;
-        anotar(Nivel.Aviso, "Se perdió la señal SMPTE. No se lanza ni se detiene nada.");
+        anotar(Nivel.Aviso, "Se perdió la señal SMPTE. Los videos siguen como están.");
     }
 
     private void Salto(Tc tc, double reloj)
@@ -126,10 +136,13 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
             anotar(Nivel.Info, $"Señal SMPTE estable en {tc} ({Fps} fps)");
         }
         bool atras = Ultimo is { } u && t < u - Retroceso;
+        bool adelanto = Ultimo is { } v && t > v + Estable + 0.5;
+        bool regreso = _devuelto && Ultimo is not null;
+        _devuelto = false;
         Ultimo = t;
         var tramo = Buscar(t);
         bool otra = tramo?.C.Id != Actual;
-        if (otra && Actual is { } vieja) AlTerminar?.Invoke(vieja);
+        if (otra && Actual is { } vieja) AlTerminar?.Invoke(vieja, !atras && !adelanto);
         if (otra || atras) _hechos.Clear();
         Actual = tramo?.C.Id;
         if (tramo is null) { CueActual = null; return; }
@@ -142,14 +155,23 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
             if (_hechos.Add(q.Cue.Id)) (toca ??= []).Add(q);
         }
         if (_hechos.Count == 0) CueActual = null;
+        if (regreso && !otra && !atras && Automatico)
+        {
+            // el reloj se había detenido y los controles volvieron a su original: se ponen como iban
+            var antes = tramo.Cues.Where(q => _hechos.Contains(q.Cue.Id) && toca?.Contains(q) != true && Hora_(tramo, q) <= t && q.Cue.Targets.Any(d => d.Accion != "lanzar")).ToArray();
+            if (antes.Length > 0) lanzar(new(tramo.C.Nombre, Pasos(tramo, antes, t), "volvió la señal", true) { Cancion = tramo.C.Id, SoloControles = true });
+        }
         if (toca is null && !(atras && !otra)) return;
         toca ??= [];
         string nombre = toca.Count == 0 ? tramo.C.Nombre : Nombre(tramo.C, toca[^1].Cue);
         if (Automatico)
-            lanzar(new(nombre, [.. toca.SelectMany(q => q.Cue.Targets.Select(d => new Paso(d, q.Cue.Id, Math.Max(0, t - Hora_(tramo, q)))))],
+            lanzar(new(nombre, Pasos(tramo, toca, t),
                 "automático", toca.Count > 1) { Cancion = tramo.C.Id, Atras = atras && !otra });
         else if (toca.Count > 0) anotar(Nivel.Aviso, $"BLOQUEADO: no se lanzó «{nombre}»");
     }
+
+    private Paso[] Pasos(Tramo tramo, IEnumerable<Marca> cues, double t) =>
+        [.. cues.SelectMany(q => q.Cue.Targets.Select(d => new Paso(d, q.Cue.Id, Math.Max(0, t - Hora_(tramo, q)))))];
 
     public void ReiniciarConteo() => (Perdidas, Saltos) = (0, 0);
 }

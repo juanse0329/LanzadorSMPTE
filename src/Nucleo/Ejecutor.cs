@@ -20,9 +20,10 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
     {
         if (l.Atras) CancelarEsperas();
         var ahora = Ordenar(l, out var luego);
+        if (l.SoloControles) ahora = ahora.FindAll(p => p.D.Accion == "poner");
         if (l.Reconstruir || l.Atras) ahora = Depurar(ahora);
         bool bien = true;
-        if (l.Atras) await Devolver(l.Cancion, false, [.. ahora.Select(p => Arena.Lugar(null, p.D)!)]);
+        if (l.Atras) await Devolver(o => o.Cancion == l.Cancion, [.. ahora.Select(p => Arena.Lugar(null, p.D)!)]);
 
         foreach (var (espera, pasos) in luego)
         {
@@ -138,7 +139,6 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
         Detener(clave);
         var (p, falla) = await Encontrar(d);
         if (p is null) return falla;
-        if (cancion != "")
         {
             if (!_originales.TryGetValue(clave, out var o)) _originales[clave] = o = new(cancion, d, p);
             else if (o.Cancion != cancion) _originales[clave] = o = o with { Cancion = cancion };
@@ -177,16 +177,23 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
     private void Detener(string clave) { if (_transiciones.Remove(clave, out var c)) c.Cancel(); }
     public void CancelarEsperas() { _esperas.Cancel(); _esperas = new(); }
 
-    /// <summary>Al salir de una canción, devuelve los controles marcados y olvida los demás.</summary>
-    public Task Terminar(string cancion) { CancelarEsperas(); return Devolver(cancion, true, []); }
+    /// <summary>La canción llegó a su final: devuelve los controles marcados y olvida los demás.</summary>
+    public async Task Terminar(string cancion)
+    {
+        CancelarEsperas();
+        await Devolver(o => o.Cancion == cancion && o.Volver, []);
+        foreach (var (clave, _) in _originales.Where(x => x.Value.Cancion == cancion).ToArray()) _originales.Remove(clave);
+    }
 
-    private async Task Devolver(string cancion, bool final, HashSet<string> salvo)
+    /// <summary>El reloj se detuvo o saltó: todo lo que cambió la app vuelve a como estaba.</summary>
+    public Task DevolverTodo() { CancelarEsperas(); return Devolver(_ => true, []); }
+
+    private async Task Devolver(Func<Original, bool> cuales, HashSet<string> salvo)
     {
         int devueltos = 0;
-        foreach (var (clave, o) in _originales.Where(x => x.Value.Cancion == cancion && !salvo.Contains(x.Key)).ToArray())
+        foreach (var (clave, o) in _originales.Where(x => cuales(x.Value) && !salvo.Contains(x.Key)).ToArray())
         {
             _originales.Remove(clave);
-            if (final && !o.Volver) continue;
             Detener(clave);
             try
             {

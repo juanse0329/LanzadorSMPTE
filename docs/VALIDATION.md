@@ -29,5 +29,7 @@ SoundGrid y la prueba de 2 horas quedan pendientes: el Product Owner no tiene eq
 
 ## Entrega 2B
 - Compilación 51222558486 en Windows: 114 de 114 pruebas, resistencia de 60 s sin pérdidas, instalación y actualización. Arena y audio simulados.
+- [x] Con Arena real: opacidad de un efecto dentro de un video (Product Owner, 2026-12-22).
 - [ ] Con Arena real: Transform, un efecto dentro de un video, una transición y volver al valor original.
-- [ ] Actualización desde la app con una versión publicada en GitHub.
+- [x] La app descargó la 0.3.0 desde GitHub (registro de descargas, 2026-12-22).
+- [ ] 0.3.1 con Arena real: cortar, reiniciar y saltar el reloj devuelve los controles.

@@ -16,4 +16,5 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D011 | No se borran videos desde la app | APPROVED |
 | D012 | Repositorio público, para que la app descargue sus versiones de ahí (sustituye a D004) | APPROVED |
 | D013 | La entrega 2A quedó correcta según el Product Owner (2026-12-22) | APPROVED |
-| D014 | Una versión se publica cuando el Product Owner integra su solicitud en main | PROPOSED |
+| D014 | Una versión se publica cuando el Product Owner integra su solicitud en main | APPROVED |
+| D015 | Cualquier cambio de reloj devuelve los controles a su estado inicial | APPROVED |

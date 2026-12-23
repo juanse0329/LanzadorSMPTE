@@ -95,8 +95,8 @@ void Toca(Motor m, double desde, double dura, int fps = 30)
     var (m, L) = Nuevo(larga);
     Toca(m, 10799, 95); Es(L.SequenceEqual(["c1", "c2", "c3"]), "varios cues en orden: " + string.Join(",", L));
     Toca(m, 10845, 3); Es(L[^1] == "c1+c2*" && L.Count == 4, "volver a la mitad reconstruye");
-    Toca(m, 10847, 20); Es(L[^1] == "c3" && L.Count == 5, "después sigue normal");
-    Toca(m, 10866, 0.5); Toca(m, 10865.5, 3); Es(L.Count == 5, "un retroceso corto no repite");
+    Toca(m, 10848, 20); Es(L[^1] == "c3" && L.Count == 5, "después sigue normal");
+    Toca(m, 10847, 0.1); Es(L.Count == 5, "un cuadro suelto no cambia nada");
     (m, L) = Nuevo(larga); Toca(m, 10890, 3); Es(L.SequenceEqual(["c1+c2+c3*"]) && m.CueActual == "c3", "entrar a mitad reconstruye");
     (m, L) = Nuevo(larga); Toca(m, 10801, 3); Toca(m, 10870, 3); Es(L.SequenceEqual(["c1", "c2+c3*"]), "adelantar dentro de la canción");
     (m, L) = Nuevo(larga); Toca(m, 10800, 3);
@@ -104,8 +104,21 @@ void Toca(Motor m, double desde, double dura, int fps = 30)
     m.Poner([larga with { Inicio = "04:00:00:00" }]); Toca(m, 14429, 3); Es(L[^1].Contains("c2"), "mover la canción mueve sus cues");
     Es(m.Siguiente() is { Id: "c3" } s && Math.Abs(s.Falta - 28) < 0.5, "el siguiente");
     var fin = new List<string>();
-    (m, L) = Nuevo(larga with { Duracion = "00:02:00:00" }); m.AlTerminar = fin.Add;
-    Toca(m, 10915, 10); Es(fin.SequenceEqual(["x"]), "avisa al terminar la canción");
+    (m, L) = Nuevo(larga with { Duracion = "00:02:00:00" }); m.AlTerminar = (c, natural) => fin.Add(c + natural);
+    Toca(m, 10915, 10); Es(fin.SequenceEqual(["xTrue"]), "avisa al terminar la canción");
+    (m, L) = Nuevo(larga with { Duracion = "00:02:00:00" }, new Cancion { Id = "y", Nombre = "Y", Inicio = "05:00:00:00", Cues = [Q("y1")] }); fin.Clear(); m.AlTerminar = (c, natural) => fin.Add(c + natural);
+    Toca(m, 10810, 5); Toca(m, 18000, 2); Toca(m, 10810, 2); Es(fin.SequenceEqual(["xFalse", "yFalse"]), "distingue un salto de reloj");
+    {
+        var ls = new List<Lanzamiento>(); int paradas = 0;
+        var k = new Motor(ls.Add, (_, _) => { }) { Automatico = true, AlDetenerse = () => paradas++ };
+        k.Poner([larga with { Cues = [new Cue { Id = "p", Targets = [T("v"), T("v") with { Accion = "poner", Ruta = "r" }] }] }]);
+        k.Pulso(reloj); Es(paradas == 0, "sin señal desde el principio no hace nada");
+        Toca(k, 10800, 5); reloj += 1; k.Pulso(reloj); Toca(k, 10806, 2); Es(paradas == 0 && ls.Count == 1, "un corte breve no toca los controles");
+        for (int i = 0; i < 5; i++) { reloj += 1; k.Pulso(reloj); }
+        Es(paradas == 1, "el reloj detenido avisa una vez");
+        Toca(k, 10808, 2); Es(ls.Count == 2 && ls[1].SoloControles, "al volver pone los controles sin relanzar");
+        Toca(k, 10805, 2); Es(ls.Count == 3 && ls[2].Atras, "cualquier retroceso se recalcula");
+    }
     var crudos = new List<Lanzamiento>();
     m = new Motor(crudos.Add, (_, _) => { }) { Automatico = true }; m.Poner([larga]); Toca(m, 10845, 1);
     Es(crudos.Count == 1 && Math.Abs(crudos[0].Pasos[1].Hace - 15.27) < 0.1 && !crudos[0].Atras, "sabe hace cuánto era el cue");
@@ -214,6 +227,10 @@ using (var falso = new ArenaFalso(puerto))
     await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Opacidad", 0.5)) with { Atras = true });
     Es(Val(fx, "x") == 300 && Val(fx, "opacidad") == 0.5, "al devolver la canción deshace lo posterior");
 
+    await c.Ejecutor.Ejecutar(Lz(false, Pon("clip", "Cancion B", 21, "Opacidad", 0.9), Pon("clip", "Cancion B", 21, "Amount", 1, seg: 4), Pon("layer", "Layer #", 1, "Opacidad", 0.8)));
+    c.Probar(Pon("clip", "Cancion B", 21, "Position X", 5000)); await Hasta(() => Val(fx, "x") == 5000);
+    await c.DevolverControles(); double blur = Val(fx, "blur"); await Task.Delay(150);
+    Es(Val(fx, "x") == 300 && Val(capa1, "opacidad") == 0.3 && Val(fx, "blur") == blur && blur == 0.7 && Val(fx, "opacidad") is 1 or 0.5, "devuelve todo, también lo probado y lo que iba en transición");
     falso.Ordenes.Clear();
     Destino App(string accion, double seg = 0, string? cue = null) => new() { Kind = "app", Accion = accion, Segundos = seg, Texto = cue, Name = "x" };
     await c.Ejecutor.Ejecutar(Lz(false, D("layer", "Layer #", 1) with { Accion = "limpiar" }, D("deck", "Deck #", 2) with { Accion = "cambiar" }, D("composition", "Composición") with { Accion = "apagar" },
@@ -264,8 +281,22 @@ using (var falso = new ArenaFalso(puerto))
     Es(await Hasta(() => falso.Ordenes.Count == 2, 4000) && falso.Ordenes.SequenceEqual(["Cancion A@13", "Final@101"]), "automático: " + string.Join(",", falso.Ordenes));
     c.Simulador.Silencio = true; await Task.Delay(700);
     Es(!c.Monitor.Estado().SinSenal, "silencio no corta el timecode");
+    // de punta a punta: un efecto cambia y, al cortar el simulador, vuelve
+    lock (falso.Ordenes) { falso.Capas[1][0].Pars = ArenaFalso.Video(); fx = falso.Capas[1][0]; }
+    c.GuardarCue(cb.Id, new Cue { Id = "ef", Desfase = "00:00:01", Targets = [Pon("clip", "Cancion B", 21, "Opacidad", 0.25)] });
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:00"));
+    Es(await Hasta(() => Val(fx, "opacidad") == 0.25, 4000), "el cue cambia la opacidad");
     c.Simulador.Cortar();
     Es(await Hasta(() => c.Monitor.Estado().SinSenal, 1500), "detecta el corte");
+    Es(await Hasta(() => Val(fx, "opacidad") == 1, 4000), "al cortar el simulador vuelve al original");
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:05:00"));
+    Es(await Hasta(() => Val(fx, "opacidad") == 0.25, 4000), "al volver el reloj queda como corresponde a esa hora");
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:00")); await Task.Delay(800);
+    Es(Val(fx, "opacidad") == 1, "al reiniciar el reloj vuelve al original");
+    Es(await Hasta(() => Val(fx, "opacidad") == 0.25, 3000), "y el cue lo cambia de nuevo a su hora");
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("06:00:00:00"));
+    Es(await Hasta(() => Val(fx, "opacidad") == 1, 3000), "al saltar a otra hora vuelve al original");
+    c.Simulador.Cortar();
 }
 {
     using var falso = new ArenaFalso(puerto + 1) { ConWebSocket = false };

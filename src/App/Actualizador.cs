@@ -56,6 +56,7 @@ public sealed class Actualizador
         {
             await _gestor.DownloadUpdatesAsync(n, p => Estado = $"Descargando: {p} %");
             Estado = "Instalando…";
+            await Task.WhenAny(_control.DevolverControles(), Task.Delay(2500));
             _gestor.ApplyUpdatesAndRestart(n);
         }
         catch (Exception e)
