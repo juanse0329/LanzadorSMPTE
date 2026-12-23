@@ -32,3 +32,5 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D027 | Animación de entrada a 1,5x. La app ya trabaja debajo; se cierra con clic, tecla, al terminar o si llega SMPTE | APPROVED |
 | D028 | La entrada se guarda como imágenes, no como video: Windows mostraba gris el fondo negro. Fondo #000000; el brillo queda pegado a las líneas y se conservan las chispas | APPROVED |
 | D029 | Al abrir, la app corrige el nombre y el ícono de sus propios accesos directos. No toca los de otros programas | APPROVED |
+| D030 | La 1.0 es la versión que pase todas las pruebas, sin funciones nuevas. Lo nuevo va a la 1.1 | APPROVED |
+| D031 | Control completo desde una tablet Android por la red local, después de una 1.0 estable | APPROVED |

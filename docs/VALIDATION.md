@@ -56,4 +56,4 @@ SoundGrid y la prueba de 2 horas quedan pendientes: el Product Owner no tiene eq
 - Llenado: un solo inicio por ventana aunque el show cambie y Arena avise en la mitad.
 - Entrada: fondo medido en 0, 0, 0 dentro de la app.
 - Accesos directos: nombre e ícono corregidos en escritorio, inicio y barra; uno ajeno quedó igual.
-- [ ] En el equipo del Product Owner: los cuatro puntos y otra canción completa.
+- [x] En el equipo del Product Owner: "4 puntos andando" (2026-12-23), que eran reemplazar elementos, llenado, íconos y otra canción completa.

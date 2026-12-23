@@ -74,3 +74,22 @@ Una acción ya cargada se puede abrir, cambiar y guardar en su mismo lugar, sin 
 ### 0.6.1
 - **Reemplazar en una acción:** al elegir otro video, capa o grupo se conserva la opción y sus valores. Si el nuevo no tiene ese control, la app lo dice y no elige otro por su cuenta.
 - **Llenado:** corre una sola vez por cue en cada ventana. Las listas se actualizan en su sitio, sin volver a crearse.
+
+### Control desde tablet (1.1)
+Pedido por el Product Owner el 2026-12-23. **No se empieza hasta que la 1.0 esté estable.** La usaría él mismo para operar lejos del computador.
+
+- **Alcance:** todos los controles de la app del computador: canciones, cues y escenas, lanzar, AUTOMÁTICO/BLOQUEADO, simulador, cambio de tarjeta y canal, conexión con Arena, estabilidad y registro.
+- **Reparto:** el computador sigue leyendo el SMPTE, decidiendo y lanzando. La tablet muestra y ordena. El sonido del simulador sale por la tarjeta del computador.
+- **Recorrido al abrir:**
+  1. La misma animación de entrada de CueLine.
+  2. Una pantalla que busca servidores CueLine en la red.
+  3. Al encontrarlos, muestra la información de red de cada uno (propuesto: nombre del equipo, IP, puerto y versión).
+  4. Al tocar uno, entra al panel de control completo.
+- **Entrega:** APK para Android, instalado a mano.
+
+Propuesto, por aprobar al planear la entrega:
+- PIN la primera vez que se conecta cada tablet.
+- Escribir la IP a mano si la red no deja encontrar el computador.
+- Si se pierde la conexión: aviso claro, controles inactivos y reconexión sola. El show sigue en el computador.
+- Confirmar antes de cambiar de tarjeta o encender el simulador si está llegando SMPTE.
+- Sin definir: qué pasa si la tablet y el computador editan lo mismo a la vez.
