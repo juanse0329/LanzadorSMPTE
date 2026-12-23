@@ -57,3 +57,6 @@ Si el SMPTE se detiene, salta, se devuelve o pasa a otra canción, los controles
 - Señal detenida: se espera 2 segundos, para que un corte breve no se note en pantalla. Los videos siguen como están.
 - Si vuelve en el mismo punto, se ponen otra vez los controles sin relanzar videos.
 - Al llegar al final natural de una canción solo vuelven los controles marcados.
+
+### Editar acciones (0.3.1)
+Una acción ya cargada se puede abrir, cambiar y guardar en su mismo lugar, sin borrarla.
