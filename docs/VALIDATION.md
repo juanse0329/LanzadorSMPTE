@@ -25,4 +25,9 @@ SoundGrid y la prueba de 2 horas quedan pendientes: el Product Owner no tiene eq
 
 ## Entrega 2A
 - Compilación 51219551574 en Windows: 95 de 95 pruebas, 60 s de resistencia sin pérdidas, instalación de la 0.2.0 y actualización a una versión de prueba con reinicio. Arena y audio simulados.
-- [ ] Prueba del Product Owner con Arena real.
+- [x] Prueba del Product Owner: "todo correcto" (2026-12-22). Sin detalle por punto.
+
+## Entrega 2B
+- Compilación 51222558486 en Windows: 114 de 114 pruebas, resistencia de 60 s sin pérdidas, instalación y actualización. Arena y audio simulados.
+- [ ] Con Arena real: Transform, un efecto dentro de un video, una transición y volver al valor original.
+- [ ] Actualización desde la app con una versión publicada en GitHub.

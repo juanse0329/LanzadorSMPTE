@@ -1,6 +1,6 @@
 # Estado: 2026-12-22
-- Fase: implementación.
-- Entregas vigentes: 1 y 2A, estado IN_REVIEW (ramas `entrega-1` y `entrega-2`).
-- Bloqueo: D012, dónde publicar las versiones para que la app se actualice.
-- Última decisión: D011.
-- Próxima acción: el Product Owner prueba la 0.2.0 (video movido y saltos). Después, 2B.
+- Fase: validación.
+- Entregas vigentes: 1, 2A y 2B, en la rama `entrega-2b`. 2B en estado IN_REVIEW.
+- Bloqueo: ninguno.
+- Pendiente para usarla en un show: SoundGrid real y prueba de 2 horas.
+- Próxima acción: el Product Owner integra la solicitud, actualiza la app a 0.3.0 y prueba 2B. Después, entrega 3: vista compacta.

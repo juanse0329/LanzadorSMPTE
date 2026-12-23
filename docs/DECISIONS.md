@@ -14,4 +14,6 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D009 | Menú de acciones: grupo, capa o video → efecto u opción → parámetro. Incluye los efectos puestos dentro del video | APPROVED, para 2B |
 | D010 | App instalable y actualizable desde la misma app. Solo se actualiza cuando el usuario lo pide | APPROVED, en 2A |
 | D011 | No se borran videos desde la app | APPROVED |
-| D012 | Dónde se publican las versiones: el repositorio es privado y la app no puede leerlo sin clave | PROPOSED |
+| D012 | Repositorio público, para que la app descargue sus versiones de ahí (sustituye a D004) | APPROVED |
+| D013 | La entrega 2A quedó correcta según el Product Owner (2026-12-22) | APPROVED |
+| D014 | Una versión se publica cuando el Product Owner integra su solicitud en main | PROPOSED |
