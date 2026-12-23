@@ -30,3 +30,5 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D025 | Precisiones a la guía: el borde de cada canción conserva su color; reloj blanco en la ventana y verde en la vista; sin señal en gris, rojo solo para fallas; brillo solo en reloj, botón AUTOMÁTICO y destello del cue | APPROVED |
 | D026 | Llenado mínimo de un cue: 1 segundo. Reemplaza los 0,5 s de D023 | APPROVED |
 | D027 | Animación de entrada a 1,5x. La app ya trabaja debajo; se cierra con clic, tecla, al terminar o si llega SMPTE | APPROVED |
+| D028 | La entrada se guarda como imágenes, no como video: Windows mostraba gris el fondo negro. Fondo #000000; el brillo queda pegado a las líneas y se conservan las chispas | APPROVED |
+| D029 | Al abrir, la app corrige el nombre y el ícono de sus propios accesos directos. No toca los de otros programas | APPROVED |

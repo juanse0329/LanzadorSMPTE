@@ -47,3 +47,13 @@ SoundGrid y la prueba de 2 horas quedan pendientes: el Product Owner no tiene eq
 - 158 de 158 pruebas en Windows, 60 s sin pérdidas, actualización real de la 0.5.0 publicada a la 0.6.0, y revisión visual contra los previews aprobados. Arena y audio simulados.
 - La prueba de resistencia falló una vez por leer el tiempo dos veces; se corrigió la prueba, con el mismo límite.
 - [ ] En el equipo del Product Owner: apariencia, animación de entrada y avisos.
+- [x] 0.6.0 con Arena real: funcionando (Product Owner, 2026-12-23). Cierra lo pendiente de las entregas 2B, 3 y 0.5.0, sin detalle por punto.
+- [x] Una canción completa sin saltos de video (Product Owner, 2026-12-23).
+
+## 0.6.1
+- 158 de 158 pruebas en Windows. Arena y audio simulados.
+- Reemplazo de video en una acción de lanzar y en una de control: correcto.
+- Llenado: un solo inicio por ventana aunque el show cambie y Arena avise en la mitad.
+- Entrada: fondo medido en 0, 0, 0 dentro de la app.
+- Accesos directos: nombre e ícono corregidos en escritorio, inicio y barra; uno ajeno quedó igual.
+- [ ] En el equipo del Product Owner: los cuatro puntos y otra canción completa.

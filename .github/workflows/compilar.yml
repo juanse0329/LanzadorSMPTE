@@ -64,6 +64,14 @@ jobs:
               $i = $sh.CreateShortcut($a).IconLocation; Write-Host "Acceso directo: $a, ícono $i"
               if (($a -like "*ajeno*") -eq ($i -like "*cueline.ico*")) { exit 1 }
             }
+            # ya corregidos, abrir otra vez no debe cambiar nada
+            $r = "$env:APPDATA\LanzadorSMPTE\registro-*.txt"
+            $n1 = @(Select-String -Path $r -Pattern "Accesos directos actualizados").Count
+            Start-Process $exe; Start-Sleep 8
+            Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+            $n2 = @(Select-String -Path $r -Pattern "Accesos directos actualizados").Count
+            Write-Host "Acceso directo: correcciones $n1, y $n2 al abrir de nuevo"
+            if ($n1 -lt 1 -or $n2 -ne $n1) { exit 1 }
           }
           Start-Process (Get-ChildItem instalador/*Setup.exe) -ArgumentList "--silent" -Wait
           $exe = "$env:LOCALAPPDATA\LanzadorSMPTE\current\LanzadorSMPTE.exe"

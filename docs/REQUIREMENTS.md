@@ -70,3 +70,7 @@ Una acción ya cargada se puede abrir, cambiar y guardar en su mismo lugar, sin 
 - **Línea gráfica:** colores, tipografías y movimientos de la guía, definidos en `src/App/Tema.xaml` y `Efectos.cs`. Tipografías incluidas en el programa (licencia OFL). Logo vectorial en `docs/cueline.svg`.
 - **Avisos propios:** al salir de una escena con cambios se elige Guardar, No guardar o Cancelar. Esc cancela.
 - **Entrada:** si Windows no puede reproducir el video, la app sigue sin él.
+
+### 0.6.1
+- **Reemplazar en una acción:** al elegir otro video, capa o grupo se conserva la opción y sus valores. Si el nuevo no tiene ese control, la app lo dice y no elige otro por su cuenta.
+- **Llenado:** corre una sola vez por cue en cada ventana. Las listas se actualizan en su sitio, sin volver a crearse.

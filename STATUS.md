@@ -1,6 +1,6 @@
-# Estado: 2026-12-22
+# Estado: 2026-12-23
 - Fase: validación.
-- Publicada: 0.5.0. En revisión: 0.6.0 (CueLine), rama `entrega-5`.
+- Publicada: 0.6.0. En revisión: 0.6.1, rama `entrega-5b`.
 - Bloqueo: ninguno.
-- Pendiente para usarla en un show: SoundGrid real y prueba de 2 horas.
-- Próxima acción: integrar y probar la 0.6.0. Después, entrega 4: SoundGrid, 2 horas y ensayo.
+- Para la 1.0 faltan: SoundGrid real, 2 horas seguidas y ensayo completo.
+- Próxima acción: integrar y probar la 0.6.1. Después, entrega 4.
