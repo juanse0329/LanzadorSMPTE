@@ -420,9 +420,10 @@ int segundos = args.Length > 0 ? int.Parse(args[0]) : 20;
     double inicio = m.Estado().Hora!.Value.Segundos(30);
     while (t.Elapsed.TotalSeconds < segundos) { await falso.Avisar(); await a.Actualizar(); await Task.Delay(100); }
     var e = m.Estado();
+    double real = t.Elapsed.TotalSeconds;      // una sola lectura, junto con la hora
     double avance = e.Hora!.Value.Segundos(30) - inicio;
-    Console.WriteLine($"Resistencia: {segundos} s, composición de 1.482 espacios y {mb:0.0} MB leída {falso.LecturasCompletas} veces. Pérdidas {e.Perdidas}, saltos {e.Saltos}, avance {avance:0.00} s de {t.Elapsed.TotalSeconds:0.00}");
-    Es(e.Perdidas == 0 && e.Saltos == 0 && Math.Abs(avance - t.Elapsed.TotalSeconds) < 0.3, "resistencia");
+    Console.WriteLine($"Resistencia: {segundos} s, composición de 1.482 espacios y {mb:0.0} MB leída {falso.LecturasCompletas} veces. Pérdidas {e.Perdidas}, saltos {e.Saltos}, avance {avance:0.00} s de {real:0.00}");
+    Es(e.Perdidas == 0 && e.Saltos == 0 && Math.Abs(avance - real) < 0.3, "resistencia");
 }
 try { Directory.Delete(carpeta, true); } catch (IOException) { }
 Console.WriteLine($"{hechas - fallas} de {hechas} pruebas correctas");
