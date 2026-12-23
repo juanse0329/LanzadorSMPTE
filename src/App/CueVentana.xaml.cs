@@ -33,6 +33,7 @@ public partial class CueVentana : Window
         _antes = cue ?? new Cue();
         _elegidos = [.. _antes.Targets.Select(t => new Elegido(t))];
         InitializeComponent();
+        Efectos.Barra(this);
         Title = cue is null ? "Agregar cue" : "Editar cue";
         Nombre.Text = _antes.Nombre;
         var lista = _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).ToArray();
@@ -213,7 +214,7 @@ public partial class CueVentana : Window
         _editando = x;
         BotonAnadir.Content = x is null ? "Añadir al cue" : "Guardar cambio";
         BotonDejar.Visibility = x is null ? Visibility.Collapsed : Visibility.Visible;
-        Barra.BorderBrush = x is null ? System.Windows.Media.Brushes.Transparent : (System.Windows.Media.Brush)FindResource("Aviso");
+        Barra.BorderBrush = x is null ? (System.Windows.Media.Brush)FindResource("Linea") : (System.Windows.Media.Brush)FindResource("Aviso");
     }
 
     private void AlEditar(object s, RoutedEventArgs e)

@@ -11,7 +11,7 @@ using Control = LanzadorSmpte.Nucleo.Control;
 namespace LanzadorSmpte;
 
 public sealed record FilaVista(string Id, Brush Color, string Flecha, string Inicio, string Nombre, double Opacidad, FilaCueVista[] Cues);
-public sealed record FilaCueVista(string Cancion, string Id, string Relativa, string Nombre, string Alternar, Brush Fondo, Avance? Avance, double Opacidad);
+public sealed record FilaCueVista(string Cancion, string Id, string Relativa, string Nombre, string Alternar, Brush Fondo, Avance? Avance, double Opacidad, Brush Menor);
 
 /// <summary>
 /// Ventana pequeña que acompaña a Resolume. Acoplada, sigue a la ventana de Arena y se esconde con ella.
@@ -34,6 +34,7 @@ public partial class VistaVentana : Window
     private long _buscarEn, _fueraDesde;
     private bool _moviendo, _lista;
     private object? _huella;
+    private bool? _armado, _senal;
     private Vista _v;
 
     public VistaVentana(Control control, MainWindow app, ServicioAudio audio, Escenario escenario)
@@ -68,9 +69,14 @@ public partial class VistaVentana : Window
         var e = _c.Monitor.Estado();
         _escenario.Actualizar(e);
         Hora.Text = e.Hora?.ToString() ?? "--:--:--:--";
-        Hora.Foreground = e.SinSenal ? B("Suave") : B("Texto");
-        Armar.Content = e.Automatico ? "AUTOMÁTICO" : "BLOQUEADO";
-        Armar.Background = e.Automatico ? B("Bien") : B("Aviso");
+        Hora.Foreground = e.SinSenal ? B("Suave") : B("Bien");
+        if (_armado != e.Automatico) { Efectos.Armar(Armar, e.Automatico, _armado is not null); _armado = e.Automatico; }
+        if (_senal != !e.SinSenal)
+        {
+            _senal = !e.SinSenal;
+            Efectos.Senal(LineaSenal, !e.SinSenal);
+            Efectos.Reloj(Hora, !e.SinSenal);
+        }
         var cancion = _c.Show.Canciones.Find(c => c.Id == _escenario.Foco);
         var cue = cancion?.Cues.Find(q => q.Id == e.CueActual);
         Ahora.Text = (e.SinSenal && !e.EnPausa ? "Sin señal. " : "") + (e.EnPausa ? "Reloj detenido" : cancion is null ? "Fuera de las canciones" : cue is null || cue.Nombre == "" ? cancion.Nombre : $"{cancion.Nombre}, {cue.Nombre}");
@@ -90,13 +96,13 @@ public partial class VistaVentana : Window
         if (huella.Equals(_huella)) return;
         _huella = huella;
         NombreEscena.Text = _c.Escena.Nombre + (_c.SinGuardar ? " (sin guardar)" : "");
-        NombreEscena.Foreground = B(_c.SinGuardar ? "Aviso" : "Suave");
+        NombreEscena.Foreground = B(_c.SinGuardar ? "Aviso" : "Texto");
         var filas = _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).Select(c =>
         {
             bool abierta = _escenario.Abierta(c.Id);
             return new FilaVista(c.Id, MainWindow.Pincel(c.Color), abierta ? "▾" : "▸", c.Inicio, c.Nombre + (c.Activa ? "" : " (desactivada)"), c.Activa ? 1 : 0.55, !abierta ? [] :
                 [.. c.Cues.OrderBy(q => Tc.Parse(q.Desfase).Segundos(30)).Select(q => new FilaCueVista(c.Id, q.Id, "+" + q.Desfase[..8], q.Nombre == "" ? "Cue" : q.Nombre,
-                    q.Activo ? "Desactivar" : "Activar", _escenario.Foco is not null && q.Id == e.Siguiente?.Id ? B("Panel") : Brushes.Transparent, _escenario.Avance(q.Id), q.Activo ? 1 : 0.5))]);
+                    q.Activo ? "Desactivar" : "Activar", _escenario.Foco is not null && q.Id == e.Siguiente?.Id ? B("Panel") : Brushes.Transparent, _escenario.Avance(q.Id), q.Activo ? 1 : 0.5, B(q.Id != _escenario.Cue ? "Suave" : e.CueBloqueado ? "Aviso" : "Bien")))]);
         }).ToArray();
         Lista.ItemsSource = filas;
         int i = Array.FindIndex(filas, f => f.Id == _escenario.Foco);
@@ -111,7 +117,7 @@ public partial class VistaVentana : Window
         _pestana = cual;
         static Visibility V(bool si) => si ? Visibility.Visible : Visibility.Collapsed;
         (Rodillo.Visibility, Entrada.Visibility, Simulador.Visibility) = (V(cual == 0), V(cual == 1), V(cual == 2));
-        foreach (var (b, n) in new[] { (PestanaCues, 0), (PestanaEntrada, 1), (PestanaSimulador, 2) }) b.Background = n == cual ? B("Linea") : B("Fondo");
+        foreach (var (b, n) in new[] { (PestanaCues, 0), (PestanaEntrada, 1), (PestanaSimulador, 2) }) b.IsChecked = n == cual;
         long estilo = (long)GetWindowLongPtr(_hwnd, -20);
         if (_hwnd != 0) SetWindowLongPtr(_hwnd, -20, (IntPtr)(cual == 0 ? estilo | 0x08000000 : estilo & ~0x08000000L));
     }

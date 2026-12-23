@@ -130,6 +130,18 @@ internal static class Capturas
             audio.Reproducir(Tc.Parse("02:00:00:00"), 30);
             await Task.Delay(6000);
             Foto(v.Vista!, "vista-bloqueada");
+            v.Oscurecer(true);
+            await Task.Delay(300);
+            Foto(v, "oscura");
+            var av = new AvisoVentana("¿Guardar los cambios?", "La escena «Show de prueba» tiene cambios sin guardar. Si no los guardas, volverá a como estaba la última vez.", true, "Cancelar", "No guardar", "Guardar") { Owner = v };
+            av.Show();
+            await Task.Delay(400);
+            Foto(av, "aviso");
+            av.Close();
+            v.Oscurecer(false);
+            v.ReproducirIntro(t => c.Anotar(Nivel.Info, "Intro: " + t));
+            await Task.Delay(1800);
+            Foto(v, "intro");
             audio.Cortar();
             await Task.Delay(11500);
             Foto(v.Vista!, "vista-general");

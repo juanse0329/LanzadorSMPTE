@@ -15,6 +15,7 @@ public partial class CancionVentana : Window
         _c = control;
         _antes = cancion ?? new Cancion { Inicio = "", Color = Paleta[control.Show.Canciones.Count % (Paleta.Length - 1)] };
         InitializeComponent();
+        Efectos.Barra(this);
         Title = cancion is null ? "Agregar canción" : "Editar canción";
         Nombre.Text = _antes.Nombre;
         Inicio.Text = _antes.Inicio;

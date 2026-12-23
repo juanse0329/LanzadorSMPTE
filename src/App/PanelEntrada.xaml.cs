@@ -46,8 +46,17 @@ public partial class PanelEntrada : UserControl
         if (!Equals(_vista, _c.Show.Entrada)) Elegir();      // la cambiaron desde la otra ventana
         EstadoEntrada.Text = _audio.EstadoEntrada;
         NivelEntrada.Value = Math.Clamp(60 + 20 * Math.Log10(Math.Max(e.Nivel, 1e-5)), 0, 60);
-        Estabilidad.Text = $"Midiendo hace {e.Midiendo:hh\\:mm\\:ss}\nCortes de señal: {e.Perdidas}\nSaltos de timecode: {e.Saltos}\nCortes en la salida del simulador: {_audio.Huecos}";
-        Estabilidad.Foreground = (Brush)FindResource(e.Perdidas + e.Saltos + _audio.Huecos > 0 ? "Aviso" : "Texto");
+        Estabilidad.Inlines.Clear();
+        void Dato(string que, string valor, bool mal)
+        {
+            if (Estabilidad.Inlines.Count > 0) Estabilidad.Inlines.Add(new System.Windows.Documents.LineBreak());
+            Estabilidad.Inlines.Add(new System.Windows.Documents.Run(que + " ") { Foreground = (Brush)FindResource(mal ? "Aviso" : "Suave") });
+            Estabilidad.Inlines.Add(new System.Windows.Documents.Run(valor) { Foreground = (Brush)FindResource(mal ? "Aviso" : "Texto"), FontFamily = (FontFamily)FindResource("Numeros") });
+        }
+        Dato("Midiendo hace", $"{e.Midiendo:hh\\:mm\\:ss}", false);
+        Dato("Cortes de señal:", $"{e.Perdidas}", e.Perdidas > 0);
+        Dato("Saltos de timecode:", $"{e.Saltos}", e.Saltos > 0);
+        Dato("Cortes en la salida del simulador:", $"{_audio.Huecos}", _audio.Huecos > 0);
     }
 
     private void AlUsarEntrada(object s, RoutedEventArgs e) => MainWindow.Intentar(FallaEntrada, () =>

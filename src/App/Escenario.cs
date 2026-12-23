@@ -10,27 +10,7 @@ using Control = LanzadorSmpte.Nucleo.Control;
 namespace LanzadorSmpte;
 
 /// <summary>Desde dónde y en cuántos segundos se llena un cue.</summary>
-public sealed record Avance(double Desde, double Segundos, bool Bloqueado);
-
-/// <summary>Llena un rectángulo de izquierda a derecha. Lo anima Windows, sin gastar tiempo de la app.</summary>
-public static class Llenado
-{
-    private static readonly Brush Verde = Fijo("#23573A"), Amarillo = Fijo("#5C4715");
-    private static Brush Fijo(string c) { var b = MainWindow.Pincel(c); if (b.CanFreeze) b.Freeze(); return b; }
-
-    public static readonly DependencyProperty AvanceProperty = DependencyProperty.RegisterAttached("Avance", typeof(Avance), typeof(Llenado), new PropertyMetadata(null, Cambio));
-    public static Avance? GetAvance(DependencyObject o) => (Avance?)o.GetValue(AvanceProperty);
-    public static void SetAvance(DependencyObject o, Avance? v) => o.SetValue(AvanceProperty, v);
-
-    private static void Cambio(DependencyObject o, DependencyPropertyChangedEventArgs e)
-    {
-        var r = (Rectangle)o;
-        if (e.NewValue is not Avance a) { r.Fill = null; return; }
-        var escala = new ScaleTransform(a.Desde, 1);
-        (r.Fill, r.RenderTransform) = (a.Bloqueado ? Amarillo : Verde, escala);
-        if (a.Segundos > 0) escala.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(a.Desde, 1, TimeSpan.FromSeconds(a.Segundos)));
-    }
-}
+public sealed record Avance(double Desde, double Segundos, bool Bloqueado, bool Nuevo);
 
 /// <summary>Qué canción y qué cue se muestran, y qué está desplegado. Lo comparten la app y la vista acoplada.</summary>
 public sealed class Escenario(Control c)
@@ -39,8 +19,10 @@ public sealed class Escenario(Control c)
     private int _vuelta = -1, _cambios;
     private string? _cue;
     private long _inicio;
-    private double _dura = 0.5;
+    private double _dura = 1;
     private bool _bloqueado;
+    private long _visto;
+    public string? Cue => _cue;
 
     /// <summary>La canción que suena. Nula en la vista general.</summary>
     public string? Foco { get; private set; }
@@ -53,9 +35,10 @@ public sealed class Escenario(Control c)
         if (foco != Foco) { Foco = foco; _aMano.Clear(); }
         if (cue is not null && (cue != _cue || e.Vuelta != _vuelta))
         {
-            _dura = c.BuscarCue(cue)?.Dura(c.BuscarCue) ?? 0.5;
+            _dura = c.BuscarCue(cue)?.Dura(c.BuscarCue) ?? 1;
             _inicio = Environment.TickCount64 - (long)(Math.Min(e.CueHace, _dura) * 1000);
             _bloqueado = e.CueBloqueado;
+            _visto = Environment.TickCount64;
         }
         (_cue, _vuelta) = (cue, e.Vuelta);
     }
@@ -64,7 +47,7 @@ public sealed class Escenario(Control c)
     {
         if (cue != _cue) return null;
         double desde = Math.Clamp((Environment.TickCount64 - _inicio) / 1000.0 / _dura, 0, 1);
-        return new(desde, (1 - desde) * _dura, _bloqueado);
+        return new(desde, (1 - desde) * _dura, _bloqueado, Environment.TickCount64 - _visto < 250);
     }
 
     // Mientras suena una canción solo ella está abierta. En la vista general manda lo que dejó la persona.

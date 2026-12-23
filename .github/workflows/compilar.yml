@@ -25,7 +25,7 @@ jobs:
             dotnet publish src/App -c Release -r win-x64 --self-contained -o "salida-$x" -p:Version=$x -p:DebugType=none
             if ($LASTEXITCODE) { exit 1 }
             $destino = if ($x -eq $v) { "instalador" } else { "prueba" }
-            vpk pack --packId LanzadorSMPTE --packVersion $x --packDir "salida-$x" --mainExe LanzadorSMPTE.exe --packTitle "Lanzador SMPTE" --packAuthors juanse0329 --icon src/App/icono.ico --outputDir $destino
+            vpk pack --packId LanzadorSMPTE --packVersion $x --packDir "salida-$x" --mainExe LanzadorSMPTE.exe --packTitle "CueLine" --packAuthors juanse0329 --icon src/App/icono.ico --outputDir $destino
             if ($LASTEXITCODE) { exit 1 }
           }
           Rename-Item "salida-$v" salida
@@ -33,7 +33,23 @@ jobs:
           "VERSION=$v" >> $env:GITHUB_ENV; "SIGUIENTE=$sig" >> $env:GITHUB_ENV
       - name: Instalar y actualizar de verdad
         shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
         run: |
+          # primero, lo que le pasará a quien ya la tiene: de la última versión publicada a esta
+          $exe = "$env:LOCALAPPDATA\LanzadorSMPTE\current\LanzadorSMPTE.exe"
+          $publicada = gh release view --repo $env:GITHUB_REPOSITORY --json tagName --jq .tagName
+          if ($publicada -and $publicada -ne "v$env:VERSION") {
+            gh release download $publicada --repo $env:GITHUB_REPOSITORY --pattern "*Setup.exe" --dir anterior
+            Start-Process (Get-ChildItem anterior/*Setup.exe) -ArgumentList "--silent" -Wait
+            Start-Sleep 3; Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+            Start-Process $exe -ArgumentList "--fuente","$pwd\instalador","--actualizar-ya"
+            for ($i = 0; $i -lt 40; $i++) { Start-Sleep 2; $v2 = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($v2 -like "$env:VERSION*") { break } }
+            Start-Sleep 6
+            Write-Host "Publicada $publicada actualizada a $v2"
+            Get-ChildItem "$env:USERPROFILE\Desktop","$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter *.lnk | Where-Object Name -match "CueLine|Lanzador" | ForEach-Object { Write-Host "Acceso directo: $($_.FullName)" }
+            Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+            if ($v2 -notlike "$env:VERSION*") { exit 1 }
+          }
           Start-Process (Get-ChildItem instalador/*Setup.exe) -ArgumentList "--silent" -Wait
           $exe = "$env:LOCALAPPDATA\LanzadorSMPTE\current\LanzadorSMPTE.exe"
           $antes = (Get-Item $exe).VersionInfo.ProductVersion
@@ -83,4 +99,4 @@ jobs:
         run: |
           v="v$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/App/App.csproj)"
           if gh release view "$v" >/dev/null 2>&1; then echo "$v ya está publicada"; exit 0; fi
-          gh release create "$v" archivos/* --target "$GITHUB_SHA" --title "Lanzador SMPTE $v" --notes "Para instalar por primera vez, descarga el archivo que termina en Setup.exe. Si ya la tienes, actualiza desde la pestaña App."
+          gh release create "$v" archivos/* --target "$GITHUB_SHA" --title "CueLine $v" --notes "Para instalar por primera vez, descarga el archivo que termina en Setup.exe. Si ya la tienes, actualiza desde la pestaña App."

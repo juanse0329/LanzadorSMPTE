@@ -12,8 +12,8 @@ using Control = LanzadorSmpte.Nucleo.Control;
 
 namespace LanzadorSmpte;
 
-public sealed record Linea(string Texto, Brush Color);
-public sealed record FilaCue(string Cancion, Cue Cue, string Relativa, string Completa, string Nombre, Linea[] Detalles, Avance? Avance, double Opacidad)
+public sealed record Linea(string Texto, Brush Color, string Hora = "", Brush? ColorHora = null);
+public sealed record FilaCue(string Cancion, Cue Cue, string Relativa, string Completa, string Nombre, Linea[] Detalles, Avance? Avance, double Opacidad, Brush Menor)
 {
     public string Alternar => Cue.Activo ? "Desactivar" : "Activar";
 }
@@ -39,6 +39,7 @@ public partial class MainWindow : Window
         (_c, _audio, _version) = (control, audio, version);
         _escenario = new Escenario(control);
         InitializeComponent();
+        Efectos.Barra(this);
         var s = _c.Show;
         (Ip.Text, Puerto.Text, Estable.Text, Maximo.Text) = (s.ArenaHost, $"{s.ArenaPuerto}", $"{s.EstableMs}", $"{s.MaximoMinutos}");
         PanelEntrada.Iniciar(_c, _audio);
@@ -46,7 +47,7 @@ public partial class MainWindow : Window
         _reloj.Tick += (_, _) => Pintar();
         _reloj.Start();
         Pintar();
-        TextoVersion.Text = $"Lanzador SMPTE {_version.Version}";
+        TextoVersion.Text = $"CueLine {_version.Version}";
         _ = _version.Buscar();
         Loaded += (_, _) => { if (s.Vista.Abierta) MostrarVista(true); };
         Closed += (_, _) => _vista?.Close();
@@ -64,8 +65,9 @@ public partial class MainWindow : Window
         PanelSimulador.Pintar();
         Hora.Text = e.Hora?.ToString() ?? "--:--:--:--";
         Hora.Foreground = e.SinSenal ? B("Suave") : B("Texto");
-        Senal.Text = (e.SinSenal ? "Sin señal SMPTE" : $"Señal estable, {e.Fps} fps") + (sim ? ". SIMULADOR ENCENDIDO" : "");
-        Senal.Foreground = e.SinSenal || sim ? B("Aviso") : B("Bien");
+        Senal.Inlines.Clear();
+        Senal.Inlines.Add(new System.Windows.Documents.Run(e.SinSenal ? "Sin señal SMPTE" : $"● Señal estable, {e.Fps} fps") { Foreground = B(e.SinSenal ? "Suave" : "Bien") });
+        if (sim) Senal.Inlines.Add(new System.Windows.Documents.Run("   SIMULADOR ENCENDIDO") { Foreground = B("Aviso") });
         Ahora.Text = _c.Show.Canciones.FirstOrDefault(c => c.Id == _escenario.Foco)?.Nombre ?? (e.EnPausa ? "Reloj detenido" : "Fuera de las canciones");
         Sigue.Text = e.Siguiente is { } n ? $"Sigue {n.Nombre} en {Duracion(n.Falta)}" : "";
         if (_c.UltimoLanzamiento is { } u)
@@ -73,9 +75,15 @@ public partial class MainWindow : Window
             Ultimo.Text = $"{(u.Bien ? "Último lanzamiento" : "Falló")}: {u.Nombre}, {u.Hora:HH:mm:ss}";
             Ultimo.Foreground = u.Bien ? B("Suave") : B("Falla");
         }
-        Armar.Content = e.Automatico ? "AUTOMÁTICO" : "BLOQUEADO";
         Armar.Tag = e.Automatico ? "Clic para bloquear" : "Clic para activar";
-        Armar.Background = e.Automatico ? B("Bien") : B("Aviso");
+        if (_armado != e.Automatico) { Efectos.Armar(Armar, e.Automatico, _armado is not null); _armado = e.Automatico; }
+        if (_senal != !e.SinSenal)
+        {
+            _senal = !e.SinSenal;
+            Efectos.Senal(LineaSenal, !e.SinSenal);
+            Efectos.Reloj(Hora, !e.SinSenal);
+        }
+        if (!e.SinSenal && !sim) CerrarIntro();      // si ya hay un show corriendo, la entrada no estorba
 
         var comp = _c.Arena.Actual;
         EstadoArena.Text = _c.Arena.Estado + (_c.Arena.Conectado && comp is not null
@@ -85,8 +93,8 @@ public partial class MainWindow : Window
         if (_notas != _c.VersionNotas)
         {
             _notas = _c.VersionNotas;
-            Registro.ItemsSource = _c.Notas().Select(x => new Linea($"{x.Hora:HH:mm:ss}  {x.Texto}", B(x.Nivel switch
-                { Nivel.Bien => "Bien", Nivel.Aviso => "Aviso", Nivel.Error => "Falla", _ => "Suave" }))).ToArray();
+            Registro.ItemsSource = _c.Notas().Select(x => new Linea(x.Texto, B(x.Nivel switch
+                { Nivel.Bien => "Bien", Nivel.Aviso => "Aviso", Nivel.Error => "Falla", _ => "Texto" }), $"{x.Hora:HH:mm:ss}", B(x.Nivel switch { Nivel.Bien => "Bien", Nivel.Aviso => "Aviso", Nivel.Error => "Falla", _ => "Suave" }))).ToArray();
         }
         EstadoVersion.Text = _version.Estado;
         BotonActualizar.Visibility = _version.HayNueva ? Visibility.Visible : Visibility.Collapsed;
@@ -129,9 +137,9 @@ public partial class MainWindow : Window
                 {
                     var (el, falla) = Arena.Buscar(comp, t);
                     if (falla is not null) malos++;
-                    return new Linea(Frase(t, el?.Visible ?? t.Name) + (falla is not null ? $". {char.ToUpper(falla[0])}{falla[1..]}" : t.Kind is "clip" or "column" or "group" ? $" ({el!.Donde})" : ""), falla is null ? B("Suave") : B("Falla"));
+                    return new Linea(Frase(t, el?.Visible ?? t.Name) + (falla is not null ? $". {char.ToUpper(falla[0])}{falla[1..]}" : t.Kind is "clip" or "column" or "group" ? $" ({el!.Donde})" : ""), falla is not null ? B("Falla") : B(q.Id == _escenario.Cue ? "SuaveClaro" : "Suave"));
                 })],
-                _escenario.Avance(q.Id), q.Activo ? 1 : 0.55)).ToArray();
+                _escenario.Avance(q.Id), q.Activo ? 1 : 0.55, B(q.Id == _escenario.Cue ? "SuaveClaro" : "Suave"))).ToArray();
             string cuenta = filas.Length == 1 ? "1 cue" : $"{filas.Length} cues";
             string hasta = _c.Monitor.Con(m => m.FinDe(c.Id)) is { } f && (int)Math.Round(f) is var fin ? $"hasta {fin / 3600:00}:{fin / 60 % 60:00}:{fin % 60:00}" : "desactivada";
             return new FilaCancion(c, Pincel(c.Color), _escenario.Abierta(c.Id) ? "▾" : "▸", c.Inicio, hasta, c.Nombre,
@@ -150,7 +158,7 @@ public partial class MainWindow : Window
     private void AlEditarCue(object s, RoutedEventArgs e) => new CueVentana(_c, CueDe(s).Cancion, CueDe(s).Cue) { Owner = this }.ShowDialog();
     private void AlPlegar(object s, RoutedEventArgs e) => _escenario.Alternar(CancionDe(s).Id);
 
-    private bool Confirmar(string pregunta) => MessageBox.Show(this, pregunta, "Lanzador SMPTE", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+    private bool Confirmar(string pregunta, string detalle, string si) => AvisoVentana.Preguntar(this, pregunta, detalle, true, "Cancelar", si) == si;
 
     private void Menu(object s, params (string Texto, Action Hacer)[] opciones)
     {
@@ -161,7 +169,7 @@ public partial class MainWindow : Window
             var i = new MenuItem { Header = texto };
             i.Click += (_, _) =>
             {
-                try { hacer(); } catch (FormatException x) { MessageBox.Show(this, x.Message, "Lanzador SMPTE"); }
+                try { hacer(); } catch (FormatException x) { AvisoVentana.Decir(this, "No se pudo", x.Message); }
             };
             m.Items.Add(i);
         }
@@ -182,11 +190,11 @@ public partial class MainWindow : Window
         opciones.Add(("Cambiar el nombre…", () => Pedir("Nombre de la escena", a.Nombre, _c.NombrarEscena)));
         opciones.Add((a.Deck is { } d ? $"Dejar de cambiar al deck «{d.Name}» al llamarla" : "Al llamarla, cambiar al deck activo ahora", _c.AlternarDeck));
         foreach (var x in _c.Show.Escenas.Where(x => x.Id != a.Id).OrderBy(x => x.Nombre))
-            opciones.Add(($"Borrar «{x.Nombre}»", () => { if (Confirmar($"¿Borrar la escena «{x.Nombre}» con {Cuantas(x)}? No se puede deshacer.")) _c.BorrarEscena(x.Id); }));
+            opciones.Add(($"Borrar «{x.Nombre}»", () => { if (Confirmar($"¿Borrar «{x.Nombre}»?", $"La escena tiene {Cuantas(x)}. No se puede deshacer.", "Borrar")) _c.BorrarEscena(x.Id); }));
         Menu(s, [.. opciones]);
     }
 
-    private bool PuedeCambiar() => _c.Monitor.Estado().SinSenal || Confirmar("Está llegando SMPTE. Al cambiar de escena, la canción que suena no se lanza sola: se sigue desde el próximo cue. ¿Cambiar de todas formas?");
+    private bool PuedeCambiar() => _c.Monitor.Estado().SinSenal || Confirmar("¿Cambiar de escena?", "Está llegando SMPTE. La canción que suena no se lanza sola: se sigue desde el próximo cue.", "Cambiar");
 
     private void LlamarEscena(Escena x)
     {
@@ -197,6 +205,7 @@ public partial class MainWindow : Window
 
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
     {
+        if (_finIntro is not null) { CerrarIntro(); e.Handled = true; }
         if (e.Key == System.Windows.Input.Key.S && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
         {
             if (_c.SinGuardar) _c.GuardarEscena();
@@ -209,10 +218,10 @@ public partial class MainWindow : Window
     private bool SalirDeEscena()
     {
         if (!_c.SinGuardar) return true;
-        switch (MessageBox.Show(this, $"La escena «{_c.Escena.Nombre}» tiene cambios sin guardar.\n\nSí: guardarlos.\nNo: descartarlos.\nCancelar: seguir aquí.", "Lanzador SMPTE", MessageBoxButton.YesNoCancel, MessageBoxImage.Question))
+        switch (AvisoVentana.Preguntar(this, "¿Guardar los cambios?", $"La escena «{_c.Escena.Nombre}» tiene cambios sin guardar. Si no los guardas, volverá a como estaba la última vez.", true, "Cancelar", "No guardar", "Guardar"))
         {
-            case MessageBoxResult.Yes: _c.GuardarEscena(); return true;
-            case MessageBoxResult.No: _c.DescartarCambios(); return true;
+            case "Guardar": _c.GuardarEscena(); return true;
+            case "No guardar": _c.DescartarCambios(); return true;
             default: return false;
         }
     }
@@ -220,6 +229,43 @@ public partial class MainWindow : Window
     /// <summary>Al empezar una canción la sube a la vista; al terminar, vuelve a donde estaba la lista.</summary>
     private void Rodar() => Escenario.Rodar(_escenario, Rodillo, Lista, Array.FindIndex((FilaCancion[])Lista.ItemsSource, f => f.C.Id == _escenario.Foco), ref _focoVisto, ref _alturaPrevia, ref _vueltaVista,
         _escenario.Foco is null ? -1 : Array.FindIndex(((FilaCancion[])Lista.ItemsSource).FirstOrDefault(f => f.C.Id == _escenario.Foco)?.Cues ?? [], q => q.Avance is not null));
+
+    private bool? _armado, _senal;
+
+    public void Oscurecer(bool si) => Velo.BeginAnimation(OpacityProperty, Efectos.Hacia(si ? 0.72 : 0, 150));
+
+    // ---------- animación de entrada ----------
+    private DispatcherTimer? _finIntro;
+
+    /// <summary>Muestra la entrada mientras la app ya trabaja debajo. Un clic, una tecla o la llegada del SMPTE la cierran.</summary>
+    public void ReproducirIntro(Action<string>? contar = null)
+    {
+        string ruta = Path.Combine(AppContext.BaseDirectory, "Recursos", "intro.mp4");
+        if (!File.Exists(ruta)) { contar?.Invoke("falta el archivo"); return; }
+        Intro.Visibility = Visibility.Visible;
+        Intro.Opacity = 1;
+        Video.MediaOpened += (_, _) => { contar?.Invoke("abierta"); _finIntro!.Interval = TimeSpan.FromSeconds(5); };
+        Video.MediaEnded += (_, _) => { contar?.Invoke("terminó"); CerrarIntro(); };
+        Video.MediaFailed += (_, e) => { contar?.Invoke("no se pudo reproducir: " + e.ErrorException?.Message); CerrarIntro(); };
+        // si Windows no puede con el video, la app no se queda esperando
+        _finIntro = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        _finIntro.Tick += (_, _) => CerrarIntro();
+        _finIntro.Start();
+        try { Video.Source = new Uri(ruta); Video.Play(); }
+        catch (Exception e) { contar?.Invoke("no se pudo reproducir: " + e.Message); CerrarIntro(); }
+    }
+
+    private void AlSaltarIntro(object s, System.Windows.Input.MouseButtonEventArgs e) => CerrarIntro();
+
+    private void CerrarIntro()
+    {
+        if (_finIntro is null) return;
+        _finIntro.Stop();
+        _finIntro = null;
+        var a = Efectos.Hacia(0, 350);
+        a.Completed += (_, _) => { Intro.Visibility = Visibility.Collapsed; Video.Close(); };
+        Intro.BeginAnimation(OpacityProperty, a);
+    }
 
     private VistaVentana? _vista;
     public VistaVentana? Vista => _vista;
@@ -245,21 +291,21 @@ public partial class MainWindow : Window
         Menu(s, ("Editar canción…", () => new CancionVentana(_c, c) { Owner = this }.ShowDialog()),
             ("Duplicar", () => _c.DuplicarCancion(c.Id)),
             (c.Activa ? "Desactivar" : "Activar", () => _c.GuardarCancion(c with { Activa = !c.Activa })),
-            ("Borrar", () => { if (Confirmar($"¿Borrar «{c.Nombre}» y sus {c.Cues.Count} cues?")) _c.BorrarCancion(c.Id); }));
+            ("Borrar", () => { if (Confirmar($"¿Borrar «{c.Nombre}»?", c.Cues.Count == 1 ? "También se borra su cue." : $"También se borran sus {c.Cues.Count} cues.", "Borrar")) _c.BorrarCancion(c.Id); }));
     }
 
     private void AlMasCue(object s, RoutedEventArgs e)
     {
         var f = CueDe(s);
         Menu(s, ("Duplicar", () => _c.DuplicarCue(f.Cancion, f.Cue)),
-            ("Borrar", () => { if (Confirmar($"¿Borrar el cue «{f.Nombre}»?")) _c.BorrarCue(f.Cue.Id); }));
+            ("Borrar", () => { if (Confirmar($"¿Borrar el cue «{f.Nombre}»?", "Se quita de la canción. Queda sin guardar hasta que guardes la escena.", "Borrar")) _c.BorrarCue(f.Cue.Id); }));
     }
 
     private void AlBuscarVersion(object s, RoutedEventArgs e) => _ = _version.Buscar();
     private void AlActualizar(object s, RoutedEventArgs e)
     {
-        if (!_c.Monitor.Estado().SinSenal) { MessageBox.Show(this, "Está llegando SMPTE. Actualiza cuando no haya un show en curso.", "Lanzador SMPTE"); return; }
-        if (SalirDeEscena() && Confirmar("La app se cerrará y volverá a abrirse con la versión nueva. ¿Actualizar ahora?")) _ = _version.Instalar();
+        if (!_c.Monitor.Estado().SinSenal) { AvisoVentana.Decir(this, "Hay un show en curso", "Está llegando SMPTE. Actualiza cuando se detenga."); return; }
+        if (SalirDeEscena() && Confirmar("¿Actualizar ahora?", "CueLine se cerrará y volverá a abrirse con la versión nueva.", "Actualizar")) _ = _version.Instalar();
     }
 
     private void AlImportar(object s, RoutedEventArgs e)
@@ -269,10 +315,10 @@ public partial class MainWindow : Window
         try
         {
             var (n, o) = _c.Importar(d.FileName);
-            MessageBox.Show(this, $"Canciones importadas: {n}." + (o > 0 ? $"\nOmitidas porque ya había una a la misma hora: {o}." : ""), "Importar");
+            AvisoVentana.Decir(this, $"Canciones importadas: {n}", o > 0 ? $"Omitidas porque ya había una a la misma hora: {o}." : "Quedaron en la escena actual. Guárdala para conservarlas.");
         }
         catch (Exception x) when (x is IOException or JsonException or FormatException or UnauthorizedAccessException)
-        { MessageBox.Show(this, $"No se pudo importar. {x.Message}", "Importar"); }
+        { AvisoVentana.Decir(this, "No se pudo importar", x.Message); }
     }
 
     private void AlExportar(object s, RoutedEventArgs e)
@@ -281,7 +327,7 @@ public partial class MainWindow : Window
         if (d.ShowDialog(this) != true) return;
         try { Archivo.Guardar(d.FileName, _c.Show); }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException)
-        { MessageBox.Show(this, $"No se pudo guardar. {x.Message}", "Guardar copia"); }
+        { AvisoVentana.Decir(this, "No se pudo exportar", x.Message); }
     }
 
     internal static int Entero(TextBox t, string que, int min, int max) =>
@@ -311,7 +357,7 @@ public partial class MainWindow : Window
     {
         var x = _c.Monitor.Estado();
         if (x.Automatico && !x.SinSenal && !Capturas.Activas &&
-            MessageBox.Show(this, "Está llegando SMPTE y el lanzamiento está en AUTOMÁTICO. ¿Cerrar de todas formas?", "Lanzador SMPTE", MessageBoxButton.YesNo) != MessageBoxResult.Yes)
+            !Confirmar("¿Cerrar CueLine?", "Está llegando SMPTE y el lanzamiento está en AUTOMÁTICO. Si la cierras, los cues dejan de lanzarse.", "Cerrar"))
             e.Cancel = true;
         else if (!Capturas.Activas && !SalirDeEscena()) e.Cancel = true;
         else if (Math.Round(_c.Simulador.Db) != Math.Round(_c.Show.SalidaDb)) _c.Cambiar(h => h with { SalidaDb = Math.Round(_c.Simulador.Db) });

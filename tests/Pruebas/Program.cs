@@ -125,7 +125,7 @@ void Toca(Motor m, double desde, double dura, int fps = 30)
     var crudos = new List<Lanzamiento>();
     m = new Motor(crudos.Add, (_, _) => { }) { Automatico = true }; m.Poner([larga]); Toca(m, 10845, 1);
     Es(m is { Vuelta: 1, CueBloqueado: false, CueActual: "c2" } && Math.Abs(m.CueHace - 16) < 0.1, "datos para la animación");
-    Es(new Cue { Targets = [T("a"), T("x") with { Accion = "esperar", Segundos = 2 }, T("b") with { Accion = "poner", Segundos = 3 }] }.Dura(_ => null) == 5 && Q("z").Dura(_ => null) == 0.5, "duración de un cue");
+    Es(new Cue { Targets = [T("a"), T("x") with { Accion = "esperar", Segundos = 2 }, T("b") with { Accion = "poner", Segundos = 3 }] }.Dura(_ => null) == 5 && Q("z").Dura(_ => null) == 1, "duración de un cue");
     Es(crudos.Count == 1 && Math.Abs(crudos[0].Pasos[1].Hace - 15.27) < 0.1 && !crudos[0].Atras, "sabe hace cuánto era el cue");
     Toca(m, 10805, 1); Es(crudos.Count == 2 && crudos[1].Atras, "sabe que se devolvió");
     (m, L) = Nuevo(larga with { Activa = false }); Toca(m, 10800, 40); Es(L.Count == 0, "canción desactivada");

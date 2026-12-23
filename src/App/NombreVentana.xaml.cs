@@ -10,6 +10,7 @@ public partial class NombreVentana : Window
     {
         _guardar = guardar;
         InitializeComponent();
+        Efectos.Barra(this);
         Title = titulo;
         Nombre.Text = valor;
         Loaded += (_, _) => { Nombre.Focus(); Nombre.SelectAll(); };
