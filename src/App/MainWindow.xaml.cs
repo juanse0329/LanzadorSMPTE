@@ -13,12 +13,14 @@ using Control = LanzadorSmpte.Nucleo.Control;
 namespace LanzadorSmpte;
 
 public sealed record Linea(string Texto, Brush Color);
-public sealed record FilaCue(Cue Cue, string Inicio, string Hasta, string Nombre, Linea[] Detalles, Brush Fondo);
+public sealed record FilaCue(string Cancion, Cue Cue, string Relativa, string Completa, string Nombre, Linea[] Detalles, Brush Fondo, double Opacidad);
+public sealed record FilaCancion(Cancion C, Brush Color, string Flecha, string Inicio, string Hasta, string Nombre, Linea Resumen, FilaCue[] Cues, double Opacidad);
 
 public partial class MainWindow : Window
 {
     private readonly Control _c;
     private readonly ServicioAudio _audio;
+    private readonly Actualizador _version;
     private readonly DispatcherTimer _reloj = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private int _notas = -1;
     private object? _huella;
@@ -26,9 +28,9 @@ public partial class MainWindow : Window
 
     private Brush B(string n) => (Brush)FindResource(n);
 
-    public MainWindow(Control control, ServicioAudio audio)
+    public MainWindow(Control control, ServicioAudio audio, Actualizador version)
     {
-        (_c, _audio) = (control, audio);
+        (_c, _audio, _version) = (control, audio, version);
         InitializeComponent();
         var s = _c.Show;
         (Ip.Text, Puerto.Text, Estable.Text, Maximo.Text) = (s.ArenaHost, $"{s.ArenaPuerto}", $"{s.EstableMs}", $"{s.MaximoMinutos}");
@@ -42,6 +44,8 @@ public partial class MainWindow : Window
         _reloj.Tick += (_, _) => Pintar();
         _reloj.Start();
         Pintar();
+        TextoVersion.Text = $"Lanzador SMPTE {_version.Version}";
+        _ = _version.Buscar();
     }
 
     // ---------- mostrar ----------
@@ -55,11 +59,11 @@ public partial class MainWindow : Window
         Hora.Foreground = e.SinSenal ? B("Suave") : B("Texto");
         Senal.Text = (e.SinSenal ? "Sin señal SMPTE" : $"Señal estable, {e.Fps} fps") + (sim ? ". SIMULADOR ENCENDIDO" : "");
         Senal.Foreground = e.SinSenal || sim ? B("Aviso") : B("Bien");
-        Ahora.Text = _c.Show.Cues.FirstOrDefault(c => c.Id == e.Actual)?.Name ?? "Fuera de los cues";
-        Sigue.Text = e.Siguiente is { } n ? $"Sigue {n.Name} en {Duracion(e.Falta)}" : "";
+        Ahora.Text = _c.Show.Canciones.FirstOrDefault(c => c.Id == e.Actual)?.Nombre ?? "Fuera de las canciones";
+        Sigue.Text = e.Siguiente is { } n ? $"Sigue {n.Nombre} en {Duracion(n.Falta)}" : "";
         if (_c.UltimoLanzamiento is { } u)
         {
-            Ultimo.Text = $"{(u.Bien ? "Último lanzamiento" : "Falló")}: {u.Cue}, {u.Hora:HH:mm:ss}";
+            Ultimo.Text = $"{(u.Bien ? "Último lanzamiento" : "Falló")}: {u.Nombre}, {u.Hora:HH:mm:ss}";
             Ultimo.Foreground = u.Bien ? B("Suave") : B("Falla");
         }
         Armar.Content = e.Automatico ? "AUTOMÁTICO" : "BLOQUEADO";
@@ -68,8 +72,8 @@ public partial class MainWindow : Window
 
         EstadoEntrada.Text = _audio.EstadoEntrada;
         NivelEntrada.Value = Math.Clamp(60 + 20 * Math.Log10(Math.Max(e.Nivel, 1e-5)), 0, 60);
-        Estabilidad.Text = $"Midiendo hace {e.Midiendo:hh\\:mm\\:ss}\nCortes de señal: {e.Perdidas}\nSaltos de timecode: {e.Saltos}";
-        Estabilidad.Foreground = e.Perdidas + e.Saltos > 0 ? B("Aviso") : B("Texto");
+        Estabilidad.Text = $"Midiendo hace {e.Midiendo:hh\\:mm\\:ss}\nCortes de señal: {e.Perdidas}\nSaltos de timecode: {e.Saltos}\nCortes en la salida del simulador: {_audio.Huecos}";
+        Estabilidad.Foreground = e.Perdidas + e.Saltos + _audio.Huecos > 0 ? B("Aviso") : B("Texto");
         EstadoSalida.Text = (sim ? "Reproduciendo. " : "") + _audio.EstadoSalida;
         EstadoSalida.Foreground = sim ? B("Aviso") : B("Texto");
         var comp = _c.Arena.Actual;
@@ -83,26 +87,42 @@ public partial class MainWindow : Window
             Registro.ItemsSource = _c.Notas().Select(x => new Linea($"{x.Hora:HH:mm:ss}  {x.Texto}", B(x.Nivel switch
                 { Nivel.Bien => "Bien", Nivel.Aviso => "Aviso", Nivel.Error => "Falla", _ => "Suave" }))).ToArray();
         }
-        var huella = (_c.Show, comp, _c.Arena.Conectado, e.Actual, e.Fps);
-        if (!huella.Equals(_huella)) { _huella = huella; PintarCues(e.Actual, comp); }
+        EstadoVersion.Text = _version.Estado;
+        BotonActualizar.Visibility = _version.HayNueva ? Visibility.Visible : Visibility.Collapsed;
+        BotonActualizar.IsEnabled = !_version.Ocupado;
+        var huella = (_c.Show, comp, e.Actual, e.CueActual, e.Fps);
+        if (!huella.Equals(_huella)) { _huella = huella; PintarCanciones(e, comp); }
     }
 
     public static string Tipo(string kind) => kind switch { "clip" => "Video", "column" => "Columna", _ => "Columna de grupo" };
 
-    private void PintarCues(string? actual, Composicion? comp)
+    public static Brush Pincel(string color)
     {
-        var cues = _c.Show.Cues.OrderBy(c => Tc.Parse(c.Start).Segundos(30)).ToArray();
-        Vacio.Visibility = cues.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Lista.ItemsSource = cues.Select(c =>
+        try { return (Brush)new BrushConverter().ConvertFromString(color)!; } catch (Exception) { return Brushes.Gray; }
+    }
+
+    private void PintarCanciones(EstadoSmpte e, Composicion? comp)
+    {
+        Vacio.Visibility = _c.Show.Canciones.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Lista.ItemsSource = _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).ThenBy(c => !c.Activa).Select(c =>
         {
-            int fin = (int)Math.Round(_c.Monitor.Con(m => m.FinDe(c.Id)));
-            return new FilaCue(c, c.Start, $"hasta {fin / 3600:00}:{fin / 60 % 60:00}:{fin % 60:00}", c.Name,
-                [.. c.Targets.Select(t =>
+            var inicio = Tc.Parse(c.Inicio);
+            int malos = 0;
+            var filas = c.Cues.OrderBy(q => Tc.Parse(q.Desfase).Segundos(30)).Select(q => new FilaCue(c.Id, q,
+                "+" + q.Desfase, inicio.Mas(Tc.Parse(q.Desfase), e.Fps).ToString(),
+                (q.Nombre == "" ? "Cue" : q.Nombre) + (q.Activo ? "" : " (desactivado)"),
+                [.. q.Targets.Select(t =>
                 {
                     var (el, falla) = Arena.Buscar(comp, t);
+                    if (falla is not null) malos++;
                     return new Linea($"{Tipo(t.Kind)} «{t.Name}»: {falla ?? el!.Donde}", falla is null ? B("Suave") : B("Falla"));
                 })],
-                c.Id == actual ? B("Actual") : Brushes.Transparent);
+                q.Id == e.CueActual ? B("Actual") : Brushes.Transparent, q.Activo ? 1 : 0.55)).ToArray();
+            string cuenta = filas.Length == 1 ? "1 cue" : $"{filas.Length} cues";
+            string hasta = _c.Monitor.Con(m => m.FinDe(c.Id)) is { } f && (int)Math.Round(f) is var fin ? $"hasta {fin / 3600:00}:{fin / 60 % 60:00}:{fin % 60:00}" : "desactivada";
+            return new FilaCancion(c, Pincel(c.Color), c.Plegada ? "▸" : "▾", c.Inicio, hasta, c.Nombre,
+                malos > 0 && comp is not null ? new Linea($"{cuenta}, {malos} por revisar", B("Falla")) : new Linea(cuenta + (c.Id == e.Actual ? ", sonando" : ""), c.Id == e.Actual ? B("Bien") : B("Suave")),
+                c.Plegada ? [] : filas, c.Activa ? 1 : 0.55);
         }).ToArray();
     }
 
@@ -124,28 +144,66 @@ public partial class MainWindow : Window
 
     // ---------- acciones ----------
     private void AlArmar(object s, RoutedEventArgs e) => _c.PonerAutomatico(!_c.Monitor.Estado().Automatico);
-    private static Cue CueDe(object s) => ((FilaCue)((FrameworkElement)s).DataContext).Cue;
-    private void AlLanzar(object s, RoutedEventArgs e) => _c.LanzarManual(CueDe(s));
-    private void AlAgregar(object s, RoutedEventArgs e) => new CueVentana(_c, null) { Owner = this }.ShowDialog();
-    private void AlEditar(object s, RoutedEventArgs e) => new CueVentana(_c, CueDe(s)) { Owner = this }.ShowDialog();
+    private static FilaCue CueDe(object s) => (FilaCue)((FrameworkElement)s).DataContext;
+    private static Cancion CancionDe(object s) => ((FilaCancion)((FrameworkElement)s).DataContext).C;
+    private void AlLanzar(object s, RoutedEventArgs e) => _c.LanzarManual(_c.Show.Canciones.First(c => c.Id == CueDe(s).Cancion), CueDe(s).Cue);
+    private void AlAgregar(object s, RoutedEventArgs e) => new CancionVentana(_c, null) { Owner = this }.ShowDialog();
+    private void AlAgregarCue(object s, RoutedEventArgs e) => new CueVentana(_c, CancionDe(s).Id, null) { Owner = this }.ShowDialog();
+    private void AlEditarCue(object s, RoutedEventArgs e) => new CueVentana(_c, CueDe(s).Cancion, CueDe(s).Cue) { Owner = this }.ShowDialog();
+    private void AlPlegar(object s, RoutedEventArgs e) => _c.Plegar(CancionDe(s).Id, !CancionDe(s).Plegada);
 
-    private void AlBorrar(object s, RoutedEventArgs e)
+    private bool Confirmar(string pregunta) => MessageBox.Show(this, pregunta, "Lanzador SMPTE", MessageBoxButton.YesNo) == MessageBoxResult.Yes;
+
+    private void Menu(object s, params (string Texto, Action Hacer)[] opciones)
     {
-        var c = CueDe(s);
-        if (MessageBox.Show(this, $"¿Borrar el cue «{c.Name}»?", "Borrar cue", MessageBoxButton.YesNo) == MessageBoxResult.Yes) _c.BorrarCue(c.Id);
+        var m = new ContextMenu { PlacementTarget = (UIElement)s, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        foreach (var (texto, hacer) in opciones)
+        {
+            var i = new MenuItem { Header = texto };
+            i.Click += (_, _) =>
+            {
+                try { hacer(); } catch (FormatException x) { MessageBox.Show(this, x.Message, "Lanzador SMPTE"); }
+            };
+            m.Items.Add(i);
+        }
+        m.IsOpen = true;
+    }
+
+    private void AlMasCancion(object s, RoutedEventArgs e)
+    {
+        var c = CancionDe(s);
+        Menu(s, ("Editar canción…", () => new CancionVentana(_c, c) { Owner = this }.ShowDialog()),
+            ("Duplicar", () => _c.DuplicarCancion(c.Id)),
+            (c.Activa ? "Desactivar" : "Activar", () => _c.GuardarCancion(c with { Activa = !c.Activa })),
+            ("Borrar", () => { if (Confirmar($"¿Borrar «{c.Nombre}» y sus {c.Cues.Count} cues?")) _c.BorrarCancion(c.Id); }));
+    }
+
+    private void AlMasCue(object s, RoutedEventArgs e)
+    {
+        var f = CueDe(s);
+        Menu(s, ("Duplicar", () => _c.DuplicarCue(f.Cancion, f.Cue)),
+            (f.Cue.Activo ? "Desactivar" : "Activar", () => _c.GuardarCue(f.Cancion, f.Cue with { Activo = !f.Cue.Activo })),
+            ("Borrar", () => { if (Confirmar($"¿Borrar el cue «{f.Nombre}»?")) _c.BorrarCue(f.Cue.Id); }));
+    }
+
+    private void AlBuscarVersion(object s, RoutedEventArgs e) => _ = _version.Buscar();
+    private void AlActualizar(object s, RoutedEventArgs e)
+    {
+        if (!_c.Monitor.Estado().SinSenal) { MessageBox.Show(this, "Está llegando SMPTE. Actualiza cuando no haya un show en curso.", "Lanzador SMPTE"); return; }
+        if (Confirmar("La app se cerrará y volverá a abrirse con la versión nueva. ¿Actualizar ahora?")) _ = _version.Instalar();
     }
 
     private void AlImportar(object s, RoutedEventArgs e)
     {
-        var d = new OpenFileDialog { Title = "Importar cues", Filter = "Cues (*.json)|*.json" };
+        var d = new OpenFileDialog { Title = "Importar canciones", Filter = "Show (*.json)|*.json" };
         if (d.ShowDialog(this) != true) return;
         try
         {
             var (n, o) = _c.Importar(d.FileName);
-            MessageBox.Show(this, $"Cues importados: {n}." + (o > 0 ? $"\nOmitidos porque ya había uno a la misma hora: {o}." : ""), "Importar cues");
+            MessageBox.Show(this, $"Canciones importadas: {n}." + (o > 0 ? $"\nOmitidas porque ya había una a la misma hora: {o}." : ""), "Importar");
         }
         catch (Exception x) when (x is IOException or JsonException or FormatException or UnauthorizedAccessException)
-        { MessageBox.Show(this, $"No se pudo importar. {x.Message}", "Importar cues"); }
+        { MessageBox.Show(this, $"No se pudo importar. {x.Message}", "Importar"); }
     }
 
     private void AlExportar(object s, RoutedEventArgs e)
@@ -182,7 +240,7 @@ public partial class MainWindow : Window
     });
 
     private void AlBuscar(object s, RoutedEventArgs e) => _audio.Buscar();
-    private void AlContar(object s, RoutedEventArgs e) => _c.Monitor.ReiniciarConteo();
+    private void AlContar(object s, RoutedEventArgs e) { _c.Monitor.ReiniciarConteo(); _audio.ReiniciarHuecos(); }
     private void AlSilenciar(object s, RoutedEventArgs e) => _c.Simulador.Silencio = Silencio.IsChecked == true;
 
     private void AlVolumen(object s, RoutedPropertyChangedEventArgs<double> e)

@@ -2,6 +2,7 @@ name: Compilar
 on:
   push:
     branches: ["entrega-*"]
+    tags: ["v*"]
   pull_request:
 permissions:
   contents: read
@@ -15,11 +16,37 @@ jobs:
         with: { dotnet-version: 10.0.x }
       - name: Probar el núcleo
         run: dotnet run --project tests/Pruebas -c Release -- 60
-      - name: Crear el programa
-        run: >
-          dotnet publish src/App -c Release -r win-x64 --self-contained -o salida
-          -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true
-          -p:EnableCompressionInSingleFile=true -p:DebugType=none
+      - name: Crear el programa y su instalador
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content src/App/App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          $sig = "$($v.Split('.')[0..1] -join '.').999"      # versión ficticia, solo para probar la actualización
+          dotnet tool install -g vpk --version 1.2.158
+          foreach ($x in $v, $sig) {
+            dotnet publish src/App -c Release -r win-x64 --self-contained -o "salida-$x" -p:Version=$x -p:DebugType=none
+            if ($LASTEXITCODE) { exit 1 }
+            $destino = if ($x -eq $v) { "instalador" } else { "prueba" }
+            vpk pack --packId LanzadorSMPTE --packVersion $x --packDir "salida-$x" --mainExe LanzadorSMPTE.exe --packTitle "Lanzador SMPTE" --packAuthors juanse0329 --icon src/App/icono.ico --outputDir $destino
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          Rename-Item "salida-$v" salida
+          Get-ChildItem instalador
+          "VERSION=$v" >> $env:GITHUB_ENV; "SIGUIENTE=$sig" >> $env:GITHUB_ENV
+      - name: Instalar y actualizar de verdad
+        shell: pwsh
+        run: |
+          Start-Process (Get-ChildItem instalador/*Setup.exe) -ArgumentList "--silent" -Wait
+          $exe = "$env:LOCALAPPDATA\LanzadorSMPTE\current\LanzadorSMPTE.exe"
+          $antes = (Get-Item $exe).VersionInfo.ProductVersion
+          Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          Start-Process $exe -ArgumentList "--fuente","$pwd\prueba","--actualizar-ya"
+          for ($i = 0; $i -lt 40; $i++) { Start-Sleep 2; $ahora = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($ahora -like "$env:SIGUIENTE*") { break } }
+          Start-Sleep 5
+          $abierta = [bool](Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue)
+          Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host "Instalada $antes, actualizada a $ahora, abierta de nuevo: $abierta"
+          Get-Content "$env:APPDATA\LanzadorSMPTE\registro-*.txt" -ErrorAction SilentlyContinue
+          if ($antes -notlike "$env:VERSION*" -or $ahora -notlike "$env:SIGUIENTE*" -or -not $abierta) { exit 1 }
       - name: Abrir el programa y capturar sus ventanas
         shell: pwsh
         run: |
@@ -37,7 +64,20 @@ jobs:
           if (Test-Path capturas/error.txt) { Get-Content capturas/error.txt; exit 1 }
           if (-not (Test-Path capturas/editor.png)) { exit 1 }
       - uses: actions/upload-artifact@v4
-        with: { name: LanzadorSMPTE, path: salida/LanzadorSMPTE.exe, if-no-files-found: error }
+        with: { name: Instalador-LanzadorSMPTE, path: instalador/*Setup.exe, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: publicacion, path: instalador, if-no-files-found: error }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: capturas, path: capturas }
+  publicar:
+    # crea una versión descargable cuando se marca con v0.2.0, v0.3.0, etc.
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: publicacion, path: archivos }
+      - run: gh release create "$GITHUB_REF_NAME" archivos/* --repo "$GITHUB_REPOSITORY" --title "Lanzador SMPTE $GITHUB_REF_NAME" --notes "Descarga el archivo que termina en Setup.exe."
+        env: { GH_TOKEN: "${{ github.token }}" }

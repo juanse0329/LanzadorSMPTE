@@ -21,5 +21,17 @@ public readonly partial record struct Tc(int H, int M, int S, int F)
 
     public double Segundos(int fps) => H * 3600 + M * 60 + S + (double)F / fps;
 
+    public long Cuadros(int fps) => (H * 3600L + M * 60 + S) * fps + F;
+
+    public static Tc DeCuadros(long c, int fps)
+    {
+        c = ((c % (86400L * fps)) + 86400L * fps) % (86400L * fps);
+        int s = (int)(c / fps);
+        return new(s / 3600, s / 60 % 60, s % 60, (int)(c % fps));
+    }
+
+    public Tc Mas(Tc otro, int fps) => DeCuadros(Cuadros(fps) + otro.Cuadros(fps), fps);
+    public Tc Menos(Tc otro, int fps) => DeCuadros(Cuadros(fps) - otro.Cuadros(fps), fps);
+
     public override string ToString() => $"{H:00}:{M:00}:{S:00}:{F:00}";
 }

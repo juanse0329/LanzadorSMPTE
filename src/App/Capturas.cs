@@ -39,13 +39,19 @@ internal static class Capturas
             c.PonerAutomatico(true);
             audio.Reproducir(Tc.Parse("00:59:58:00"), 30);
             await Task.Delay(5000);
-            for (int i = 0; i < 3; i++) { v.Pestanas.SelectedIndex = i; await Task.Delay(400); Foto(v, $"principal-{i + 1}"); }
-            var ed = new CueVentana(c, c.Show.Cues[0]) { Owner = v };
+            for (int i = 0; i < 4; i++) { v.Pestanas.SelectedIndex = i; await Task.Delay(400); Foto(v, $"principal-{i + 1}"); }
+            var ed = new CueVentana(c, c.Show.Canciones[0].Id, c.Show.Canciones[0].Cues[0]) { Owner = v };
             ed.Show();
             ed.Mostrar(2);
             await Task.Delay(1200);
             Foto(ed, "editor");
             ed.Close();
+            var can = new CancionVentana(c, c.Show.Canciones[0]) { Owner = v };
+            can.Show();
+            can.Inicio.Text = "01:10:00:00";
+            await Task.Delay(500);
+            Foto(can, "cancion");
+            can.Close();
             audio.Cortar();
             await Task.Delay(1000);
             File.WriteAllLines(Path.Combine(destino, "registro.txt"), c.Notas().Reverse().Select(n => $"{n.Hora:HH:mm:ss.fff} {n.Nivel} {n.Texto}"));

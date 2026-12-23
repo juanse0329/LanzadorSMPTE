@@ -28,6 +28,37 @@ public sealed class ServicioAudio : IDisposable
     private double _srSalida;
     private long _ultimaEntrada, _ultimaSalida;
     private volatile bool _pideReinicio;
+    private long _huecos, _huecosAvisados;
+
+    /// <summary>Veces que la salida del simulador se quedó sin audio a tiempo. Arena las ve como saltos.</summary>
+    public long Huecos => Interlocked.Read(ref _huecos);
+    public void ReiniciarHuecos() { Interlocked.Exchange(ref _huecos, 0); _huecosAvisados = 0; }
+
+    [DllImport("avrt.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr AvSetMmThreadCharacteristicsW(string tarea, ref int indice);
+
+    /// <summary>Pide a Windows trato de audio profesional para el hilo que llama. Una vez por hilo.</summary>
+    [ThreadStatic] private static bool _hiloListo;
+    private static void PrioridadDeAudio()
+    {
+        if (_hiloListo) return;
+        _hiloListo = true;
+        try { int i = 0; AvSetMmThreadCharacteristicsW("Pro Audio", ref i); } catch (Exception) { }
+        try { Thread.CurrentThread.Priority = ThreadPriority.Highest; } catch (Exception) { }
+    }
+
+    /// <summary>Detecta cuando la tarjeta pide audio más tarde de lo que dura su reserva.</summary>
+    private sealed class Vigia(ServicioAudio s, double reservaMs)
+    {
+        private long _antes;
+        public void Paso()
+        {
+            long ahora = Stopwatch.GetTimestamp();
+            if (_antes != 0 && s._control.Simulador.Encendido && Stopwatch.GetElapsedTime(_antes, ahora).TotalMilliseconds > reservaMs)
+                Interlocked.Increment(ref s._huecos);
+            _antes = ahora;
+        }
+    }
 
     public string EstadoEntrada { get; private set; } = "Sin entrada";
     public string EstadoSalida { get; private set; } = "Solo dentro de la app";
@@ -65,6 +96,11 @@ public sealed class ServicioAudio : IDisposable
             try
             {
                 if (_ordenes.TryTake(out var orden, 300)) orden();
+                if (Huecos is var h && h > _huecosAvisados)
+                {
+                    _control.Anotar(Nivel.Aviso, $"La salida del simulador se cortó un instante ({h} en total). El video puede saltar.");
+                    _huecosAvisados = h;
+                }
                 long ahora = Environment.TickCount64;
                 if (ahora < proximo) continue;
                 bool entradaMuerta = _entrada is not null && !EsInterna && ahora - Volatile.Read(ref _ultimaEntrada) > 3000;
@@ -200,6 +236,7 @@ public sealed class ServicioAudio : IDisposable
             bool interna = EsInterna;
             var sim = _control.Simulador;
             float[] bloque = new float[muestras], envio = new float[muestras];
+            var vigia = new Vigia(this, muestras / sr * 2000 + 2);
             driver.FillBufferCallback = (entradas, salidas) =>
             {
                 long ahora = Environment.TickCount64;
@@ -211,6 +248,7 @@ public sealed class ServicioAudio : IDisposable
                 }
                 if (salida is not null)
                 {
+                    vigia.Paso();
                     sim.Generar(envio);
                     if (interna) cola!.Escribir(envio);
                     sim.Volumen(envio);
@@ -250,6 +288,7 @@ public sealed class ServicioAudio : IDisposable
             var bloque = new float[f.SampleRate];
             cap.DataAvailable += (_, e) =>
             {
+                PrioridadDeAudio();
                 var x = MemoryMarshal.Cast<byte, float>(e.Buffer.AsSpan(0, e.BytesRecorded));
                 int n = Math.Min(x.Length / f.Channels, bloque.Length);
                 for (int i = 0; i < n; i++) bloque[i] = x[i * f.Channels + c.Canal - 1];
@@ -263,6 +302,9 @@ public sealed class ServicioAudio : IDisposable
         Abierta(c, null, sr);
     }
 
+    // Reserva amplia: el retraso no importa, porque Arena sigue la hora que oye. Un hueco sí se ve.
+    private const int ReservaMs = 150;
+
     private void AbrirSalidaWindows(Conexion c)
     {
         var (salida, sr) = FueraDeSta(() =>
@@ -271,7 +313,7 @@ public sealed class ServicioAudio : IDisposable
             var f = dev.AudioClient.MixFormat;
             if (c.Canal > f.Channels) throw new ArgumentException($"solo tiene {f.Channels} canales");
             if (f.BitsPerSample != 32) throw new NotSupportedException($"formato de {f.BitsPerSample} bits no admitido");
-            var o = new WasapiOut(dev, AudioClientShareMode.Shared, true, 40);
+            var o = new WasapiOut(dev, AudioClientShareMode.Shared, true, ReservaMs);
             try
             {
                 o.Init(new Fuente(this, f, c.Canal - 1, EsInterna ? _control.Monitor.NuevaCola(f.SampleRate) : null));
@@ -287,10 +329,13 @@ public sealed class ServicioAudio : IDisposable
     private sealed class Fuente(ServicioAudio s, WaveFormat formato, int canal, ColaAudio? cola) : IWaveProvider
     {
         private float[] _bloque = new float[formato.SampleRate];
+        private readonly Vigia _vigia = new(s, ReservaMs);
         public WaveFormat WaveFormat => formato;
 
         public int Read(byte[] buffer, int offset, int count)
         {
+            PrioridadDeAudio();
+            _vigia.Paso();
             var y = MemoryMarshal.Cast<byte, float>(buffer.AsSpan(offset, count));
             y.Clear();
             int n = y.Length / formato.Channels;

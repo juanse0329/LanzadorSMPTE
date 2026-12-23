@@ -32,8 +32,8 @@ public sealed class ColaAudio(double muestrasPorSegundo)
     }
 }
 
-public sealed record EstadoSmpte(Tc? Hora, bool SinSenal, int Fps, bool Automatico, string? Actual,
-    Cue? Siguiente, double Falta, float Nivel, int Perdidas, int Saltos, TimeSpan Midiendo);
+public sealed record EstadoSmpte(Tc? Hora, bool SinSenal, int Fps, bool Automatico, string? Actual, string? CueActual,
+    Proximo? Siguiente, float Nivel, int Perdidas, int Saltos, TimeSpan Midiendo);
 
 /// <summary>Hilo propio que lee el SMPTE. La red, el disco y la ventana nunca lo hacen esperar.</summary>
 public sealed class Monitor : IDisposable
@@ -46,7 +46,7 @@ public sealed class Monitor : IDisposable
     private float _nivel;
     private long _desde = Stopwatch.GetTimestamp();
 
-    public Monitor(Action<Cue> lanzar, Action<Nivel, string> anotar)
+    public Monitor(Action<Lanzamiento> lanzar, Action<Nivel, string> anotar)
     {
         _motor = new Motor(lanzar, anotar);
         _hilo = new Thread(Ciclo) { IsBackground = true, Name = "SMPTE", Priority = ThreadPriority.Highest };
@@ -63,8 +63,7 @@ public sealed class Monitor : IDisposable
     {
         lock (_llave)
         {
-            var (s, falta) = _motor.Siguiente();
-            return new(_motor.Hora, _motor.SinSenal, _motor.Fps, _motor.Automatico, _motor.Actual, s, falta,
+            return new(_motor.Hora, _motor.SinSenal, _motor.Fps, _motor.Automatico, _motor.Actual, _motor.CueActual, _motor.Siguiente(),
                 Volatile.Read(ref _nivel), _motor.Perdidas, _motor.Saltos, Stopwatch.GetElapsedTime(_desde));
         }
     }

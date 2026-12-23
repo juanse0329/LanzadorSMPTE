@@ -4,6 +4,7 @@ using System.Runtime;
 using System.Runtime.InteropServices;
 using System.Windows;
 using LanzadorSmpte.Nucleo;
+using Velopack;
 
 namespace LanzadorSmpte;
 
@@ -15,6 +16,15 @@ public partial class App : Application
 
     [LibraryImport("kernel32.dll")]
     private static partial uint SetThreadExecutionState(uint estado);
+
+    [STAThread]
+    private static void Main()
+    {
+        VelopackApp.Build().Run();      // atiende al instalador; en uso normal sigue de largo
+        var app = new App();
+        app.InitializeComponent();
+        app.Run();
+    }
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -43,9 +53,11 @@ public partial class App : Application
         _audio = new ServicioAudio(_control);
         _audio.Buscar();
         _audio.Elegir(_control.Show.Entrada, _control.Show.Salida);
-        var v = new MainWindow(_control, _audio);
+        var act = new Actualizador(_control, Arg("--fuente"));
+        var v = new MainWindow(_control, _audio, act);
         MainWindow = v;
         v.Show();
+        if (e.Args.Contains("--actualizar-ya")) _ = act.BuscarEInstalar();
         if (Arg("--capturas") is { } destino) _ = Capturas.Hacer(v, _control, _audio, destino);
     }
 

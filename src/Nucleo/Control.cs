@@ -8,7 +8,7 @@ public sealed record Conexion(string Api, string Nombre, int Canal);
 
 public sealed record Show
 {
-    public int Version { get; init; } = 1;
+    public int Version { get; init; } = 2;
     public string ArenaHost { get; init; } = "127.0.0.1";
     public int ArenaPuerto { get; init; } = 8080;
     public Conexion? Entrada { get; init; }
@@ -16,7 +16,9 @@ public sealed record Show
     public double SalidaDb { get; init; } = -12;
     public int EstableMs { get; init; } = 300;
     public double MaximoMinutos { get; init; } = 10;
-    public List<Cue> Cues { get; init; } = [];
+    /// <summary>Cuadros por segundo del último SMPTE recibido. Sirve para sumar horas.</summary>
+    public int Fps { get; init; } = 30;
+    public List<Cancion> Canciones { get; init; } = [];
 }
 
 public sealed record Nota(DateTime Hora, Nivel Nivel, string Texto);
@@ -26,23 +28,38 @@ public static class Archivo
     private static readonly JsonSerializerOptions Forma = new(JsonSerializerDefaults.Web)
         { WriteIndented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
-    public static Show Leer(string ruta) =>
-        JsonSerializer.Deserialize<Show>(File.ReadAllText(ruta), Forma) ?? throw new JsonException("El archivo está vacío");
+    // Formato del prototipo y de la versión 0.1: una lista plana de cues con hora absoluta.
+    private sealed record CueViejo(string? Id, string? Name, string Start, string? End, List<Destino>? Targets);
+    private sealed record ShowViejo(List<CueViejo>? Cues);
 
-    /// <summary>Lee los cues de esta app o del prototipo: los dos los guardan igual.</summary>
-    public static List<Cue> LeerCues(string ruta)
+    public static Show Leer(string ruta)
     {
-        var cues = Leer(ruta).Cues;
-        foreach (var c in cues) Revisar(c);
-        return cues;
+        string texto = File.ReadAllText(ruta);
+        var show = JsonSerializer.Deserialize<Show>(texto, Forma) ?? throw new JsonException("El archivo está vacío");
+        if (JsonSerializer.Deserialize<ShowViejo>(texto, Forma)?.Cues is { } viejos)
+            show = show with { Version = 2, Canciones = [.. show.Canciones, .. viejos.Select(Convertir)] };
+        foreach (var c in show.Canciones) Revisar(c);
+        return show;
     }
 
-    public static void Revisar(Cue c)
+    /// <summary>Cada cue antiguo pasa a ser una canción con un cue en su inicio.</summary>
+    private static Cancion Convertir(CueViejo v) => new()
     {
-        var a = Tc.Parse(c.Start);
-        if (!string.IsNullOrWhiteSpace(c.End) && Tc.Parse(c.End).Segundos(30) <= a.Segundos(30))
-            throw new FormatException("La hora final debe ser mayor que la inicial.");
-        if (c.Targets is not { Count: > 0 }) throw new FormatException("Elige al menos un video, columna o grupo.");
+        Id = v.Id ?? Cue.Nuevo(), Nombre = v.Name ?? "", Inicio = Tc.Parse(v.Start).ToString(),
+        Duracion = string.IsNullOrWhiteSpace(v.End) ? null : Tc.Parse(v.End).Menos(Tc.Parse(v.Start), 30).ToString(),
+        Cues = [new Cue { Targets = v.Targets ?? [] }]
+    };
+
+    public static void Revisar(Cancion c)
+    {
+        Tc.Parse(c.Inicio);
+        double? dura = string.IsNullOrWhiteSpace(c.Duracion) ? null : Tc.Parse(c.Duracion).Segundos(30);
+        if (dura is <= 0) throw new FormatException("La hora final debe ser mayor que la inicial.");
+        foreach (var q in c.Cues)
+        {
+            if (q.Targets is not { Count: > 0 }) throw new FormatException("Elige al menos un video, columna o grupo.");
+            if (Tc.Parse(q.Desfase).Segundos(30) >= dura) throw new FormatException($"El cue «{(q.Nombre == "" ? c.Nombre : q.Nombre)}» queda después del final de la canción.");
+        }
     }
 
     public static void Guardar(string ruta, Show show)
@@ -61,7 +78,7 @@ public sealed class Control : IDisposable
     private readonly string _carpeta;
     private readonly object _llave = new();
     private readonly LinkedList<Nota> _notas = new();
-    private readonly Channel<(Cue Cue, string Motivo)> _lanzar = Channel.CreateUnbounded<(Cue, string)>();
+    private readonly Channel<Lanzamiento> _lanzar = Channel.CreateUnbounded<Lanzamiento>();
     private readonly Channel<string> _escribir = Channel.CreateUnbounded<string>();
     private readonly CancellationTokenSource _fin = new();
 
@@ -70,15 +87,16 @@ public sealed class Control : IDisposable
     public Simulador Simulador { get; } = new();
     public Show Show { get; private set; } = new();
     public int VersionNotas { get; private set; }
-    public (string Cue, bool Bien, DateTime Hora)? UltimoLanzamiento { get; private set; }
+    public (string Nombre, bool Bien, DateTime Hora)? UltimoLanzamiento { get; private set; }
     public string RutaShow => Path.Combine(_carpeta, "show.json");
 
     public Control(string carpeta)
     {
         _carpeta = carpeta;
         Directory.CreateDirectory(carpeta);
-        Monitor = new Monitor(c => _lanzar.Writer.TryWrite((c, "automático")), Anotar);
+        Monitor = new Monitor(l => _lanzar.Writer.TryWrite(l), Anotar);
         Arena = new Arena(Anotar);
+        Arena.Cambio += Aprender;
         _ = Task.Run(EscribirRegistro);
         _ = Task.Run(AtenderLanzamientos);
         _ = Task.Run(PrepararSiguiente);
@@ -95,7 +113,8 @@ public sealed class Control : IDisposable
             try
             {
                 var s = Archivo.Leer(ruta);
-                foreach (var c in s.Cues) Archivo.Revisar(c);
+                if (File.ReadAllText(ruta).Contains("\"cues\"") && !File.ReadAllText(ruta).Contains("\"canciones\""))
+                    File.Copy(ruta, Path.Combine(_carpeta, "show-version-0.1.json"), true);
                 Show = s;
                 if (ruta != RutaShow) Anotar(Nivel.Aviso, "Se recuperó la copia anterior del show");
                 return;
@@ -115,7 +134,8 @@ public sealed class Control : IDisposable
         {
             m.Estable = Show.EstableMs / 1000.0;
             m.DuracionMaxima = Show.MaximoMinutos * 60;
-            m.PonerCues(Show.Cues);
+            if (m.SinSenal) m.Fps = Show.Fps;
+            m.Poner(Show.Canciones);
         });
     }
 
@@ -135,30 +155,78 @@ public sealed class Control : IDisposable
         }
     }
 
-    public void GuardarCue(Cue cue)
+    /// <summary>Anota dónde está cada elemento mientras se sabe con certeza, para seguirlo cuando lo muevan.</summary>
+    private void Aprender(Composicion comp)
     {
-        cue = cue with { Start = Tc.Parse(cue.Start).ToString(), End = string.IsNullOrWhiteSpace(cue.End) ? null : Tc.Parse(cue.End).ToString() };
-        Archivo.Revisar(cue);
-        if (string.IsNullOrWhiteSpace(cue.Name)) cue = cue with { Name = cue.Targets[0].Name };
-        if (Show.Cues.Any(c => c.Id != cue.Id && Tc.Parse(c.Start) == Tc.Parse(cue.Start)))
-            throw new FormatException($"Ya hay un cue en {cue.Start}.");
-        Cambiar(s => s with { Cues = [.. s.Cues.Where(c => c.Id != cue.Id), cue] });
+        lock (_llave)
+        {
+            bool cambio = false;
+            Destino D(Destino d) { var n = Arena.Aprender(comp, d); cambio |= !ReferenceEquals(n, d); return n; }
+            var nuevas = Show.Canciones.Select(c => c with { Cues = [.. c.Cues.Select(q => q with { Targets = [.. q.Targets.Select(D)] })] }).ToList();
+            int fps = Monitor.Con(m => m.Fps);
+            if (cambio || fps != Show.Fps) Cambiar(s => s with { Canciones = nuevas, Fps = fps });
+        }
     }
 
-    public void BorrarCue(string id) => Cambiar(s => s with { Cues = [.. s.Cues.Where(c => c.Id != id)] });
+    private Cancion LaCancion(string id) => Show.Canciones.First(c => c.Id == id);
 
-    /// <summary>Agrega los cues de un archivo. No reemplaza los que ya existen a la misma hora.</summary>
-    public (int Nuevos, int Omitidos) Importar(string ruta)
+    public void GuardarCancion(Cancion c)
     {
-        var cues = Archivo.LeerCues(ruta);
-        var horas = Show.Cues.Select(c => Tc.Parse(c.Start)).ToHashSet();
-        var ids = Show.Cues.Select(c => c.Id).ToHashSet();
-        var nuevos = new List<Cue>();
-        foreach (var c in cues)
-            if (horas.Add(Tc.Parse(c.Start))) nuevos.Add(ids.Add(c.Id) ? c : c with { Id = new Cue().Id });
-        if (nuevos.Count > 0) Cambiar(s => s with { Cues = [.. s.Cues, .. nuevos] });
-        Anotar(Nivel.Info, $"Cues importados: {nuevos.Count}. Omitidos por tener la misma hora: {cues.Count - nuevos.Count}");
-        return (nuevos.Count, cues.Count - nuevos.Count);
+        Archivo.Revisar(c);
+        if (c.Nombre.Trim() == "") throw new FormatException("Ponle un nombre a la canción.");
+        lock (_llave)
+        {
+            if (c.Activa && Show.Canciones.FirstOrDefault(x => x.Id != c.Id && x.Activa && Tc.Parse(x.Inicio) == Tc.Parse(c.Inicio)) is { } otra)
+                throw new FormatException($"«{otra.Nombre}» ya empieza a esa hora. Cambia la hora o desactiva una.");
+            Cambiar(s => s with { Canciones = [.. s.Canciones.Where(x => x.Id != c.Id), c] });
+        }
+    }
+
+    public void BorrarCancion(string id) => Cambiar(s => s with { Canciones = [.. s.Canciones.Where(c => c.Id != id)] });
+
+    /// <summary>La copia queda desactivada, porque tiene la misma hora que la original.</summary>
+    public void DuplicarCancion(string id)
+    {
+        var c = LaCancion(id);
+        Cambiar(s => s with { Canciones = [.. s.Canciones, c with { Id = Cue.Nuevo(), Nombre = c.Nombre + " (copia)", Activa = false,
+            Cues = [.. c.Cues.Select(q => q with { Id = Cue.Nuevo() })] }] });
+    }
+
+    public void Plegar(string id, bool si) => Cambiar(s => s with { Canciones = [.. s.Canciones.Select(c => c.Id == id ? c with { Plegada = si } : c)] });
+
+    /// <summary>Guarda un cue en una canción. Si estaba en otra, lo pasa.</summary>
+    public void GuardarCue(string cancion, Cue cue)
+    {
+        lock (_llave)
+        {
+            if (Arena.Actual is { } comp) cue = cue with { Targets = [.. cue.Targets.Select(d => Arena.Aprender(comp, d))] };
+            var c = LaCancion(cancion);
+            Archivo.Revisar(c with { Cues = [cue] });
+            Cambiar(s => s with { Canciones = [.. s.Canciones.Select(x => x with
+                { Cues = [.. x.Cues.Where(q => q.Id != cue.Id), .. x.Id == cancion ? new[] { cue } : []] })] });
+        }
+    }
+
+    public void BorrarCue(string id) => Cambiar(s => s with { Canciones = [.. s.Canciones.Select(c => c with { Cues = [.. c.Cues.Where(q => q.Id != id)] })] });
+
+    public void DuplicarCue(string cancion, Cue q) => GuardarCue(cancion, q with { Id = Cue.Nuevo(), Nombre = (q.Nombre == "" ? "Cue" : q.Nombre) + " (copia)", Activo = false });
+
+    /// <summary>Agrega las canciones de un archivo. No reemplaza las que ya existen a la misma hora.</summary>
+    public (int Nuevas, int Omitidas) Importar(string ruta)
+    {
+        var leidas = Archivo.Leer(ruta).Canciones;
+        var nuevas = new List<Cancion>();
+        lock (_llave)
+        {
+            var horas = Show.Canciones.Select(c => Tc.Parse(c.Inicio)).ToHashSet();
+            foreach (var c in leidas)
+                if (horas.Add(Tc.Parse(c.Inicio)))
+                    nuevas.Add(c with { Id = Cue.Nuevo(), Cues = [.. c.Cues.Select(q => q with { Id = Cue.Nuevo() })] });
+            if (nuevas.Count > 0) Cambiar(s => s with { Canciones = [.. s.Canciones, .. nuevas] });
+        }
+        if (Arena.Actual is { } comp) Aprender(comp);
+        Anotar(Nivel.Info, $"Canciones importadas: {nuevas.Count}. Omitidas por tener la misma hora: {leidas.Count - nuevas.Count}");
+        return (nuevas.Count, leidas.Count - nuevas.Count);
     }
 
     public void PonerAutomatico(bool si)
@@ -167,28 +235,28 @@ public sealed class Control : IDisposable
         Anotar(Nivel.Info, si ? "Lanzamiento AUTOMÁTICO" : "Lanzamiento BLOQUEADO");
     }
 
-    public void LanzarManual(Cue cue) => _lanzar.Writer.TryWrite((cue, "manual"));
+    public void LanzarManual(Cancion c, Cue q) => _lanzar.Writer.TryWrite(new(q.Nombre == "" ? c.Nombre : $"{c.Nombre}, {q.Nombre}", q.Targets, "manual", false));
 
     private async Task AtenderLanzamientos()
     {
-        await foreach (var (cue, motivo) in _lanzar.Reader.ReadAllAsync(_fin.Token))
+        await foreach (var l in _lanzar.Reader.ReadAllAsync(_fin.Token))
         {
             bool bien = true;
             try
             {
-                foreach (var r in await Arena.Lanzar(cue.Targets))
+                foreach (var r in await Arena.Lanzar(l.Targets, l.Reconstruir))
                 {
                     bien &= r.Bien;
                     Anotar(r.Bien ? Nivel.Bien : Nivel.Error,
-                        $"«{cue.Name}» → {r.Destino.Name}: {(r.Bien ? "" : "NO se lanzó, ")}{r.Texto} ({motivo})");
+                        $"«{l.Nombre}» → {r.Destino.Name}: {(r.Bien ? "" : "NO se lanzó, ")}{r.Texto} ({l.Motivo})");
                 }
             }
             catch (Exception e)
             {
                 bien = false;
-                Anotar(Nivel.Error, $"«{cue.Name}»: error inesperado, {e.Message}");
+                Anotar(Nivel.Error, $"«{l.Nombre}»: error inesperado, {e.Message}");
             }
-            UltimoLanzamiento = (cue.Name, bien, DateTime.Now);
+            UltimoLanzamiento = (l.Nombre, bien, DateTime.Now);
         }
     }
 
@@ -199,8 +267,8 @@ public sealed class Control : IDisposable
         while (!_fin.IsCancellationRequested)
         {
             await Task.Delay(500, _fin.Token);
-            var (cue, falta) = Monitor.Con(m => m.Siguiente());
-            if (cue is null || falta > 10) { visto = null; continue; }
+            var cue = Monitor.Con(m => m.Siguiente());
+            if (cue is null || cue.Falta > 10) { visto = null; continue; }
             if (cue.Id == visto) continue;
             visto = cue.Id;
             foreach (var d in cue.Targets)
@@ -208,9 +276,9 @@ public sealed class Control : IDisposable
                 try
                 {
                     var (e, falla) = await Arena.Verificar(d);
-                    if (e is null) Anotar(Nivel.Error, $"En {falta:0} s toca «{cue.Name}», pero {d.Name}: {falla}");
+                    if (e is null) Anotar(Nivel.Error, $"En {cue.Falta:0} s toca «{cue.Nombre}», pero {d.Name}: {falla}");
                 }
-                catch (Exception) { Anotar(Nivel.Error, $"En {falta:0} s toca «{cue.Name}» y Arena no responde"); break; }
+                catch (Exception) { Anotar(Nivel.Error, $"En {cue.Falta:0} s toca «{cue.Nombre}» y Arena no responde"); break; }
             }
         }
     }
