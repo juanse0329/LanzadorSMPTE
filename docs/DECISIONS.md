@@ -18,3 +18,6 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D013 | La entrega 2A quedó correcta según el Product Owner (2026-12-22) | APPROVED |
 | D014 | Una versión se publica cuando el Product Owner integra su solicitud en main | APPROVED |
 | D015 | Cualquier cambio de reloj devuelve los controles a su estado inicial | APPROVED |
+| D016 | Escena = todas las canciones y cues de un show. Se guardan varias y una está en uso; puede tener un deck asociado | APPROVED |
+| D017 | Al lanzar un video se puede marcar que se cierre al terminar la canción | APPROVED |
+| D018 | Vista acoplada: bloqueo, hora, canciones con sus cues, actual y siguiente, desactivar cue; tamaño ajustable. Mismo monitor que Arena | APPROVED |

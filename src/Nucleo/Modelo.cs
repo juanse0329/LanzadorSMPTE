@@ -26,12 +26,12 @@ public sealed record Destino
     public string? Muestra { get; init; }
     /// <summary>Duración de la transición, o de la espera.</summary>
     public double Segundos { get; init; }
-    /// <summary>Volver al valor original al terminar la canción.</summary>
+    /// <summary>Al terminar la canción: volver al valor original o, si lanza un video, cerrarlo.</summary>
     public bool Volver { get; init; }
 
     public string Describir() => Accion switch
     {
-        "lanzar" => "lanzar",
+        "lanzar" => Volver ? "lanzar, y cerrar al terminar" : "lanzar",
         "seleccionar" => "seleccionar",
         "limpiar" => "limpiar",
         "cambiar" => "cambiar a este deck",
@@ -65,6 +65,28 @@ public sealed record Cancion
     public bool Activa { get; init; } = true;
     public bool Plegada { get; init; }
     public List<Cue> Cues { get; init; } = [];
+}
+
+/// <summary>Todo lo de un show: sus canciones, cues y acciones. Solo una está en uso.</summary>
+public sealed record Escena
+{
+    public string Id { get; init; } = Cue.Nuevo();
+    public string Nombre { get; init; } = "Escena 1";
+    public List<Cancion> Canciones { get; init; } = [];
+    /// <summary>Si tiene un deck, al llamar la escena se cambia a él en Arena.</summary>
+    public Destino? Deck { get; init; }
+}
+
+/// <summary>Tamaño y lugar de la vista acoplada. Las distancias se miden desde la esquina inferior derecha de Arena.</summary>
+public sealed record Vista
+{
+    public bool Abierta { get; init; }
+    public bool Acoplada { get; init; } = true;
+    public double Ancho { get; init; } = 380;
+    public double Alto { get; init; } = 420;
+    public int Derecha { get; init; } = 12;
+    public int Abajo { get; init; } = 36;
+    public double Escala { get; init; } = 1;
 }
 
 /// <summary>Lo que hay que lanzar, en orden. Reconstruir = son varios cues pasados y solo importa el resultado final.</summary>

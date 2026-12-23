@@ -152,7 +152,10 @@ public partial class CueVentana : Window
         Lista.Visibility = V(lista);
         PanelTiempo.Visibility = V(p?.Tipo == "rango" || espera);
         TituloTiempo.Text = espera ? "Esperar (segundos)" : "En (segundos)";
-        Volver.Visibility = V(p is not null);
+        bool video = o?.Accion is { Accion: "lanzar", Kind: "clip" };
+        Volver.Visibility = V(p is not null || video);
+        TextoVolver.Text = video ? "Cerrar el video\nal terminar la canción" : "Volver al valor original\nal terminar la canción";
+        if (video) Indicacion.Visibility = Visibility.Collapsed;
         BotonAnadir.IsEnabled = BotonProbar.IsEnabled = o is not null;
         BotonProbar.Visibility = V(!espera);
         if (p is null) return;
@@ -167,7 +170,7 @@ public partial class CueVentana : Window
         if (Controles.SelectedItem is not Opcion o || Elementos.SelectedItem is not Elemento x) throw new FormatException("Elige primero un control.");
         double Seg(double min) => double.TryParse(Tiempo.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v)
             && v >= min && v <= 600 ? v : throw new FormatException($"Escribe los segundos, entre {min:0.#} y 600.");
-        if (o.Accion is { } a) return a.Accion == "esperar" ? a with { Segundos = Seg(0.1) } : a;
+        if (o.Accion is { } a) return a.Accion == "esperar" ? a with { Segundos = Seg(0.1) } : a is { Accion: "lanzar", Kind: "clip" } ? a with { Volver = Volver.IsChecked == true } : a;
         var p = o.P!;
         double? n = null;
         string? t = null;

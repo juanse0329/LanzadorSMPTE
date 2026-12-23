@@ -52,7 +52,7 @@
           <StackPanel x:Name="PanelValor" Margin="0,0,14,0"><TextBlock x:Name="TituloValor" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/>
             <Grid><TextBox x:Name="Valor" Width="190" HorizontalAlignment="Left" AutomationProperties.Name="Valor"/><ComboBox x:Name="Lista" Width="190" HorizontalAlignment="Left" AutomationProperties.Name="Valor"/></Grid></StackPanel>
           <StackPanel x:Name="PanelTiempo" Margin="0,0,14,0"><TextBlock x:Name="TituloTiempo" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/><TextBox x:Name="Tiempo" Text="0" Width="110" AutomationProperties.Name="Segundos"/></StackPanel>
-          <CheckBox x:Name="Volver" VerticalAlignment="Bottom" Margin="0,0,0,2"><TextBlock Text="Volver al valor original&#10;al terminar la canción" FontSize="12"/></CheckBox>
+          <CheckBox x:Name="Volver" VerticalAlignment="Bottom" Margin="0,0,0,2"><TextBlock x:Name="TextoVolver" FontSize="12"/></CheckBox>
         </StackPanel>
       </DockPanel>
     </Border>

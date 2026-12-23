@@ -17,7 +17,7 @@ Viable. Puntos por comprobar con el equipo real:
 - [ ] App y Arena leyendo la misma entrada a la vez (E2).
 - [x] VB-CABLE: Arena sincroniza (Product Owner, 2026-12-22).
 - [ ] Mover un clip antes de su cue (E3). **Falló en la 0.1** con un nombre repetido. Corregido en la 0.2; falta repetirla.
-- [x] Columnas (Product Owner, 2026-12-22). Columnas de grupo sin confirmar.
+- [x] Columnas (Product Owner, 2026-12-22). Columnas de grupo confirmadas el mismo día.
 - [ ] 2 horas con la composición real, 0 cortes y 0 saltos (R1).
 - [ ] Una canción completa sin saltos de video. **Falló en la 0.1**: 2 o 3 saltos con 0 saltos en el contador, que no medía la salida. En la 0.2 hay más reserva de audio, prioridad alta y un contador de cortes de salida. Causa probable, sin confirmar.
 
@@ -33,3 +33,8 @@ SoundGrid y la prueba de 2 horas quedan pendientes: el Product Owner no tiene eq
 - [ ] Con Arena real: Transform, un efecto dentro de un video, una transición y volver al valor original.
 - [x] La app descargó la 0.3.0 desde GitHub (registro de descargas, 2026-12-22).
 - [ ] 0.3.1 con Arena real: cortar, reiniciar y saltar el reloj devuelve los controles.
+
+## Entrega 3
+- Compilación en Windows de la rama `entrega-3`: 143 de 143 pruebas. La vista siguió a otra ventana al moverla, cambiarle el tamaño, minimizarla y restaurarla (Bloc de notas en lugar de Arena).
+- [ ] Vista acoplada sobre Arena real.
+- [ ] Dos escenas con sus canciones, y cerrar un video al terminar, con Arena real.
