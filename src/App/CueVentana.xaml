@@ -20,7 +20,7 @@
           <ComboBoxItem Content="Columnas" Tag="column"/><ComboBoxItem Content="Columnas de grupo" Tag="group"/><ComboBoxItem Content="Decks" Tag="deck"/>
           <ComboBoxItem Content="Composición" Tag="composition"/><ComboBoxItem Content="Esta app" Tag="app"/>
         </ComboBox>
-        <TextBox x:Name="Busca" DockPanel.Dock="Top" TextChanged="AlFiltrar" Margin="0,6,0,6" ToolTip="Buscar por nombre o lugar" AutomationProperties.Name="Buscar por nombre o lugar"/>
+        <TextBox x:Name="Busca" Tag="Buscar por nombre o lugar" DockPanel.Dock="Top" TextChanged="AlFiltrar" Margin="0,6,0,6" ToolTip="Buscar por nombre o lugar" AutomationProperties.Name="Buscar por nombre o lugar"/>
         <ListBox x:Name="Elementos" SelectionChanged="AlElegirElemento" AutomationProperties.Name="Elementos de Arena">
           <ListBox.ItemTemplate><DataTemplate><StackPanel>
             <TextBlock Text="{Binding Visible}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding Donde}" FontSize="12" Foreground="{StaticResource Suave}" TextTrimming="CharacterEllipsis"/>

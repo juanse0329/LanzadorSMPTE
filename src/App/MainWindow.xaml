@@ -1,6 +1,6 @@
 <Window x:Class="LanzadorSmpte.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LanzadorSmpte" Title="CueLine" Icon="icono.ico"
-        Width="1360" Height="840" MinWidth="1100" MinHeight="620" WindowStartupLocation="CenterScreen"
+        Width="1360" Height="840" MinWidth="1180" MinHeight="620" WindowStartupLocation="CenterScreen"
         Background="{StaticResource Fondo}" Foreground="{StaticResource Texto}" FontFamily="{StaticResource Interfaz}" FontSize="14">
   <Grid>
   <DockPanel>
@@ -145,6 +145,6 @@
     </Grid>
   </DockPanel>
     <Border x:Name="Velo" Background="#050606" Opacity="0" IsHitTestVisible="False"/>
-    <Grid x:Name="Intro" Background="Black" Visibility="Collapsed" MouseDown="AlSaltarIntro"><MediaElement x:Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="Uniform" IsMuted="True"/></Grid>
+    <Grid x:Name="Intro" Background="Black" Visibility="Collapsed" MouseDown="AlSaltarIntro"><MediaElement x:Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="UniformToFill" IsMuted="True"/></Grid>
   </Grid>
 </Window>

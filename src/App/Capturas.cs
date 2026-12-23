@@ -122,8 +122,9 @@ internal static class Capturas
             can.Close();
             // la animación: a la mitad de un cue de 4 segundos el verde va por la mitad
             audio.Reproducir(Tc.Parse("01:59:59:00"), 30);
-            await Task.Delay(3000);
             v.Pestanas.SelectedIndex = 0;
+            (v.MinWidth, v.MinHeight) = (1360, 840);      // tamaño normal, aunque la pantalla de la prueba sea menor
+            await Task.Delay(3000);
             Foto(v.Vista!, "vista-llenando");
             Foto(v, "llenando");
             c.PonerAutomatico(false);
@@ -142,6 +143,7 @@ internal static class Capturas
             v.ReproducirIntro(t => c.Anotar(Nivel.Info, "Intro: " + t));
             await Task.Delay(1800);
             Foto(v, "intro");
+            await Task.Delay(4500);
             audio.Cortar();
             await Task.Delay(11500);
             Foto(v.Vista!, "vista-general");

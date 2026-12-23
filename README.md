@@ -1,4 +1,4 @@
-# Lanzador SMPTE
+# CueLine
 App nativa de Windows que ejecuta acciones en Resolume Arena según el timecode SMPTE que recibe por audio.
 
 ## Producto
