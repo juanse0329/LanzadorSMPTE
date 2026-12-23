@@ -83,13 +83,14 @@ Pedido por el Product Owner el 2026-12-23. **No se empieza hasta que la 1.0 est�
 - **Recorrido al abrir:**
   1. La misma animación de entrada de CueLine.
   2. Una pantalla que busca servidores CueLine en la red.
-  3. Al encontrarlos, muestra la información de red de cada uno (propuesto: nombre del equipo, IP, puerto y versión).
+  3. Al encontrarlos, muestra la información de red de cada uno (nombre del equipo, IP, puerto y versión).
   4. Al tocar uno, entra al panel de control completo.
 - **Entrega:** APK para Android, instalado a mano.
 
-Propuesto, por aprobar al planear la entrega:
+Aprobado por el Product Owner (2026-12-23):
 - PIN la primera vez que se conecta cada tablet.
 - Escribir la IP a mano si la red no deja encontrar el computador.
 - Si se pierde la conexión: aviso claro, controles inactivos y reconexión sola. El show sigue en el computador.
 - Confirmar antes de cambiar de tarjeta o encender el simulador si está llegando SMPTE.
-- Sin definir: qué pasa si la tablet y el computador editan lo mismo a la vez.
+
+Por definir al planear la entrega: qué pasa si la tablet y el computador editan lo mismo a la vez.
