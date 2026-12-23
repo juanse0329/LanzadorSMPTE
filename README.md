@@ -7,7 +7,12 @@ App nativa de Windows que ejecuta acciones en Resolume Arena según el timecode 
 - **Objetivo:** que cada canción ejecute sola sus acciones en Arena según la hora SMPTE, sin riesgo para el show.
 - **Fuera de alcance por ahora:** Mac, luces, varios servidores Arena a la vez, reproducir audio de canciones.
 
-## Documentación
+## Usar CueLine
+- [Descargar](https://github.com/juanse0329/LanzadorSMPTE/releases/latest)
+- [Guía de uso](docs/GUIA.md)
+- [Hoja de contingencia](docs/CONTINGENCIA.md)
+
+## Documentación del proyecto
 - [Requisitos](docs/REQUIREMENTS.md)
 - [Arquitectura](docs/ARCHITECTURE.md)
 - [Recursos y tecnología](docs/RESOURCES.md)
