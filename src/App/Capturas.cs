@@ -80,6 +80,9 @@ internal static class Capturas
             v.MostrarVista(true);
             await Task.Delay(600);
             Foto(v.Vista!, "vista");
+            v.Vista!.Pestana(1); await Task.Delay(300); Foto(v.Vista!, "vista-entrada");
+            v.Vista!.Pestana(2); await Task.Delay(300); Foto(v.Vista!, "vista-simulador");
+            v.Vista!.Pestana(0);
             await ProbarAcople(v, c);
             for (int i = 0; i < 4; i++) { v.Pestanas.SelectedIndex = i; await Task.Delay(400); Foto(v, $"principal-{i + 1}"); }
             var ed = new CueVentana(c, c.Show.Canciones[0].Id, c.Show.Canciones[0].Cues[0]) { Owner = v };
@@ -117,8 +120,19 @@ internal static class Capturas
             await Task.Delay(500);
             Foto(can, "cancion");
             can.Close();
+            // la animación: a la mitad de un cue de 4 segundos el verde va por la mitad
+            audio.Reproducir(Tc.Parse("01:59:59:00"), 30);
+            await Task.Delay(3000);
+            v.Pestanas.SelectedIndex = 0;
+            Foto(v.Vista!, "vista-llenando");
+            Foto(v, "llenando");
+            c.PonerAutomatico(false);
+            audio.Reproducir(Tc.Parse("02:00:00:00"), 30);
+            await Task.Delay(6000);
+            Foto(v.Vista!, "vista-bloqueada");
             audio.Cortar();
-            await Task.Delay(1000);
+            await Task.Delay(11500);
+            Foto(v.Vista!, "vista-general");
             File.WriteAllLines(Path.Combine(destino, "registro.txt"), c.Notas().Reverse().Select(n => $"{n.Hora:HH:mm:ss.fff} {n.Nivel} {n.Texto}"));
         }
         catch (Exception e) { File.WriteAllText(Path.Combine(destino, "error.txt"), e.ToString()); }

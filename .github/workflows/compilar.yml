@@ -52,7 +52,7 @@ jobs:
           $arena = Start-Process dotnet -ArgumentList "tests/Pruebas/bin/Release/net10.0/Pruebas.dll","--servir","18090" -PassThru
           mkdir demo | Out-Null; Copy-Item tests/demo.json demo/show.json
           $p = Start-Process salida/LanzadorSMPTE.exe -ArgumentList "--carpeta","$pwd\demo","--capturas","$pwd\capturas" -PassThru
-          if (-not $p.WaitForExit(90000)) { $p.Kill(); Write-Host "No cerró a tiempo" }
+          if (-not $p.WaitForExit(150000)) { $p.Kill(); Write-Host "No cerró a tiempo" }
           $arena.Kill()
           Get-ChildItem capturas; Get-Content capturas/registro.txt
           # las capturas (datos ficticios) también salen en el registro, para revisarlas sin descargar nada

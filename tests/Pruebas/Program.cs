@@ -114,13 +114,18 @@ void Toca(Motor m, double desde, double dura, int fps = 30)
         k.Poner([larga with { Cues = [new Cue { Id = "p", Targets = [T("v"), T("v") with { Accion = "poner", Ruta = "r" }] }] }]);
         k.Pulso(reloj); Es(paradas == 0, "sin señal desde el principio no hace nada");
         Toca(k, 10800, 5); reloj += 1; k.Pulso(reloj); Toca(k, 10806, 2); Es(paradas == 0 && ls.Count == 1, "un corte breve no toca los controles");
-        for (int i = 0; i < 5; i++) { reloj += 1; k.Pulso(reloj); }
+        for (int i = 0; i < 4; i++) { reloj += 1; k.Pulso(reloj); }
+        Es(paradas == 0, "espera 5 segundos si falla la señal");
+        for (int i = 0; i < 3; i++) { reloj += 1; k.Pulso(reloj); }
+        Es(!k.EnPausa(reloj) && k.EnPausa(reloj + 4), "a los 10 segundos deja de mostrar la canción");
         Es(paradas == 1, "el reloj detenido avisa una vez");
         Toca(k, 10808, 2); Es(ls.Count == 2 && ls[1].SoloControles, "al volver pone los controles sin relanzar");
         Toca(k, 10805, 2); Es(ls.Count == 3 && ls[2].Atras, "cualquier retroceso se recalcula");
     }
     var crudos = new List<Lanzamiento>();
     m = new Motor(crudos.Add, (_, _) => { }) { Automatico = true }; m.Poner([larga]); Toca(m, 10845, 1);
+    Es(m is { Vuelta: 1, CueBloqueado: false, CueActual: "c2" } && Math.Abs(m.CueHace - 16) < 0.1, "datos para la animación");
+    Es(new Cue { Targets = [T("a"), T("x") with { Accion = "esperar", Segundos = 2 }, T("b") with { Accion = "poner", Segundos = 3 }] }.Dura(_ => null) == 5 && Q("z").Dura(_ => null) == 0.5, "duración de un cue");
     Es(crudos.Count == 1 && Math.Abs(crudos[0].Pasos[1].Hace - 15.27) < 0.1 && !crudos[0].Atras, "sabe hace cuánto era el cue");
     Toca(m, 10805, 1); Es(crudos.Count == 2 && crudos[1].Atras, "sabe que se devolvió");
     (m, L) = Nuevo(larga with { Activa = false }); Toca(m, 10800, 40); Es(L.Count == 0, "canción desactivada");
@@ -265,6 +270,12 @@ using (var falso = new ArenaFalso(puerto))
     c.GuardarCue(cb.Id, new Cue { Id = "c1", Desfase = "00:00:10", Targets = [D("clip", "Intro", 11)] });
     c.GuardarCue(ca.Id, new Cue { Id = "c1", Desfase = "00:00:10", Targets = [D("clip", "Intro", 11)] });
     Es(c.Show.Canciones.Sum(x => x.Cues.Count(q => q.Id == "c1")) == 1 && c.Show.Canciones.First(x => x.Id == ca.Id).Cues.Count == 2, "pasa un cue a otra canción");
+    Es(c.SinGuardar, "avisa que hay cambios sin guardar");
+    c.GuardarEscena(); Es(!c.SinGuardar, "guardar");
+    c.AlternarCue(ca.Id, "c1"); Es(c.SinGuardar, "desactivar un cue cuenta como cambio"); c.AlternarCue(ca.Id, "c1"); Es(!c.SinGuardar, "volver a activarlo lo deja igual");
+    c.Plegar(ca.Id, true); await c.Arena.Actualizar(); Es(!c.SinGuardar, "plegar o ubicar videos no es un cambio"); c.Plegar(ca.Id, false);
+    c.BorrarCancion(ca.Id); Es(Archivo.Leer(c.RutaShow) is { } rec && rec.Canciones.Count == 1 && rec.Escenas[0].Canciones.Count == 2, "lo no guardado queda aparte, para recuperarlo");
+    c.DescartarCambios(); Es(!c.SinGuardar && c.Show.Canciones.Count == 2, "descartar");
     c.DuplicarCancion(ca.Id); Es(c.Show.Canciones.Count == 3 && c.Show.Canciones[^1] is { Activa: false, Cues.Count: 2 }, "duplica desactivada");
 
     c.GuardarCue(cb.Id, new Cue { Id = "llama", Desfase = "00:00:20", Targets = [App("cue", 0, "c1") with { Name = "otro" }] });
@@ -291,12 +302,14 @@ using (var falso = new ArenaFalso(puerto))
 
     // escenas: cada show con sus canciones
     int mias = c.Show.Canciones.Count; string primera = c.Escena.Id;
+    c.GuardarEscena();
     c.NombrarEscena("Gira"); c.AlternarDeck();
     Es(c.Escena is { Nombre: "Gira", Deck.Name: "Principal" }, "nombra la escena y le asocia el deck");
     c.CrearEscena("Boda", false);
     Es(c.Show.Canciones.Count == 0 && c.Show.Escenas.Count == 2 && c.Escena.Nombre == "Boda", "escena nueva vacía");
     c.GuardarCancion(new Cancion { Nombre = "Vals", Inicio = "01:00:00", Cues = [new Cue { Targets = [D("clip", "Intro", 11)] }] });
     Es(Lanza<FormatException>(() => c.CrearEscena("gira", false)) && Lanza<FormatException>(() => c.BorrarEscena(c.Escena.Id)), "ni nombres repetidos ni borrar la que está en uso");
+    c.GuardarEscena();
     falso.Ordenes.Clear();
     c.LlamarEscena(primera);
     Es(c.Show.Canciones.Count == mias && c.Show.Canciones.Exists(x => x.Id == ca.Id) && await Hasta(() => falso.Ordenes.Contains("decks/by-id/1/select")), "vuelve a la anterior completa y cambia de deck");
@@ -328,7 +341,7 @@ using (var falso = new ArenaFalso(puerto))
     Es(await Hasta(() => Val(fx, "opacidad") == 0.25, 4000), "el cue cambia la opacidad");
     c.Simulador.Cortar();
     Es(await Hasta(() => c.Monitor.Estado().SinSenal, 1500), "detecta el corte");
-    Es(await Hasta(() => Val(fx, "opacidad") == 1, 4000), "al cortar el simulador vuelve al original");
+    Es(await Hasta(() => Val(fx, "opacidad") == 1, 8000), "al cortar el simulador vuelve al original");
     c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:05:00"));
     Es(await Hasta(() => Val(fx, "opacidad") == 0.25, 4000), "al volver el reloj queda como corresponde a esa hora");
     c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:00")); await Task.Delay(800);
@@ -343,6 +356,15 @@ using (var falso = new ArenaFalso(puerto))
     Es(await Hasta(() => { lock (falso.Ordenes) return falso.Ordenes.Contains("Cancion B@21"); }, 4000), "lanza el marcado");
     await Task.Delay(700); c.Simulador.Iniciar(48000, 30, Tc.Parse("06:00:00:00"));
     Es(await Hasta(() => Limpiezas() == 1, 3000), "y lo cierra al salir de la canción");
+    lock (falso.Ordenes) { falso.Capas[1][0].Activo = false; falso.Ordenes.Clear(); }
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:02:00"));
+    int Veces() { lock (falso.Ordenes) return falso.Ordenes.Count(o => o == "Cancion B@21"); }
+    Es(await Hasta(() => Veces() == 1, 3000), "lanza el marcado otra vez");
+    c.Simulador.Cortar(); await Task.Delay(3000); Es(Limpiezas() == 0, "si falla la señal no lo cierra enseguida");
+    Es(await Hasta(() => Limpiezas() == 1, 4000), "lo cierra a los 5 segundos");
+    lock (falso.Ordenes) falso.Capas[1][0].Activo = false;
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:04:00"));
+    Es(await Hasta(() => Veces() == 2, 3000), "y si vuelve la señal lo lanza de nuevo");
     c.Simulador.Cortar();
 }
 {

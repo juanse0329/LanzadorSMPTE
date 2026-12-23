@@ -54,7 +54,7 @@ Al volver atrás en una canción no se apagan las capas que encendió un cue pos
 
 ### Cambio de reloj (0.3.1)
 Si el SMPTE se detiene, salta, se devuelve o pasa a otra canción, los controles que cambió la app vuelven a su valor original y quedan como corresponde a la hora nueva.
-- Señal detenida: se espera 2 segundos, para que un corte breve no se note en pantalla. Los videos siguen como están.
+- Señal detenida: se espera 5 segundos, para que un corte breve no se note en pantalla. Los videos siguen como están.
 - Si vuelve en el mismo punto, se ponen otra vez los controles sin relanzar videos.
 - Al llegar al final natural de una canción solo vuelven los controles marcados.
 
@@ -62,6 +62,6 @@ Si el SMPTE se detiene, salta, se devuelve o pasa a otra canción, los controles
 Una acción ya cargada se puede abrir, cambiar y guardar en su mismo lugar, sin borrarla.
 
 ### Entrega 3 (0.4.0)
-- **Escenas:** todo cambio se guarda solo en la escena en uso. Al cambiar de escena los controles vuelven a su original y no se lanza nada.
-- **Cerrar el video al terminar:** ocurre al salir de la canción o al devolverla antes de su cue. No ocurre al perder la señal, para no dejar la pantalla en negro por un corte. Si la canción que sigue ocupa esa capa, o ya la reemplazó otro video, no se toca.
+- **Escenas:** se guardan a mano (0.5.0). Lo no guardado queda en una copia de trabajo, para no perderlo si el computador se apaga. Al cambiar de escena los controles vuelven a su original y no se lanza nada.
+- **Cerrar el video al terminar:** ocurre al salir de la canción o al devolverla antes de su cue. Si se pierde la señal, a los 5 segundos (0.5.0); si vuelve en el mismo punto, se lanza de nuevo. Si la canción que sigue ocupa esa capa, o ya la reemplazó otro video, no se toca.
 - **Vista acoplada:** sigue la esquina inferior derecha de Arena, se esconde al minimizarla o al pasar a otro programa y no toma el teclado. Suelta, queda fija siempre visible. No es un panel dentro de Arena: tapa lo que tenga debajo.

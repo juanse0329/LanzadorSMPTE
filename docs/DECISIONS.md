@@ -21,3 +21,8 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D016 | Escena = todas las canciones y cues de un show. Se guardan varias y una está en uso; puede tener un deck asociado | APPROVED |
 | D017 | Al lanzar un video se puede marcar que se cierre al terminar la canción | APPROVED |
 | D018 | Vista acoplada: bloqueo, hora, canciones con sus cues, actual y siguiente, desactivar cue; tamaño ajustable. Mismo monitor que Arena | APPROVED |
+| D019 | Señal perdida: a los 5 segundos los controles y los videos marcados vuelven al estado inicial. Cambio de hora: de inmediato. Reemplaza la espera de 2 segundos | APPROVED |
+| D020 | Las escenas se guardan solo a mano. Desactivar un cue también cuenta como cambio | APPROVED |
+| D021 | La vista acoplada no se arrastra; para moverla se desacopla | APPROVED |
+| D022 | La canción que suena se despliega y sube; a los 10 segundos sin reloj vuelve la vista general como estaba | APPROVED |
+| D023 | El cue se llena de izquierda a derecha en lo que dure su cambio, mínimo 0,5 s. Amarillo si estaba bloqueado | APPROVED |
