@@ -9,7 +9,7 @@ using System.Windows.Shapes;
 
 namespace LanzadorSmpte;
 
-/// <summary>Movimientos y brillos de la guía gráfica. Los anima Windows: no gastan tiempo del hilo del SMPTE.</summary>
+/// <summary>Movimientos y brillos de la guía gráfica. No tocan el hilo del SMPTE.</summary>
 public static class Efectos
 {
     public static readonly DependencyProperty BrilloProperty = DependencyProperty.RegisterAttached("Brillo", typeof(double), typeof(Efectos), new PropertyMetadata(0.0));
@@ -76,21 +76,28 @@ public sealed class Relleno : Grid
     public static readonly DependencyProperty AvanceProperty = DependencyProperty.Register(nameof(Avance), typeof(Avance), typeof(Relleno), new PropertyMetadata(null, (o, _) => ((Relleno)o).Poner()));
     public Avance? Avance { get => (Avance?)GetValue(AvanceProperty); set => SetValue(AvanceProperty, value); }
 
+    /// <summary>Cuántas veces ha empezado un llenado. Lo usan las pruebas.</summary>
+    public static int Inicios { get; private set; }
+    public ScaleTransform? Escala { get; private set; }
+
     private static Brush Tono(Color c, double alfa) { var b = new SolidColorBrush(Color.FromArgb((byte)(alfa * 255), c.R, c.G, c.B)); b.Freeze(); return b; }
 
     private void Poner()
     {
         Children.Clear();
         IsHitTestVisible = false;
+        (Background, Escala) = (null, null);
         if (Avance is not { } a) return;
+        Inicios++;
         var c = a.Bloqueado ? Efectos.Ambar : Efectos.Neon;
         Background = Tono(c, 0.07);
-        var escala = new ScaleTransform(a.Desde, 1);
+        double desde = a.Desde, segundos = a.Segundos;
+        var escala = Escala = new ScaleTransform(desde, 1);
         var lleno = new Grid { Background = Tono(c, 0.2), RenderTransform = escala };
         lleno.Children.Add(new Rectangle { Width = 2, HorizontalAlignment = HorizontalAlignment.Right, Fill = Tono(c, 0.8) });
         Children.Add(lleno);
         Children.Add(new Rectangle { Width = 3, HorizontalAlignment = HorizontalAlignment.Left, Fill = Tono(c, 1) });
-        if (a.Segundos > 0) escala.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(a.Desde, 1, TimeSpan.FromSeconds(a.Segundos)));
+        if (segundos > 0) escala.BeginAnimation(ScaleTransform.ScaleXProperty, new DoubleAnimation(desde, 1, TimeSpan.FromSeconds(segundos)));
         if (!a.Nuevo) return;
         var luz = new Rectangle { Width = 70, HorizontalAlignment = HorizontalAlignment.Left, Fill = new LinearGradientBrush(Color.FromArgb(190, c.R, c.G, c.B), Color.FromArgb(0, c.R, c.G, c.B), 0) };
         Children.Add(luz);

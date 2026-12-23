@@ -50,6 +50,37 @@ internal static class Capturas
         await Task.Delay(300);
     }
 
+    /// <summary>El llenado corre una sola vez en cada ventana, aunque el show cambie y Arena avise en la mitad.</summary>
+    private static async Task MedirLlenado(MainWindow v, Control c, ServicioAudio audio)
+    {
+        static Relleno? Activo(DependencyObject o)
+        {
+            if (o is Relleno { Avance: not null } r) return r;
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++) if (Activo(VisualTreeHelper.GetChild(o, i)) is { } x) return x;
+            return null;
+        }
+        int antes = Relleno.Inicios;
+        var pasos = new List<(double T, double App, double Vista)>();
+        audio.Reproducir(Tc.Parse("01:59:59:00"), 30);
+        await Task.Delay(1900);
+        if (Activo(v) is not { } a || Activo(v.Vista!) is not { } b) throw new InvalidOperationException("No hay llenado");
+        void Cuadro(object? s, EventArgs e) => pasos.Add((((RenderingEventArgs)e).RenderingTime.TotalMilliseconds, a.Escala?.ScaleX ?? -1, b.Escala?.ScaleX ?? -1));
+        CompositionTarget.Rendering += Cuadro;
+        await Task.Delay(500);
+        c.AlternarCue("c", "c2");
+        await c.Arena.Actualizar();
+        await Task.Delay(700);
+        c.AlternarCue("c", "c2");
+        await Task.Delay(700);
+        CompositionTarget.Rendering -= Cuadro;
+        // cuánto se aparta de una línea recta
+        var x = pasos.DistinctBy(p => p.T).ToArray();
+        double Desvio(Func<(double T, double App, double Vista), double> f) => x.Max(p => Math.Abs(f(p) - (f(x[0]) + (p.T - x[0].T) / 4000)));
+        double pausa = x.Zip(x.Skip(1), (p, q) => q.T - p.T).Max(), d1 = Desvio(p => p.App), d2 = Desvio(p => p.Vista);
+        c.Anotar(Nivel.Info, $"Llenado: {Relleno.Inicios - antes} inicios en 2 ventanas, {x.Length} cuadros en {(x[^1].T - x[0].T) / 1000:0.0} s, mayor pausa {pausa:0} ms, desvío {d1:P1} y {d2:P1}");
+        if (Relleno.Inicios - antes != 2 || d1 > 0.01 || d2 > 0.01) throw new InvalidOperationException("El llenado no es continuo");
+    }
+
     public static async Task Hacer(MainWindow v, Control c, ServicioAudio audio, string destino)
     {
         Activas = true;
@@ -112,6 +143,23 @@ internal static class Capturas
             await Task.Delay(300);
             string final = ed.Elegidos.Items[antes - 1]!.ToString()!;
             if (ed.Elegidos.Items.Count != antes || !final.Contains("80 %")) throw new InvalidOperationException("Editar no reemplazó la acción: " + final);
+            // reemplazar el video de una acción: cambia el elemento y se conserva lo que hacía
+            async Task Cambiar(int accion, string por, string hace)
+            {
+                ed.Elegidos.SelectedIndex = accion;
+                ed.BotonEditar.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                await Task.Delay(1000);
+                ed.Elementos.SelectedItem = ed.Elementos.Items.Cast<Elemento>().First(x => x.Name.StartsWith(por));
+                await Task.Delay(1000);
+                if (accion > 0) Foto(ed, "reemplazando");
+                ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+                await Task.Delay(200);
+                string t = ed.Elegidos.Items[accion]!.ToString()!;
+                c.Anotar(Nivel.Info, "Reemplazo: " + t);
+                if (ed.Elegidos.Items.Count != antes || !t.Contains(por) || !t.Contains(hace)) throw new InvalidOperationException("Reemplazar el elemento no funcionó: " + t);
+            }
+            await Cambiar(0, "Ciudad de noche", "lanzar");
+            await Cambiar(antes - 1, "Ciudad de noche", "80 %");
             ed.Tipo.SelectedIndex = 2;
             ed.Close();
             var can = new CancionVentana(c, c.Show.Canciones[0]) { Owner = v };
@@ -127,6 +175,8 @@ internal static class Capturas
             await Task.Delay(3000);
             Foto(v.Vista!, "vista-llenando");
             Foto(v, "llenando");
+            await Task.Delay(2500);
+            await MedirLlenado(v, c, audio);
             c.PonerAutomatico(false);
             audio.Reproducir(Tc.Parse("02:00:00:00"), 30);
             await Task.Delay(6000);

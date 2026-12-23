@@ -6,7 +6,7 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>LanzadorSmpte</RootNamespace>
     <AssemblyName>LanzadorSMPTE</AssemblyName>
-    <Version>0.6.0</Version>
+    <Version>0.6.1</Version>
     <StartupObject>LanzadorSmpte.App</StartupObject>
     <DefaultItemExcludes>$(DefaultItemExcludes);salida/**</DefaultItemExcludes>
     <AssemblyTitle>CueLine</AssemblyTitle>
@@ -25,7 +25,8 @@
     <PackageReference Include="Velopack" Version="1.2.158" />
     <Resource Include="icono.ico" />
     <Resource Include="Fuentes/*.ttf" />
-    <Content Include="Recursos/intro.mp4" CopyToOutputDirectory="PreserveNewest" />
+    <Resource Include="Recursos/intro.cuadros" />
+    <Content Include="cueline.ico" CopyToOutputDirectory="PreserveNewest" />
     <!-- como página normal, para que la app tenga su propio arranque: el instalador lo necesita -->
     <ApplicationDefinition Remove="App.xaml" />
     <Page Include="App.xaml" />

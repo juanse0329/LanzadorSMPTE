@@ -45,37 +45,37 @@
           <ItemsControl x:Name="Lista">
             <ItemsControl.ItemTemplate>
               <DataTemplate>
-                <Border BorderBrush="{Binding Color}" BorderThickness="3,0,0,0" CornerRadius="2" Margin="0,0,8,10" Opacity="{Binding Opacidad}">
+                <Border BorderBrush="{Binding V.Color}" BorderThickness="3,0,0,0" CornerRadius="2" Margin="0,0,8,10" Opacity="{Binding V.Opacidad}">
                   <Border Background="{StaticResource Panel}" BorderBrush="{StaticResource Linea}" BorderThickness="0,1,1,1" CornerRadius="0,3,3,0"><StackPanel>
                     <Grid Margin="8,10">
                       <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="128"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                      <Button Content="{Binding Flecha}" ToolTip="Plegar o desplegar" AutomationProperties.Name="Plegar o desplegar" Click="AlPlegar" Width="34" Padding="0,4" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                      <Button Content="{Binding V.Flecha}" ToolTip="Plegar o desplegar" AutomationProperties.Name="Plegar o desplegar" Click="AlPlegar" Width="34" Padding="0,4" Margin="0,0,8,0" VerticalAlignment="Center"/>
                       <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Inicio}" FontFamily="{StaticResource Numeros}" FontSize="15" FontWeight="SemiBold"/>
-                        <TextBlock Text="{Binding Hasta}" FontFamily="{StaticResource Numeros}" FontSize="12" Foreground="{StaticResource Suave}"/>
+                        <TextBlock Text="{Binding V.Inicio}" FontFamily="{StaticResource Numeros}" FontSize="15" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding V.Hasta}" FontFamily="{StaticResource Numeros}" FontSize="12" Foreground="{StaticResource Suave}"/>
                       </StackPanel>
                       <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="8,0">
-                        <TextBlock Text="{Binding Nombre}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Resumen.Texto}" Foreground="{Binding Resumen.Color}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding V.Nombre}" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding V.Resumen.Texto}" Foreground="{Binding V.Resumen.Color}" TextTrimming="CharacterEllipsis"/>
                       </StackPanel>
                       <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Content="Agregar cue" Click="AlAgregarCue"/>
                         <Button Content="Más" Click="AlMasCancion" Margin="6,0,0,0"/>
                       </StackPanel>
                     </Grid>
-                    <ItemsControl ItemsSource="{Binding Cues}" Focusable="False">
+                    <ItemsControl ItemsSource="{Binding Hijas}" Focusable="False">
                       <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                          <Border BorderBrush="{StaticResource Linea}" BorderThickness="0,1,0,0"><Grid><local:Relleno Avance="{Binding Avance}"/><Border Padding="50,10,8,10">
-                            <Grid Opacity="{Binding Opacidad}">
+                          <Border BorderBrush="{StaticResource Linea}" BorderThickness="0,1,0,0"><Grid><local:Relleno Avance="{Binding V.Avance}"/><Border Padding="50,10,8,10">
+                            <Grid Opacity="{Binding V.Opacidad}">
                               <Grid.ColumnDefinitions><ColumnDefinition Width="128"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                               <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Relativa}" FontFamily="{StaticResource Numeros}" FontSize="15" FontWeight="SemiBold"/>
-                                <TextBlock Text="{Binding Completa}" FontFamily="{StaticResource Numeros}" FontSize="12" Foreground="{Binding Menor}"/>
+                                <TextBlock Text="{Binding V.Relativa}" FontFamily="{StaticResource Numeros}" FontSize="15" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding V.Completa}" FontFamily="{StaticResource Numeros}" FontSize="12" Foreground="{Binding V.Menor}"/>
                               </StackPanel>
                               <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0">
-                                <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                <ItemsControl ItemsSource="{Binding Detalles}" Focusable="False">
+                                <TextBlock Text="{Binding V.Nombre}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                <ItemsControl ItemsSource="{Binding V.Detalles}" Focusable="False">
                                   <ItemsControl.ItemTemplate>
                                     <DataTemplate><TextBlock Text="{Binding Texto}" Foreground="{Binding Color}" FontSize="13" TextWrapping="Wrap" Margin="0,2,0,0"/></DataTemplate>
                                   </ItemsControl.ItemTemplate>
@@ -84,7 +84,7 @@
                               <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                 <Button Content="Lanzar" Click="AlLanzar"/>
                                 <Button Content="Editar" Click="AlEditarCue" Margin="6,0,0,0"/>
-                                <Button Content="{Binding Alternar}" Click="AlAlternarCue" Margin="6,0,0,0" MinWidth="92"/>
+                                <Button Content="{Binding V.Alternar}" Click="AlAlternarCue" Margin="6,0,0,0" MinWidth="92"/>
                                 <Button Content="Más" Click="AlMasCue" Margin="6,0,0,0"/>
                               </StackPanel>
                             </Grid>
@@ -145,6 +145,6 @@
     </Grid>
   </DockPanel>
     <Border x:Name="Velo" Background="#050606" Opacity="0" IsHitTestVisible="False"/>
-    <Grid x:Name="Intro" Background="Black" Visibility="Collapsed" MouseDown="AlSaltarIntro"><MediaElement x:Name="Video" LoadedBehavior="Manual" UnloadedBehavior="Close" Stretch="UniformToFill" IsMuted="True"/></Grid>
+    <Grid x:Name="CapaIntro" Background="#000000" Visibility="Collapsed" MouseDown="AlSaltarIntro"><Image x:Name="Cuadros" Stretch="Uniform"/></Grid>
   </Grid>
 </Window>

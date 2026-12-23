@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
 using System.IO;
@@ -13,11 +14,18 @@ using Control = LanzadorSmpte.Nucleo.Control;
 namespace LanzadorSmpte;
 
 public sealed record Linea(string Texto, Brush Color, string Hora = "", Brush? ColorHora = null);
-public sealed record FilaCue(string Cancion, Cue Cue, string Relativa, string Completa, string Nombre, Linea[] Detalles, Avance? Avance, double Opacidad, Brush Menor)
+public sealed record FilaCue(string Cancion, Cue Cue, string Relativa, string Completa, string Nombre, Detalles Detalles, Avance? Avance, double Opacidad, Brush Menor)
 {
     public string Alternar => Cue.Activo ? "Desactivar" : "Activar";
 }
-public sealed record FilaCancion(Cancion C, Brush Color, string Flecha, string Inicio, string Hasta, string Nombre, Linea Resumen, FilaCue[] Cues, double Opacidad);
+public sealed record FilaCancion(Cancion C, Brush Color, string Flecha, string Inicio, string Hasta, string Nombre, Linea Resumen, double Opacidad);
+
+/// <summary>Lista de renglones que se compara por contenido, para no volver a dibujar lo que no cambió.</summary>
+public sealed class Detalles(IEnumerable<Linea> l) : List<Linea>(l)
+{
+    public override bool Equals(object? o) => o is Detalles d && this.SequenceEqual(d);
+    public override int GetHashCode() => Count;
+}
 
 public partial class MainWindow : Window
 {
@@ -26,6 +34,11 @@ public partial class MainWindow : Window
     private readonly Actualizador _version;
     private readonly DispatcherTimer _reloj = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private int _notas = -1;
+    private Nota? _ultimaNota;
+    private readonly ObservableCollection<Linea> _registro = [];
+    private readonly ObservableCollection<Fila> _filas = [];
+    private static readonly Dictionary<string, Brush> Pinceles = [];
+    private (bool, int, bool)? _textoSenal;
     private object? _huella;
     private readonly Escenario _escenario;
     private double _alturaPrevia;
@@ -40,6 +53,8 @@ public partial class MainWindow : Window
         _escenario = new Escenario(control);
         InitializeComponent();
         Efectos.Barra(this);
+        Lista.ItemsSource = _filas;
+        Registro.ItemsSource = _registro;
         var s = _c.Show;
         (Ip.Text, Puerto.Text, Estable.Text, Maximo.Text) = (s.ArenaHost, $"{s.ArenaPuerto}", $"{s.EstableMs}", $"{s.MaximoMinutos}");
         PanelEntrada.Iniciar(_c, _audio);
@@ -65,9 +80,13 @@ public partial class MainWindow : Window
         PanelSimulador.Pintar();
         Hora.Text = e.Hora?.ToString() ?? "--:--:--:--";
         Hora.Foreground = e.SinSenal ? B("Suave") : B("Texto");
-        Senal.Inlines.Clear();
-        Senal.Inlines.Add(new System.Windows.Documents.Run(e.SinSenal ? "Sin señal SMPTE" : $"● Señal estable, {e.Fps} fps") { Foreground = B(e.SinSenal ? "Suave" : "Bien") });
-        if (sim) Senal.Inlines.Add(new System.Windows.Documents.Run("   SIMULADOR ENCENDIDO") { Foreground = B("Aviso") });
+        if (_textoSenal != (e.SinSenal, e.Fps, sim))
+        {
+            _textoSenal = (e.SinSenal, e.Fps, sim);
+            Senal.Inlines.Clear();
+            Senal.Inlines.Add(new System.Windows.Documents.Run(e.SinSenal ? "Sin señal SMPTE" : $"● Señal estable, {e.Fps} fps") { Foreground = B(e.SinSenal ? "Suave" : "Bien") });
+            if (sim) Senal.Inlines.Add(new System.Windows.Documents.Run("   SIMULADOR ENCENDIDO") { Foreground = B("Aviso") });
+        }
         Ahora.Text = _c.Show.Canciones.FirstOrDefault(c => c.Id == _escenario.Foco)?.Nombre ?? (e.EnPausa ? "Reloj detenido" : "Fuera de las canciones");
         Sigue.Text = e.Siguiente is { } n ? $"Sigue {n.Nombre} en {Duracion(n.Falta)}" : "";
         if (_c.UltimoLanzamiento is { } u)
@@ -93,8 +112,13 @@ public partial class MainWindow : Window
         if (_notas != _c.VersionNotas)
         {
             _notas = _c.VersionNotas;
-            Registro.ItemsSource = _c.Notas().Select(x => new Linea(x.Texto, B(x.Nivel switch
-                { Nivel.Bien => "Bien", Nivel.Aviso => "Aviso", Nivel.Error => "Falla", _ => "Texto" }), $"{x.Hora:HH:mm:ss}", B(x.Nivel switch { Nivel.Bien => "Bien", Nivel.Aviso => "Aviso", Nivel.Error => "Falla", _ => "Suave" }))).ToArray();
+            // solo entran los renglones nuevos, arriba
+            var notas = _c.Notas();
+            int nuevas = _ultimaNota is null ? -1 : Array.FindIndex(notas, x => ReferenceEquals(x, _ultimaNota));
+            if (nuevas < 0) { _registro.Clear(); nuevas = notas.Length; }
+            for (int i = nuevas - 1; i >= 0; i--) _registro.Insert(0, Renglon(notas[i]));
+            while (_registro.Count > notas.Length) _registro.RemoveAt(_registro.Count - 1);
+            _ultimaNota = notas.FirstOrDefault();
         }
         EstadoVersion.Text = _version.Estado;
         BotonActualizar.Visibility = _version.HayNueva ? Visibility.Visible : Visibility.Collapsed;
@@ -105,6 +129,9 @@ public partial class MainWindow : Window
         var huella = (_c.Show, comp, _escenario.Huella, e.Fps);
         if (!huella.Equals(_huella)) { _huella = huella; PintarCanciones(e, comp); Rodar(); }
     }
+
+    private Linea Renglon(Nota x) => new(x.Texto, B(x.Nivel switch { Nivel.Bien => "Bien", Nivel.Aviso => "Aviso", Nivel.Error => "Falla", _ => "Texto" }),
+        $"{x.Hora:HH:mm:ss}", B(x.Nivel switch { Nivel.Bien => "Bien", Nivel.Aviso => "Aviso", Nivel.Error => "Falla", _ => "Suave" }));
 
     public static string Tipo(string kind) => kind switch
     {
@@ -119,39 +146,42 @@ public partial class MainWindow : Window
 
     public static Brush Pincel(string color)
     {
-        try { return (Brush)new BrushConverter().ConvertFromString(color)!; } catch (Exception) { return Brushes.Gray; }
+        if (Pinceles.TryGetValue(color, out var p)) return p;
+        try { p = (Brush)new BrushConverter().ConvertFromString(color)!; } catch (Exception) { p = Brushes.Gray; }
+        if (p.CanFreeze) p.Freeze();
+        return Pinceles[color] = p;
     }
 
     private void PintarCanciones(EstadoSmpte e, Composicion? comp)
     {
         NombreEscena.Text = _c.Escena.Nombre;
         Vacio.Visibility = _c.Show.Canciones.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Lista.ItemsSource = _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).ThenBy(c => !c.Activa).Select(c =>
+        Fila.Igualar(_filas, _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).ThenBy(c => !c.Activa).Select(c =>
         {
             var inicio = Tc.Parse(c.Inicio);
             int malos = 0;
             var filas = c.Cues.OrderBy(q => Tc.Parse(q.Desfase).Segundos(30)).Select(q => new FilaCue(c.Id, q,
                 "+" + q.Desfase, inicio.Mas(Tc.Parse(q.Desfase), e.Fps).ToString(),
                 (q.Nombre == "" ? "Cue" : q.Nombre) + (q.Activo ? "" : " (desactivado)"),
-                [.. q.Targets.Select(t =>
+                new Detalles(q.Targets.Select(t =>
                 {
                     var (el, falla) = Arena.Buscar(comp, t);
                     if (falla is not null) malos++;
                     return new Linea(Frase(t, el?.Visible ?? t.Name) + (falla is not null ? $". {char.ToUpper(falla[0])}{falla[1..]}" : t.Kind is "clip" or "column" or "group" ? $" ({el!.Donde})" : ""), falla is not null ? B("Falla") : B(q.Id == _escenario.Cue ? "SuaveClaro" : "Suave"));
-                })],
+                })),
                 _escenario.Avance(q.Id), q.Activo ? 1 : 0.55, B(q.Id == _escenario.Cue ? "SuaveClaro" : "Suave"))).ToArray();
             string cuenta = filas.Length == 1 ? "1 cue" : $"{filas.Length} cues";
             string hasta = _c.Monitor.Con(m => m.FinDe(c.Id)) is { } f && (int)Math.Round(f) is var fin ? $"hasta {fin / 3600:00}:{fin / 60 % 60:00}:{fin % 60:00}" : "desactivada";
-            return new FilaCancion(c, Pincel(c.Color), _escenario.Abierta(c.Id) ? "▾" : "▸", c.Inicio, hasta, c.Nombre,
+            return (c.Id, (object)new FilaCancion(c, Pincel(c.Color), _escenario.Abierta(c.Id) ? "▾" : "▸", c.Inicio, hasta, c.Nombre,
                 malos > 0 && comp is not null ? new Linea($"{cuenta}, {malos} por revisar", B("Falla")) : new Linea(cuenta + (c.Id == _escenario.Foco ? ", sonando" : ""), c.Id == _escenario.Foco ? B("Bien") : B("Suave")),
-                _escenario.Abierta(c.Id) ? filas : [], c.Activa ? 1 : 0.55);
-        }).ToArray();
+                c.Activa ? 1 : 0.55), _escenario.Abierta(c.Id) ? Array.ConvertAll(filas, f => (f.Cue.Id, (object)f)) : []);
+        }).ToArray());
     }
 
     // ---------- acciones ----------
     private void AlArmar(object s, RoutedEventArgs e) => _c.PonerAutomatico(!_c.Monitor.Estado().Automatico);
-    private static FilaCue CueDe(object s) => (FilaCue)((FrameworkElement)s).DataContext;
-    private static Cancion CancionDe(object s) => ((FilaCancion)((FrameworkElement)s).DataContext).C;
+    private static FilaCue CueDe(object s) => (FilaCue)((Fila)((FrameworkElement)s).DataContext).V;
+    private static Cancion CancionDe(object s) => ((FilaCancion)((Fila)((FrameworkElement)s).DataContext).V).C;
     private void AlLanzar(object s, RoutedEventArgs e) => _c.LanzarManual(_c.Show.Canciones.First(c => c.Id == CueDe(s).Cancion), CueDe(s).Cue);
     private void AlAgregar(object s, RoutedEventArgs e) => new CancionVentana(_c, null) { Owner = this }.ShowDialog();
     private void AlAgregarCue(object s, RoutedEventArgs e) => new CueVentana(_c, CancionDe(s).Id, null) { Owner = this }.ShowDialog();
@@ -227,8 +257,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Al empezar una canción la sube a la vista; al terminar, vuelve a donde estaba la lista.</summary>
-    private void Rodar() => Escenario.Rodar(_escenario, Rodillo, Lista, Array.FindIndex((FilaCancion[])Lista.ItemsSource, f => f.C.Id == _escenario.Foco), ref _focoVisto, ref _alturaPrevia, ref _vueltaVista,
-        _escenario.Foco is null ? -1 : Array.FindIndex(((FilaCancion[])Lista.ItemsSource).FirstOrDefault(f => f.C.Id == _escenario.Foco)?.Cues ?? [], q => q.Avance is not null));
+    private void Rodar() => Escenario.Rodar(_escenario, Rodillo, Lista, _filas, ref _focoVisto, ref _alturaPrevia, ref _vueltaVista);
 
     private bool? _armado, _senal;
 
@@ -237,22 +266,21 @@ public partial class MainWindow : Window
     // ---------- animación de entrada ----------
     private DispatcherTimer? _finIntro;
 
+    private Intro? _intro;
+
     /// <summary>Muestra la entrada mientras la app ya trabaja debajo. Un clic, una tecla o la llegada del SMPTE la cierran.</summary>
     public void ReproducirIntro(Action<string>? contar = null)
     {
-        string ruta = Path.Combine(AppContext.BaseDirectory, "Recursos", "intro.mp4");
-        if (!File.Exists(ruta)) { contar?.Invoke("falta el archivo"); return; }
-        Intro.Visibility = Visibility.Visible;
-        Intro.Opacity = 1;
-        Video.MediaOpened += (_, _) => { contar?.Invoke("abierta"); _finIntro!.Interval = TimeSpan.FromSeconds(5); };
-        Video.MediaEnded += (_, _) => { contar?.Invoke("terminó"); CerrarIntro(); };
-        Video.MediaFailed += (_, e) => { contar?.Invoke("no se pudo reproducir: " + e.ErrorException?.Message); CerrarIntro(); };
-        // si Windows no puede con el video, la app no se queda esperando
-        _finIntro = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
-        _finIntro.Tick += (_, _) => CerrarIntro();
+        if (Application.GetResourceStream(new Uri("Recursos/intro.cuadros", UriKind.Relative))?.Stream is not { } archivo) return;
+        CapaIntro.Visibility = Visibility.Visible;
+        CapaIntro.BeginAnimation(OpacityProperty, null);
+        CapaIntro.Opacity = 1;
+        // por si algo la detiene, la app no se queda esperando
+        _finIntro = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        _finIntro.Tick += (_, _) => { contar?.Invoke("cerrada por tiempo"); CerrarIntro(); };
         _finIntro.Start();
-        try { Video.Source = new Uri(ruta); Video.Play(); }
-        catch (Exception e) { contar?.Invoke("no se pudo reproducir: " + e.Message); CerrarIntro(); }
+        _intro = new Intro(Cuadros, t => { contar?.Invoke(t); CerrarIntro(); });
+        _intro.Empezar(archivo);
     }
 
     private void AlSaltarIntro(object s, System.Windows.Input.MouseButtonEventArgs e) => CerrarIntro();
@@ -262,9 +290,10 @@ public partial class MainWindow : Window
         if (_finIntro is null) return;
         _finIntro.Stop();
         _finIntro = null;
+        _intro?.Cerrar();
         var a = Efectos.Hacia(0, 350);
-        a.Completed += (_, _) => { Intro.Visibility = Visibility.Collapsed; Video.Close(); };
-        Intro.BeginAnimation(OpacityProperty, a);
+        a.Completed += (_, _) => { CapaIntro.Visibility = Visibility.Collapsed; Cuadros.Source = null; };
+        CapaIntro.BeginAnimation(OpacityProperty, a);
     }
 
     private VistaVentana? _vista;

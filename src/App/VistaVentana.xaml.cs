@@ -10,7 +10,7 @@ using Control = LanzadorSmpte.Nucleo.Control;
 
 namespace LanzadorSmpte;
 
-public sealed record FilaVista(string Id, Brush Color, string Flecha, string Inicio, string Nombre, double Opacidad, FilaCueVista[] Cues);
+public sealed record FilaVista(string Id, Brush Color, string Flecha, string Inicio, string Nombre, double Opacidad);
 public sealed record FilaCueVista(string Cancion, string Id, string Relativa, string Nombre, string Alternar, Brush Fondo, Avance? Avance, double Opacidad, Brush Menor);
 
 /// <summary>
@@ -34,6 +34,7 @@ public partial class VistaVentana : Window
     private long _buscarEn, _fueraDesde;
     private bool _moviendo, _lista;
     private object? _huella;
+    private readonly System.Collections.ObjectModel.ObservableCollection<Fila> _filas = [];
     private bool? _armado, _senal;
     private Vista _v;
 
@@ -41,6 +42,7 @@ public partial class VistaVentana : Window
     {
         (_c, _app, _v, _escenario) = (control, app, control.Show.Vista, escenario);
         InitializeComponent();
+        Lista.ItemsSource = _filas;
         Entrada.Iniciar(control, audio);
         Simulador.Iniciar(control, audio);
         Pestana(0);
@@ -97,16 +99,14 @@ public partial class VistaVentana : Window
         _huella = huella;
         NombreEscena.Text = _c.Escena.Nombre + (_c.SinGuardar ? " (sin guardar)" : "");
         NombreEscena.Foreground = B(_c.SinGuardar ? "Aviso" : "Texto");
-        var filas = _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).Select(c =>
+        Fila.Igualar(_filas, _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).Select(c =>
         {
             bool abierta = _escenario.Abierta(c.Id);
-            return new FilaVista(c.Id, MainWindow.Pincel(c.Color), abierta ? "▾" : "▸", c.Inicio, c.Nombre + (c.Activa ? "" : " (desactivada)"), c.Activa ? 1 : 0.55, !abierta ? [] :
-                [.. c.Cues.OrderBy(q => Tc.Parse(q.Desfase).Segundos(30)).Select(q => new FilaCueVista(c.Id, q.Id, "+" + q.Desfase[..8], q.Nombre == "" ? "Cue" : q.Nombre,
-                    q.Activo ? "Desactivar" : "Activar", _escenario.Foco is not null && q.Id == e.Siguiente?.Id ? B("Panel") : Brushes.Transparent, _escenario.Avance(q.Id), q.Activo ? 1 : 0.5, B(q.Id != _escenario.Cue ? "Suave" : e.CueBloqueado ? "Aviso" : "Bien")))]);
-        }).ToArray();
-        Lista.ItemsSource = filas;
-        int i = Array.FindIndex(filas, f => f.Id == _escenario.Foco);
-        Escenario.Rodar(_escenario, Rodillo, Lista, i, ref _focoVisto, ref _alturaPrevia, ref _vueltaVista, i < 0 ? -1 : Array.FindIndex(filas[i].Cues, q => q.Avance is not null));
+            return (c.Id, (object)new FilaVista(c.Id, MainWindow.Pincel(c.Color), abierta ? "▾" : "▸", c.Inicio, c.Nombre + (c.Activa ? "" : " (desactivada)"), c.Activa ? 1 : 0.55), !abierta ? [] :
+                c.Cues.OrderBy(q => Tc.Parse(q.Desfase).Segundos(30)).Select(q => (q.Id, (object)new FilaCueVista(c.Id, q.Id, "+" + q.Desfase[..8], q.Nombre == "" ? "Cue" : q.Nombre,
+                    q.Activo ? "Desactivar" : "Activar", _escenario.Foco is not null && q.Id == e.Siguiente?.Id ? B("Panel") : Brushes.Transparent, _escenario.Avance(q.Id), q.Activo ? 1 : 0.5, B(q.Id != _escenario.Cue ? "Suave" : e.CueBloqueado ? "Aviso" : "Bien")))).ToArray());
+        }).ToArray());
+        Escenario.Rodar(_escenario, Rodillo, Lista, _filas, ref _focoVisto, ref _alturaPrevia, ref _vueltaVista);
     }
 
     // En Entrada y Simulador hay que escribir, así que ahí la ventana sí recibe el teclado.
@@ -123,8 +123,8 @@ public partial class VistaVentana : Window
     }
 
     private void AlArmar(object s, RoutedEventArgs e) => _c.PonerAutomatico(!_c.Monitor.Estado().Automatico);
-    private void AlAlternar(object s, RoutedEventArgs e) { var f = (FilaCueVista)((FrameworkElement)s).DataContext; _c.AlternarCue(f.Cancion, f.Id); }
-    private void AlPlegar(object s, MouseButtonEventArgs e) { _escenario.Alternar(((FilaVista)((FrameworkElement)s).DataContext).Id); Pintar(); }
+    private void AlAlternar(object s, RoutedEventArgs e) { var f = (FilaCueVista)((Fila)((FrameworkElement)s).DataContext).V; _c.AlternarCue(f.Cancion, f.Id); }
+    private void AlPlegar(object s, MouseButtonEventArgs e) { _escenario.Alternar(((Fila)((FrameworkElement)s).DataContext).Id); Pintar(); }
     private void AlAbrir(object s, RoutedEventArgs e) { if (_app.WindowState == WindowState.Minimized) _app.WindowState = WindowState.Normal; _app.Activate(); }
     private void AlCerrar(object s, RoutedEventArgs e) => _app.MostrarVista(false);
 

@@ -37,18 +37,18 @@
           <ItemsControl.ItemTemplate>
             <DataTemplate>
               <StackPanel>
-                <Border Background="{StaticResource Panel}" BorderBrush="{Binding Color}" BorderThickness="3,0,0,0" Padding="8,6" Margin="0,0,0,1" MouseLeftButtonUp="AlPlegar" Cursor="Hand" Opacity="{Binding Opacidad}">
-                  <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding Inicio}" FontFamily="{StaticResource Numeros}" FontSize="12" Foreground="{StaticResource Suave}" Margin="8,0,0,0"/>
-                    <TextBlock TextTrimming="CharacterEllipsis" FontWeight="SemiBold"><Run Text="{Binding Flecha, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding Nombre, Mode=OneWay}"/></TextBlock></DockPanel>
+                <Border Background="{StaticResource Panel}" BorderBrush="{Binding V.Color}" BorderThickness="3,0,0,0" Padding="8,6" Margin="0,0,0,1" MouseLeftButtonUp="AlPlegar" Cursor="Hand" Opacity="{Binding V.Opacidad}">
+                  <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding V.Inicio}" FontFamily="{StaticResource Numeros}" FontSize="12" Foreground="{StaticResource Suave}" Margin="8,0,0,0"/>
+                    <TextBlock TextTrimming="CharacterEllipsis" FontWeight="SemiBold"><Run Text="{Binding V.Flecha, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding V.Nombre, Mode=OneWay}"/></TextBlock></DockPanel>
                 </Border>
-                <ItemsControl ItemsSource="{Binding Cues}" Focusable="False">
+                <ItemsControl ItemsSource="{Binding Hijas}" Focusable="False">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <Grid Background="{Binding Fondo}"><local:Relleno Avance="{Binding Avance}"/><Border Padding="14,4,8,4" BorderBrush="{StaticResource Linea}" BorderThickness="0,0,0,1">
+                      <Grid Background="{Binding V.Fondo}"><local:Relleno Avance="{Binding V.Avance}"/><Border Padding="14,4,8,4" BorderBrush="{StaticResource Linea}" BorderThickness="0,0,0,1">
                         <DockPanel>
-                          <Button DockPanel.Dock="Right" Content="{Binding Alternar}" Click="AlAlternar" FontSize="12" MinWidth="78" Margin="8,0,0,0"/>
-                          <TextBlock DockPanel.Dock="Left" Text="{Binding Relativa}" FontFamily="{StaticResource Numeros}" FontSize="12" Foreground="{Binding Menor}" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="{Binding Opacidad}"/>
-                          <TextBlock Text="{Binding Nombre}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="{Binding Opacidad}"/>
+                          <Button DockPanel.Dock="Right" Content="{Binding V.Alternar}" Click="AlAlternar" FontSize="12" MinWidth="78" Margin="8,0,0,0"/>
+                          <TextBlock DockPanel.Dock="Left" Text="{Binding V.Relativa}" FontFamily="{StaticResource Numeros}" FontSize="12" Foreground="{Binding V.Menor}" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="{Binding V.Opacidad}"/>
+                          <TextBlock Text="{Binding V.Nombre}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="{Binding V.Opacidad}"/>
                         </DockPanel>
                       </Border></Grid>
                     </DataTemplate>

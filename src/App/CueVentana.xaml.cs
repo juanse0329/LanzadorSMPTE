@@ -24,7 +24,10 @@ public partial class CueVentana : Window
     private List<Parametro> _controles = [];
     private int _pedido;
     private Elegido? _editando;
-    private bool _cargando;
+    private bool _cargando, _leyendo;
+    private Quiere? _quiere;
+    /// <summary>Lo que debe quedar elegido cuando lleguen los controles de otro elemento.</summary>
+    private sealed record Quiere(string? Ruta, string Control, string Accion, string? Cue, string Valor, string Tiempo, bool Volver);
     private readonly ObservableCollection<Elegido> _elegidos;
 
     public CueVentana(Control control, string cancion, Cue? cue)
@@ -89,24 +92,65 @@ public partial class CueVentana : Window
         Falla.Text = comp is null && clase != "app" ? "Conecta Arena para ver sus videos." : "";
     }
 
-    private void AlElegirElemento(object s, RoutedEventArgs e) { if (!_cargando) _ = CargarElemento(); }
+    private void AlElegirElemento(object s, RoutedEventArgs e)
+    {
+        if (_cargando) return;
+        // al reemplazar un video, grupo o capa por otro se conserva lo que hacía
+        if (_editando is null) _quiere = null;
+        else if (!_leyendo && Controles.SelectedItem is Opcion o)
+            _quiere = new(o.P?.Ruta, o.Texto, o.Accion?.Accion ?? "poner", o.Accion?.Texto, o.P?.Tipo is "si" or "lista" ? Lista.SelectedItem as string ?? "" : Valor.Text, Tiempo.Text, Volver.IsChecked == true);
+        _ = Reemplazar();
+    }
 
-    private async Task CargarElemento()
+    private async Task Reemplazar()
+    {
+        if (await CargarElemento() && _editando is not null && _quiere is { } q && Elementos.SelectedItem is not null) Aplicar(q);
+    }
+
+    /// <summary>Elige el mismo control u opción en el elemento actual. Si no lo tiene, lo dice y no elige otro por su cuenta.</summary>
+    private bool Aplicar(Quiere q)
+    {
+        var p = q.Ruta is null ? null : _controles.Find(k => k.Ruta == q.Ruta);
+        if (q.Ruta is not null && p is null) { Falla.Text = $"Ese elemento no tiene «{q.Control}». Elige otro control."; Controles.SelectedIndex = -1; return false; }
+        Grupos.SelectedItem = p?.Grupo ?? Acciones;
+        var o = Controles.Items.Cast<Opcion>().FirstOrDefault(k => p is not null ? k.P?.Ruta == p.Ruta : k.Accion is { } a && a.Accion == q.Accion && (q.Accion != "cue" || a.Texto == q.Cue));
+        if (o is null) { Falla.Text = "Elige qué debe hacer."; Controles.SelectedIndex = -1; return false; }
+        Controles.SelectedItem = o;
+        Controles.ScrollIntoView(o);
+        if (p is not null) { Valor.Text = q.Valor; Lista.SelectedItem = q.Valor; }
+        Tiempo.Text = q.Tiempo;
+        Volver.IsChecked = q.Volver;
+        Falla.Text = "";
+        return true;
+    }
+
+    /// <summary>Dice si los controles que quedaron son los del elemento pedido.</summary>
+    private async Task<bool> CargarElemento()
     {
         int pedido = ++_pedido;
         _controles = [];
-        if (Elementos.SelectedItem is not Elemento x) { Grupos.ItemsSource = null; return; }
+        // vaciar primero: si «Acciones» siguiera elegida, el panel conservaría las opciones del elemento anterior
+        Grupos.ItemsSource = null;
+        Controles.ItemsSource = null;
+        _leyendo = false;
+        if (Elementos.SelectedItem is not Elemento x) return true;
         Grupos.ItemsSource = new[] { Acciones };
         Grupos.SelectedIndex = 0;
-        if (x.Kind is not ("clip" or "layer" or "layergroup" or "composition")) return;
+        if (x.Kind is not ("clip" or "layer" or "layergroup" or "composition")) return true;
+        // mientras llega el control que se está editando no queda otro elegido en su lugar
+        if (_editando is not null && _quiere?.Ruta is not null) Controles.SelectedIndex = -1;
+        _leyendo = true;
         List<Parametro>? leidos = null;
         try { leidos = await _c.Arena.Controles(x); }
         catch (Exception f) when (f is System.Net.Http.HttpRequestException or OperationCanceledException or System.Text.Json.JsonException) { }
-        if (pedido != _pedido) return;       // ya eligió otro
-        if (leidos is null) { Falla.Text = "Arena no devolvió los controles de ese elemento."; return; }
+        if (pedido != _pedido) return false;       // ya eligió otro
+        _leyendo = false;
+        if (leidos is null) { Falla.Text = "Arena no devolvió los controles de ese elemento."; return _quiere?.Ruta is null; }
         _controles = leidos;
+        Grupos.ItemsSource = null;
         Grupos.ItemsSource = new[] { Acciones }.Concat(leidos.Select(p => p.Grupo).Distinct()).ToArray();
         Grupos.SelectedIndex = 0;
+        return true;
     }
 
     private void AlElegirGrupo(object s, RoutedEventArgs e)
@@ -228,6 +272,8 @@ public partial class CueVentana : Window
     {
         var d = x.D;
         Editando(x);
+        bool lista = d.Texto is not null && d.Accion == "poner";
+        _quiere = new(d.Accion == "poner" ? d.Ruta : null, d.Control ?? "", d.Accion, d.Accion == "cue" ? d.Texto : null, lista ? d.Texto! : d.Muestra ?? "", d.Segundos.ToString("0.##"), d.Volver);
         _cargando = true;
         try
         {
@@ -238,25 +284,12 @@ public partial class CueVentana : Window
             Elementos.SelectedItem = Elementos.Items.Cast<Elemento>().FirstOrDefault(k => d.Kind == "app" ? k.Ruta == d.Accion : en is not null && k.Id == en.Id && k.Ruta == en.Ruta);
         }
         finally { _cargando = false; }
-        await CargarElemento();
-        if (!ReferenceEquals(_editando, x)) return;
+        if (!await CargarElemento() || !ReferenceEquals(_editando, x)) return;
         if (Elementos.SelectedItem is null) { Falla.Text = $"No encuentro «{d.Name}» en Arena. Elige otro para reemplazarlo."; return; }
         Elementos.ScrollIntoView(Elementos.SelectedItem);
-        var p = d.Accion == "poner" ? _controles.Find(k => k.Ruta == d.Ruta) : null;
-        if (d.Accion == "poner" && p is null) { Falla.Text = $"Ese video ya no tiene «{d.Control}». Elige otro control."; return; }
-        Grupos.SelectedItem = p?.Grupo ?? Acciones;
-        Controles.SelectedItem = Controles.Items.Cast<Opcion>().FirstOrDefault(o => p is not null ? o.P?.Ruta == p.Ruta
-            : o.Accion is { } a && a.Accion == d.Accion && (d.Accion != "cue" || a.Texto == d.Texto));
-        if (Controles.SelectedItem is null) { Falla.Text = "Esa acción ya no existe. Elige otra."; return; }
-        Controles.ScrollIntoView(Controles.SelectedItem);
-        if (p is not null)
-        {
-            Valor.Text = p.Mostrar(d.Numero, d.Texto);
-            Lista.SelectedItem = p.Mostrar(d.Numero, d.Texto);
-        }
-        Tiempo.Text = d.Segundos.ToString("0.##");
-        Volver.IsChecked = d.Volver;
-        Falla.Text = "";
+        // el valor guardado manda sobre el texto con que se mostraba
+        if (_quiere.Ruta is { } ruta && _controles.Find(k => k.Ruta == ruta) is { } p) _quiere = _quiere with { Valor = p.Mostrar(d.Numero, d.Texto) };
+        Aplicar(_quiere);
     }
 
     private void AlProbar(object s, RoutedEventArgs e) => Hacer(_c.Probar);
