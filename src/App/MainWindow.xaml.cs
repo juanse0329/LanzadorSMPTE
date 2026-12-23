@@ -273,6 +273,8 @@ public partial class MainWindow : Window
         if (!await _c.Arena.Actualizar()) _c.Anotar(Nivel.Error, "Arena no respondió al leer la composición");
     }
 
+    private void AlDevolver(object s, RoutedEventArgs e) => _ = _c.DevolverControles();
+
     private void AlAjustes(object s, RoutedEventArgs e) => Intentar(FallaAjustes, () =>
     {
         string ip = Ip.Text.Trim();

@@ -85,7 +85,8 @@ public sealed class Control : IDisposable
     public Monitor Monitor { get; }
     public Arena Arena { get; }
     public Ejecutor Ejecutor { get; }
-    private sealed record Fin(string Cancion);
+    private sealed record Fin(string Cancion, bool Natural);
+    private sealed record Devolucion(bool Pedida, TaskCompletionSource? Lista = null);
     public Simulador Simulador { get; } = new();
     public Show Show { get; private set; } = new();
     public int VersionNotas { get; private set; }
@@ -99,7 +100,10 @@ public sealed class Control : IDisposable
         Monitor = new Monitor(l => _lanzar.Writer.TryWrite(l), Anotar);
         Arena = new Arena(Anotar);
         Arena.Cambio += Aprender;
-        Monitor.Con(m => m.AlTerminar = c => _lanzar.Writer.TryWrite(new Fin(c)));
+        Monitor.Con(m => {
+            m.AlTerminar = (c, natural) => _lanzar.Writer.TryWrite(new Fin(c, natural));
+            m.AlDetenerse = () => _lanzar.Writer.TryWrite(new Devolucion(false));
+        });
         Ejecutor = new Ejecutor(Arena, Anotar, BuscarCue, () => PonerAutomatico(false), l => _lanzar.Writer.TryWrite(l with { Diferido = true }));
         _ = Task.Run(EscribirRegistro);
         _ = Task.Run(AtenderLanzamientos);
@@ -245,6 +249,13 @@ public sealed class Control : IDisposable
     /// <summary>Hace una acción suelta ya mismo, para ver cómo queda.</summary>
     public void Probar(Destino d) => _lanzar.Writer.TryWrite(new Lanzamiento("Prueba", [new Paso(d, "", 0)], "manual", false));
 
+    /// <summary>Devuelve a su valor original todo lo que cambió la app, aunque esté bloqueada.</summary>
+    public Task DevolverControles()
+    {
+        var lista = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        return _lanzar.Writer.TryWrite(new Devolucion(true, lista)) ? lista.Task : Task.CompletedTask;
+    }
+
     public Cue? BuscarCue(string id) => Show.Canciones.SelectMany(c => c.Cues).FirstOrDefault(q => q.Id == id);
 
     private async Task AtenderLanzamientos()
@@ -252,10 +263,17 @@ public sealed class Control : IDisposable
         await foreach (var x in _lanzar.Reader.ReadAllAsync(_fin.Token))
         {
             bool auto = Monitor.Con(m => m.Automatico);
+            if (x is Devolucion v)
+            {
+                try { if (auto || v.Pedida) await Ejecutor.DevolverTodo(); else Ejecutor.CancelarEsperas(); }
+                catch (Exception e) { Anotar(Nivel.Error, $"Al devolver los controles: {e.Message}"); }
+                v.Lista?.TrySetResult();
+                continue;
+            }
             if (x is Fin f)
             {
                 // bloqueado = nada sale solo, tampoco los valores originales
-                try { if (auto) await Ejecutor.Terminar(f.Cancion); else Ejecutor.CancelarEsperas(); }
+                try { if (auto) await (f.Natural ? Ejecutor.Terminar(f.Cancion) : Ejecutor.DevolverTodo()); else Ejecutor.CancelarEsperas(); }
                 catch (Exception e) { Anotar(Nivel.Error, $"Al terminar la canción: {e.Message}"); }
                 continue;
             }
@@ -268,7 +286,7 @@ public sealed class Control : IDisposable
                 bien = false;
                 Anotar(Nivel.Error, $"«{l.Nombre}»: error inesperado, {e.Message}");
             }
-            if (l.Pasos.Count > 0) UltimoLanzamiento = (l.Nombre, bien, DateTime.Now);
+            if (l.Pasos.Count > 0 && !l.SoloControles) UltimoLanzamiento = (l.Nombre, bien, DateTime.Now);
         }
     }
 
@@ -317,6 +335,9 @@ public sealed class Control : IDisposable
 
     public void Dispose()
     {
+        // al cerrar, el video no se queda con cambios a medias
+        Monitor.Con(m => m.Automatico = false);
+        DevolverControles().Wait(2500);
         _fin.Cancel();
         Monitor.Dispose();
         Arena.Dispose();

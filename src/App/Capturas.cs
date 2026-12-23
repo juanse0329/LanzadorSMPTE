@@ -54,6 +54,19 @@ internal static class Capturas
             ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await Task.Delay(300);
             Foto(ed, "editor");
+            // editar la acción recién cargada: debe volver a mostrar sus valores y conservar su lugar
+            int antes = ed.Elegidos.Items.Count;
+            ed.Tipo.SelectedIndex = 1;
+            ed.Elegidos.SelectedIndex = antes - 1;
+            ed.BotonEditar.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Task.Delay(1000);
+            if (ed.Valor.Text != "120 %" || ed.Tiempo.Text != "2" || ed.Volver.IsChecked != true) throw new InvalidOperationException($"Editar no cargó los valores: {ed.Valor.Text}, {ed.Tiempo.Text}");
+            ed.Valor.Text = "80";
+            Foto(ed, "editando");
+            ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Task.Delay(300);
+            string final = ed.Elegidos.Items[antes - 1]!.ToString()!;
+            if (ed.Elegidos.Items.Count != antes || !final.Contains("80 %")) throw new InvalidOperationException("Editar no reemplazó la acción: " + final);
             ed.Close();
             var can = new CancionVentana(c, c.Show.Canciones[0]) { Owner = v };
             can.Show();

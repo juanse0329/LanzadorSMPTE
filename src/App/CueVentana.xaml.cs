@@ -23,6 +23,8 @@ public partial class CueVentana : Window
     private bool _enlazando;
     private List<Parametro> _controles = [];
     private int _pedido;
+    private Elegido? _editando;
+    private bool _cargando;
     private readonly ObservableCollection<Elegido> _elegidos;
 
     public CueVentana(Control control, string cancion, Cue? cue)
@@ -43,7 +45,7 @@ public partial class CueVentana : Window
         Loaded += async (_, _) =>
         {
             Nombre.Focus();
-            if (await _c.Arena.Actualizar()) Filtrar();      // lista fresca, por si movieron algo
+            if (await _c.Arena.Actualizar() && Elementos.SelectedItem is null && _editando is null) Filtrar();      // lista fresca, por si movieron algo
         };
     }
 
@@ -86,7 +88,9 @@ public partial class CueVentana : Window
         Falla.Text = comp is null && clase != "app" ? "Conecta Arena para ver sus videos." : "";
     }
 
-    private async void AlElegirElemento(object s, RoutedEventArgs e)
+    private void AlElegirElemento(object s, RoutedEventArgs e) { if (!_cargando) _ = CargarElemento(); }
+
+    private async Task CargarElemento()
     {
         int pedido = ++_pedido;
         _controles = [];
@@ -182,7 +186,75 @@ public partial class CueVentana : Window
         try { Falla.Text = ""; f(Armar()); } catch (FormatException x) { Falla.Text = x.Message; }
     }
 
-    private void AlAnadir(object s, RoutedEventArgs e) => Hacer(d => { _elegidos.Add(new(d)); Elegidos.ScrollIntoView(_elegidos[^1]); });
+    private int Lugar(Elegido x)
+    {
+        for (int i = 0; i < _elegidos.Count; i++) if (ReferenceEquals(_elegidos[i], x)) return i;
+        return -1;
+    }
+
+    /// <summary>Agrega la acción, o reemplaza la que se está editando sin cambiarla de lugar.</summary>
+    private void Poner(Destino d)
+    {
+        var nuevo = new Elegido(d);
+        if (_editando is { } x && Lugar(x) is >= 0 and var i) _elegidos[i] = nuevo; else _elegidos.Add(nuevo);
+        Editando(null);
+        Elegidos.SelectedItem = nuevo;
+        Elegidos.ScrollIntoView(nuevo);
+    }
+
+    private void AlAnadir(object s, RoutedEventArgs e) => Hacer(Poner);
+    private void AlDejar(object s, RoutedEventArgs e) { Editando(null); Falla.Text = ""; }
+
+    private void Editando(Elegido? x)
+    {
+        _editando = x;
+        BotonAnadir.Content = x is null ? "Añadir al cue" : "Guardar cambio";
+        BotonDejar.Visibility = x is null ? Visibility.Collapsed : Visibility.Visible;
+        Barra.BorderBrush = x is null ? System.Windows.Media.Brushes.Transparent : (System.Windows.Media.Brush)FindResource("Aviso");
+    }
+
+    private void AlEditar(object s, RoutedEventArgs e)
+    {
+        if (Elegidos.SelectedItem is Elegido x) _ = Editar(x);
+        else Falla.Text = "Elige primero una acción de la lista.";
+    }
+
+    /// <summary>Lleva el menú hasta el control de una acción ya cargada, con sus valores.</summary>
+    private async Task Editar(Elegido x)
+    {
+        var d = x.D;
+        Editando(x);
+        _cargando = true;
+        try
+        {
+            Busca.Text = "";
+            Tipo.SelectedItem = Tipo.Items.Cast<ComboBoxItem>().First(i => (string)i.Tag == d.Kind);
+            Filtrar();
+            var en = Arena.Buscar(_c.Arena.Actual, d).E;
+            Elementos.SelectedItem = Elementos.Items.Cast<Elemento>().FirstOrDefault(k => d.Kind == "app" ? k.Ruta == d.Accion : en is not null && k.Id == en.Id && k.Ruta == en.Ruta);
+        }
+        finally { _cargando = false; }
+        await CargarElemento();
+        if (!ReferenceEquals(_editando, x)) return;
+        if (Elementos.SelectedItem is null) { Falla.Text = $"No encuentro «{d.Name}» en Arena. Elige otro para reemplazarlo."; return; }
+        Elementos.ScrollIntoView(Elementos.SelectedItem);
+        var p = d.Accion == "poner" ? _controles.Find(k => k.Ruta == d.Ruta) : null;
+        if (d.Accion == "poner" && p is null) { Falla.Text = $"Ese video ya no tiene «{d.Control}». Elige otro control."; return; }
+        Grupos.SelectedItem = p?.Grupo ?? Acciones;
+        Controles.SelectedItem = Controles.Items.Cast<Opcion>().FirstOrDefault(o => p is not null ? o.P?.Ruta == p.Ruta
+            : o.Accion is { } a && a.Accion == d.Accion && (d.Accion != "cue" || a.Texto == d.Texto));
+        if (Controles.SelectedItem is null) { Falla.Text = "Esa acción ya no existe. Elige otra."; return; }
+        Controles.ScrollIntoView(Controles.SelectedItem);
+        if (p is not null)
+        {
+            Valor.Text = p.Mostrar(d.Numero, d.Texto);
+            Lista.SelectedItem = p.Mostrar(d.Numero, d.Texto);
+        }
+        Tiempo.Text = d.Segundos.ToString("0.##");
+        Volver.IsChecked = d.Volver;
+        Falla.Text = "";
+    }
+
     private void AlProbar(object s, RoutedEventArgs e) => Hacer(_c.Probar);
     private void Mover(int paso)
     {
@@ -191,13 +263,14 @@ public partial class CueVentana : Window
     }
     private void AlSubir(object s, RoutedEventArgs e) => Mover(-1);
     private void AlBajar(object s, RoutedEventArgs e) => Mover(1);
-    private void AlQuitar(object s, RoutedEventArgs e) { if (Elegidos.SelectedIndex is >= 0 and var i) _elegidos.RemoveAt(i); }
+    private void AlQuitar(object s, RoutedEventArgs e) { if (Elegidos.SelectedIndex is >= 0 and var i) { if (ReferenceEquals(_elegidos[i], _editando)) Editando(null); _elegidos.RemoveAt(i); } }
     private void AlUsarHora(object s, RoutedEventArgs e) { if (_c.Monitor.Estado().Hora is { } h) Completa.Text = h.ToString(); }
 
     private void AlGuardar(object s, RoutedEventArgs e)
     {
         try
         {
+            if (_editando is not null) Poner(Armar());      // no perder un cambio que quedó a medias
             if (Tc.Parse(Completa.Text).Segundos(30) < InicioCancion.Segundos(30)) throw new FormatException("El cue no puede ir antes del inicio de la canción.");
             _c.GuardarCue(((Cancion)Canciones.SelectedItem).Id, _antes with { Nombre = Nombre.Text.Trim(), Desfase = Tc.Parse(Desfase.Text).ToString(), Targets = [.. _elegidos.Select(x => x.D)] });
             Close();
