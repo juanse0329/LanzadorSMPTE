@@ -1,5 +1,9 @@
 package cueline.tablet
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
@@ -72,14 +76,18 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 // ---------- capas: todo lo que se abre encima ----------
-class Capa(val ancho: Dp, val llena: Boolean, val contenido: @Composable ColumnScope.() -> Unit)
+/** Una ventana emergente. Sale del botón que se tocó y, al cerrar, vuelve a él. */
+class Capa(val ancho: Dp, val grande: Boolean, val suelta: Boolean, val origen: Rect?, val contenido: @Composable ColumnScope.() -> Unit) { var abierta by mutableStateOf(true) }
 class Capas {
     val pila = mutableStateListOf<Capa>()
-    fun abrir(ancho: Dp = 460.dp, llena: Boolean = false, contenido: @Composable ColumnScope.() -> Unit) { pila.add(Capa(ancho, llena, contenido)) }
-    fun cerrar() { pila.removeLastOrNullSeguro() }
+    /** Dónde está lo último que se tocó. */
+    var origen: Rect? = null
+    val hay: Boolean get() = pila.any { it.abierta }
+    /** grande: ocupa el centro de la pantalla. suelta: se cierra tocando fuera. */
+    fun abrir(ancho: Dp = 440.dp, grande: Boolean = false, suelta: Boolean = false, contenido: @Composable ColumnScope.() -> Unit) { pila.add(Capa(ancho, grande, suelta, origen, contenido)) }
+    /** Empieza a cerrar la de encima. Se quita sola cuando termina su animación. */
+    fun cerrar() { pila.lastOrNull { it.abierta }?.abierta = false }
 }
-// removeLast de la lista choca con el de Java en Android anteriores al 15
-private fun <T> MutableList<T>.removeLastOrNullSeguro() { if (isNotEmpty()) removeAt(size - 1) }
 val LocalCapas = staticCompositionLocalOf<Capas> { error("sin capas") }
 
 fun Capas.preguntar(pregunta: String, detalle: String, si: String, peligro: Boolean = false, hacer: () -> Unit) = abrir {
@@ -97,7 +105,7 @@ fun Capas.decir(titulo: String, detalle: String) = abrir {
 
 class Opcion(val texto: String, val detalle: String = "", val marcada: Boolean = false, val peligro: Boolean = false, val hacer: () -> Unit)
 
-fun Capas.elegir(titulo: String, opciones: List<Opcion>) = abrir {
+fun Capas.elegir(titulo: String, opciones: List<Opcion>) = abrir(400.dp, suelta = true) {
     Titulo(titulo); Espacio(12.dp)
     Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         opciones.forEach { o ->
@@ -139,10 +147,13 @@ fun Texto(t: String, tam: Int = 16, peso: FontWeight = FontWeight.Medium, color:
 @Composable
 fun Modifier.toque(nombre: String? = null, activo: Boolean = true, alTocar: () -> Unit): Modifier {
     val i = remember { MutableInteractionSource() }
+    val capas = LocalCapas.current
+    val lugar = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val presionado by i.collectIsPressedAsState()
     return this.alpha(if (!activo) .45f else if (presionado) .65f else 1f)
         .then(if (nombre != null) Modifier.semantics { contentDescription = nombre } else Modifier)
-        .clickable(i, null, activo, role = Role.Button, onClick = alTocar)
+        .onGloballyPositioned { lugar[0] = it }
+        .clickable(i, null, activo, role = Role.Button) { lugar[0]?.takeIf { it.isAttached }?.let { capas.origen = it.boundsInRoot() }; alTocar() }
 }
 
 enum class Estilo(val fondo: Color, val tinta: Color) {
@@ -260,16 +271,16 @@ fun Barra(fraccion: () -> Float, color: Color = Tono.verde, alto: Dp = 14.dp) = 
 
 /** Hay que mantenerlo presionado: un toque accidental no lanza nada. */
 @Composable
-fun BotonSostenido(texto: String, modifier: Modifier = Modifier, activo: Boolean = true, alCumplir: () -> Unit) {
+fun BotonSostenido(texto: String, modifier: Modifier = Modifier, activo: Boolean = true, alto: Dp = 60.dp, nombre: String = texto, alCumplir: () -> Unit) {
     val lleno = remember { Animatable(0f) }
     val ambito = rememberCoroutineScope()
     val cumplir by rememberUpdatedState(alCumplir)
-    Box(modifier.height(60.dp).alpha(if (activo) 1f else .45f).semantics { role = Role.Button; contentDescription = texto; onClick { if (activo) cumplir(); activo } }
+    Box(modifier.height(alto).alpha(if (activo) 1f else .45f).semantics { role = Role.Button; contentDescription = nombre; onClick { if (activo) cumplir(); activo } }
         .pointerInput(activo) {
             if (activo) detectTapGestures(onPress = {
                 val va = ambito.launch { lleno.animateTo(1f, tween(650, easing = LinearEasing)); cumplir(); lleno.snapTo(0f) }
                 tryAwaitRelease()
                 if (va.isActive) { va.cancel(); ambito.launch { lleno.animateTo(0f, tween(150)) } }
             })
-        }.clip(RoundedCornerShape(Radio.boton)).background(Color(0x4D5CEB9A)).drawBehind { drawRect(Tono.verde.copy(alpha = .75f), size = Size(size.width * lleno.value, size.height)) }, Alignment.Center) { Texto(texto, 17, FontWeight.Bold) }
+        }.clip(RoundedCornerShape(Radio.boton)).background(Color(0x4D5CEB9A)).drawBehind { drawRect(Tono.verde.copy(alpha = .75f), size = Size(size.width * lleno.value, size.height)) }, Alignment.Center) { Texto(texto, if (alto < 60.dp) 15 else 17, FontWeight.Bold) }
 }

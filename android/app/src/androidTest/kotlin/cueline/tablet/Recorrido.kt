@@ -33,7 +33,7 @@ class Recorrido {
         Configurator.getInstance().waitForIdleTimeout = 0
         val ctx = inst.targetContext
         ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        Thread.sleep(3500); foto("01-entrada")
+        Thread.sleep(2600); foto("01-entrada"); Thread.sleep(900); foto("01b-entrada")
         tocar(nombre("Entrar a PC-VIDEO").also { Thread.sleep(6000) }); foto("02-pin")
         tocar(hallar(By.desc("PIN"), "campo PIN")); d.executeShellCommand("input text 1234"); Thread.sleep(600)
         tocar(texto("Entrar"))
@@ -57,6 +57,10 @@ class Recorrido {
         d.click(punto.x, punto.y); Thread.sleep(1200); nombre("Mantén presionado para lanzar")
         d.swipe(punto.x, punto.y, punto.x, punto.y, 400)
         if (d.wait(Until.gone(By.desc("Mantén presionado para lanzar")), 8000) != true) throw AssertionError("No lanzó al mantenerlo")
+        // deslizar encoge la línea de tiempo y muestra los cues; al revés, vuelve
+        d.swipe(640, 640, 640, 250, 40); nombre("Mantener para lanzar Coro"); Thread.sleep(1500); foto("19-en-vivo-lista")
+        val uno = nombre("Mantener para lanzar Final").visibleCenter; d.swipe(uno.x, uno.y, uno.x, uno.y, 400); Thread.sleep(800)
+        tocar(texto("Ver línea")); nombre("Cue Coro"); Thread.sleep(800); foto("20-en-vivo-linea")
         tocar(texto("Salir"))
 
         tocar(texto("Demo")); tocar(texto("Perder la conexión 6 segundos"))
@@ -72,14 +76,31 @@ class Recorrido {
         tocar(texto("+ Canción")); foto("11-cancion"); tocar(texto("Cancelar"))
         tocar(texto("Simulador")); Thread.sleep(400); foto("12-simulador")
         tocar(texto("Arena")); foto("13-arena")
-        tocar(texto("Registro")); foto("14-registro"); texto("Canción demo 1, Coro (manual)")
+        tocar(texto("Registro")); foto("14-registro"); texto("Canción demo 1, Coro (manual)"); texto("Canción demo 1, Final (manual)")
+        tocar(texto("Exportar registro")); texto("Guardar el de hoy"); foto("21-exportar")
+        tocar(texto("Compartir el de hoy")); Thread.sleep(3500); foto("22-compartir"); d.pressBack(); Thread.sleep(1200)
+        val hoy = File(inst.targetContext.filesDir, "registro").listFiles()!!.single().readText()
+        check("Canción demo 1, Coro (manual)" in hoy && "Modo demo" in hoy) { hoy }
+
+        // el rebote al final de la lista: la foto se toma con el dedo puesto
+        val dedo = Thread { d.swipe(400, 700, 400, 120, 160) }
+        d.swipe(400, 680, 400, 150, 15); d.swipe(400, 680, 400, 150, 15); Thread.sleep(600)
+        dedo.start(); Thread.sleep(900); foto("23-rebote"); dedo.join(); Thread.sleep(900); foto("24-despues-del-rebote")
+
+        // animaciones a cámara lenta, para verlas a medio camino
+        d.executeShellCommand("settings put global animator_duration_scale 8"); Thread.sleep(600)
+        val arena = texto("Arena").visibleCenter; d.click(arena.x, arena.y); Thread.sleep(500); foto("25-pestana-en-camino"); Thread.sleep(3000)
+        val demo = texto("Demo").visibleCenter; d.click(demo.x, demo.y); Thread.sleep(700); foto("26-ventana-saliendo")
+        d.executeShellCommand("settings put global animator_duration_scale 1"); Thread.sleep(4000); d.pressBack(); Thread.sleep(1500)
         tocar(nombre("Escena Show demo")); foto("15-escenas"); tocar(texto("Cerrar"))
 
         // entre canciones, y en una tablet pequeña
-        tocar(nombre("En vivo")); texto("Esperando SMPTE"); foto("16-en-vivo-sin-cancion"); tocar(texto("Salir"))
+        tocar(nombre("En vivo")); texto("Esperando SMPTE"); foto("16-en-vivo-sin-cancion")
+        tocar(nombre("Ver cues de Canción demo 2")); nombre("Mantener para lanzar Destello"); Thread.sleep(1500); foto("27-revisar-cancion")
+        tocar(texto("Ver línea")); Thread.sleep(1200); foto("28-revisar-linea"); tocar(texto("Canciones")); nombre("Ver cues de Canción demo 1"); tocar(texto("Salir"))
         d.executeShellCommand("wm size 960x600"); Thread.sleep(2500)
         tocar(texto("Demo")); tocar(texto("Que llegue SMPTE de la consola")); hallar(By.textStartsWith("Sigue en"), "próximo cue"); Thread.sleep(6000); foto("17-pequena")
-        tocar(nombre("En vivo")); Thread.sleep(3000); foto("18-pequena-en-vivo")
+        tocar(nombre("En vivo")); Thread.sleep(3000); foto("18-pequena-en-vivo"); tocar(texto("Ver cues")); Thread.sleep(1500); foto("29-pequena-lista")
         d.executeShellCommand("wm size 1280x800")
     }
 

@@ -1,5 +1,13 @@
 package cueline.tablet
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.draw.alpha
+import androidx.compose.runtime.SideEffect
+import androidx.compose.foundation.LocalOverscrollConfiguration
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.animateDpAsState
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -9,15 +17,8 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -26,11 +27,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import cueline.nucleo.Demo
 import cueline.nucleo.Equipo
@@ -46,34 +44,38 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun App() {
     val capas = remember { Capas() }
+    val ambiente = remember { Ambiente() }
     val ambito = rememberCoroutineScope()
+    val ctx = LocalContext.current
+    val diario = remember { Diario(ctx) }
     var servidor by remember { mutableStateOf<ServidorDemo?>(null) }
-    var intro by remember { mutableStateOf(true) }
-    fun entrar(e: Equipo?) { servidor?.cerrar(); servidor = e?.let { ServidorDemo(it, ambito, show = Demo.show()) } }
+    var intro by remember { mutableStateOf(true) }          // la animación sigue en pantalla
+    var lista by remember { mutableStateOf(false) }         // ya terminó: aparece la app
+    fun entrar(e: Equipo?) { servidor?.cerrar(); servidor = e?.let { ServidorDemo(it, ambito, show = Demo.show(), alAnotar = diario::anotar) } }
+    val aparece by animateFloatAsState(if (lista) 1f else 0f, tween(600), label = "aparece")
+    SideEffect { ambiente.onda = aparece }
 
-    CompositionLocalProvider(LocalCapas provides capas, LocalAmbiente provides remember { Ambiente() }) {
-        Box(Modifier.fillMaxSize().background(Color.Black)) {
-            val tapado = capas.pila.isNotEmpty()
-            Box(Modifier.fillMaxSize().then(if (tapado && Build.VERSION.SDK_INT >= 31) Modifier.blur(14.dp) else Modifier)) {
+    // el estirón de Android deformaba el reflejo de los vidrios: aquí las listas rebotan sin deformarse
+    CompositionLocalProvider(LocalCapas provides capas, LocalAmbiente provides ambiente, LocalOverscrollConfiguration provides null) {
+        Box(Modifier.fillMaxSize().background(Tono.fondo)) {
+            val borroso by animateDpAsState(if (capas.hay) 14.dp else 0.dp, tween(220), label = "difuminado")
+            Box(Modifier.fillMaxSize().then(if (borroso > 0.5.dp && Build.VERSION.SDK_INT >= 31) Modifier.blur(borroso) else Modifier)) {
                 Escena {
-                    when (val s = servidor) {
-                        null -> Buscar(::entrar)
-                        else -> key(s) { Panel(s, remember(s) { Sesion(s, ambito, capas) }, alSalir = { entrar(null) }, alReiniciar = { entrar(s.equipo) }) }
+                    if (lista) Box(Modifier.fillMaxSize().alpha(aparece)) {
+                        when (val s = servidor) {
+                            null -> Buscar(::entrar)
+                            else -> key(s) { Panel(s, remember(s) { Sesion(s, ambito, capas) }, alSalir = { entrar(null) }, alReiniciar = { entrar(s.equipo) }) }
+                        }
                     }
+                    if (intro) Intro({ lista = true }) { intro = false }
                 }
             }
-            capas.pila.forEach { c ->
-                key(c) {
-                    Box(Modifier.fillMaxSize().background(Color(0x8C050908)).pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding().imePadding().padding(16.dp), Alignment.Center) {
-                        Column(Modifier.widthIn(max = c.ancho).fillMaxWidth().then(if (c.llena) Modifier.fillMaxSize() else Modifier).vidrio(velo = .07f).padding(24.dp)) { c.contenido(this) }
-                    }
-                }
-            }
-            if (tapado) BackHandler { capas.cerrar() }
-            if (intro) Intro { intro = false }
+            capas.pila.forEach { c -> key(c) { Ventana(c, capas) } }
+            if (capas.hay) BackHandler { capas.cerrar() }
         }
     }
 }

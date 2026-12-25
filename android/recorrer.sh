@@ -5,7 +5,7 @@ sleep 3
 A=android/app/build/outputs/apk
 adb install -r -t $A/debug/app-debug.apk; adb install -r -t $A/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
-timeout 400 adb shell am instrument -w com.cueline.tablet.demo.test/androidx.test.runner.AndroidJUnitRunner | tee resultado.txt
+timeout 700 adb shell am instrument -w com.cueline.tablet.demo.test/androidx.test.runner.AndroidJUnitRunner | tee resultado.txt
 mkdir -p fotos; adb pull /sdcard/Android/data/com.cueline.tablet.demo/files/fotos/. fotos/
 adb logcat -d | grep -E "AndroidRuntime|RuntimeShader|FATAL|SkRuntimeEffect" | head -40
 # la app que se entrega, reducida y firmada, también debe abrir

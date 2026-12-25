@@ -29,12 +29,19 @@ val SECCIONES = listOf("Entrada", "Simulador", "Arena", "Registro")
 
 @Composable
 fun Seccion(cual: String, servidor: Servidor, sesion: Sesion, e: Estado) {
-    if (cual == "Registro") return LazyColumn(Modifier.fillMaxSize().vidrio().padding(20.dp, 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        items(e.notas, { it.numero }) { n -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Texto(n.hora, 13, FontWeight.SemiBold, Tono.suave, mono = true); Texto(n.texto, 15, color = tonoDe(n.nivel), lineas = 4) } }
-    }
+    if (cual == "Registro") return Registro(servidor, e)
     Column(Modifier.fillMaxSize().vidrio().verticalScroll(rememberScrollState()).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (cual) { "Entrada" -> Entrada(servidor, sesion, e); "Simulador" -> Simulador(sesion, e); else -> Arena(sesion, e) }
     }
+}
+
+@Composable
+private fun Registro(servidor: Servidor, e: Estado) = Column(Modifier.fillMaxSize().vidrio().padding(20.dp, 16.dp)) {
+    LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        items(e.notas, { it.numero }) { n -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Texto(n.hora, 13, FontWeight.SemiBold, Tono.suave, mono = true); Texto(n.texto, 15, color = tonoDe(n.nivel), lineas = 4) } }
+    }
+    Espacio(12.dp)
+    BotonExportar(servidor.equipo.nombre)
 }
 
 private fun tarjetas(capas: Capas, titulo: String, lista: List<Conexion>, actual: Conexion?, alElegir: (Conexion) -> Unit) =

@@ -1,5 +1,6 @@
 package cueline.tablet
 
+import androidx.compose.runtime.mutableFloatStateOf
 import android.graphics.RuntimeShader
 import android.os.Build
 import androidx.annotation.RequiresApi
@@ -32,7 +33,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 
 /** Lo que hay detrás de los vidrios: el tamaño de la pantalla y el color de la canción que suena. */
-class Ambiente { var tam by mutableStateOf(Size(1f, 1f)); var cancion by mutableStateOf(Color(0xFF1D5A70)) }
+class Ambiente {
+    var tam by mutableStateOf(Size(1f, 1f))
+    var cancion by mutableStateOf(Color(0xFF1D5A70))
+    /** Cuánto se ve la línea del logo en el fondo. Aparece al terminar la entrada. */
+    var onda by mutableFloatStateOf(0f)
+}
 val LocalAmbiente = compositionLocalOf { Ambiente() }
 
 /**
@@ -40,7 +46,7 @@ val LocalAmbiente = compositionLocalOf { Ambiente() }
  * cada vidrio lo vuelve a calcular en el punto desviado: no captura la pantalla ni la frena.
  */
 private const val FONDO = """
-uniform float2 raiz; uniform float3 cancion; uniform float den;
+uniform float2 raiz; uniform float3 cancion; uniform float den; uniform float onda;
 float tramo(float2 p, float2 a, float2 b) { float2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
 float3 fondo(float2 p, float detalle) {
     float2 u = p / raiz; float a = raiz.x / raiz.y;
@@ -61,7 +67,7 @@ float3 fondo(float2 p, float detalle) {
     d = min(d, tramo(p, float2(0.705, 0.585) * e, float2(1.0, 0.585) * e)) / den;
     float nitida = 0.5 * smoothstep(2.6, 1.4, d) + 0.13 * exp(-d * 0.13);
     float borrosa = 0.075 * exp(-d * d / 1100.0);
-    return c + float3(0.36, 0.92, 0.60) * mix(borrosa, nitida, detalle);
+    return c + onda * float3(0.36, 0.92, 0.60) * mix(borrosa, nitida, detalle);
 }
 """
 private const val ESCENA = FONDO + "half4 main(float2 p) { return half4(half3(fondo(p, 1.0)), 1.0); }"
@@ -72,9 +78,10 @@ half4 main(float2 q) {
     float d = min(max(g.x, g.y), 0.0) + length(max(g, float2(0.0))) - radio;
     float2 s = float2(h.x < 0.0 ? -1.0 : 1.0, h.y < 0.0 ? -1.0 : 1.0);
     float2 n = (g.x > 0.0 && g.y > 0.0) ? s * g / max(length(g), 0.001) : (g.x > g.y ? float2(s.x, 0.0) : float2(0.0, s.y));
-    float t = clamp(1.0 + d / (22.0 * den), 0.0, 1.0);
+    // el desvío (9) es menor que un tercio de la franja (30): así cada punto del fondo se ve una sola vez
+    float t = clamp(1.0 + d / (30.0 * den), 0.0, 1.0);
     float lente = t * t * t;
-    float3 c = fondo(pos + q - n * lente * 46.0 * den, lente);
+    float3 c = fondo(pos + q - n * lente * 9.0 * den, lente);
     c = c * 1.12 + velo * float3(0.92, 1.0, 0.96) * (1.0 - 0.45 * clamp(q.y / tam.y, 0.0, 1.0));
     float luz = dot(n, float2(-0.45, -0.893));
     float filo = smoothstep(-1.5 * den, -0.3 * den, d);
@@ -89,6 +96,7 @@ private fun RuntimeShader.fondo(a: Ambiente, den: Float) {
     setFloatUniform("raiz", a.tam.width, a.tam.height)
     setFloatUniform("cancion", a.cancion.red, a.cancion.green, a.cancion.blue)
     setFloatUniform("den", den)
+    setFloatUniform("onda", a.onda)
 }
 
 @Composable
@@ -107,8 +115,8 @@ private fun DrawScope.fondoSimple(a: Ambiente) {
     drawRect(Brush.radialGradient(listOf(a.cancion.copy(alpha = .36f), Color.Transparent), Offset(size.width, size.height), size.width * .55f))
     val y = size.height; val x = size.width
     val onda = Path().apply { moveTo(0f, .585f * y); lineTo(.26f * x, .585f * y); lineTo(.26f * x, .235f * y); lineTo(.485f * x, .235f * y); lineTo(.485f * x, .9f * y); lineTo(.705f * x, .9f * y); lineTo(.705f * x, .585f * y); lineTo(x, .585f * y) }
-    drawPath(onda, Tono.verde.copy(alpha = .1f), style = Stroke(16.dp.toPx(), join = StrokeJoin.Round))
-    drawPath(onda, Tono.verde.copy(alpha = .4f), style = Stroke(4.dp.toPx(), join = StrokeJoin.Round))
+    drawPath(onda, Tono.verde.copy(alpha = .1f * a.onda), style = Stroke(16.dp.toPx(), join = StrokeJoin.Round))
+    drawPath(onda, Tono.verde.copy(alpha = .4f * a.onda), style = Stroke(4.dp.toPx(), join = StrokeJoin.Round))
 }
 
 /** Convierte un contenedor en una placa de vidrio. */

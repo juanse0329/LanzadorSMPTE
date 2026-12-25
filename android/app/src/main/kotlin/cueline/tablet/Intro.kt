@@ -1,11 +1,17 @@
 package cueline.tablet
 
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawBehind
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -16,11 +22,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
@@ -28,9 +31,12 @@ import kotlinx.coroutines.launch
 import java.io.DataInputStream
 import java.io.IOException
 
-/** La misma animación de entrada del computador, cuadro por cuadro. Un toque la cierra. */
+/**
+ * La animación de entrada del computador, sobre el degradado de la app. Los cuadros tienen fondo negro:
+ * al sumarlos como luz, el negro desaparece y quedan las líneas y sus chispas. Un toque la cierra.
+ */
 @Composable
-fun Intro(alTerminar: () -> Unit) {
+fun Intro(alAparecer: () -> Unit, alTerminar: () -> Unit) {
     val ctx = LocalContext.current
     var cuadro by remember { mutableStateOf<ImageBitmap?>(null) }
     var saltar by remember { mutableStateOf(false) }
@@ -68,10 +74,21 @@ fun Intro(alTerminar: () -> Unit) {
             if (fin) break
         }
         lector.cancel()
-        alfa.animateTo(0f, tween(350))
+        alAparecer()
+        alfa.animateTo(0f, tween(500))
         alTerminar()
     }
-    Box(Modifier.fillMaxSize().alpha(alfa.value).background(Color.Black).toque("Saltar la animación") { saltar = true }) {
-        cuadro?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
-    }
+    Box(Modifier.fillMaxSize().clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Saltar la animación") { saltar = true }.drawBehind {
+        val c = cuadro ?: return@drawBehind
+        val e = minOf(size.width / c.width, size.height / c.height)
+        val w = (c.width * e).toInt(); val h = (c.height * e).toInt()
+        drawImage(c, dstOffset = IntOffset((size.width.toInt() - w) / 2, (size.height.toInt() - h) / 2), dstSize = IntSize(w, h), alpha = alfa.value, colorFilter = VERDE_NUEVO, blendMode = BlendMode.Screen)
+    })
 }
+
+/** Pasa el verde neón de los cuadros al verde de la tablet. El blanco de las chispas queda igual. */
+private val VERDE_NUEVO = ColorFilter.colorMatrix(ColorMatrix(floatArrayOf(
+    .64f, .36f, 0f, 0f, 0f,
+    .08f, .92f, 0f, 0f, 0f,
+    -.2f, .2f, 1f, 0f, 0f,
+    0f, 0f, 0f, 1f, 0f)))

@@ -19,6 +19,8 @@ class ServidorDemo(
     ambito: CoroutineScope? = null,
     private val ahora: () -> Double = { System.nanoTime() / 1e9 },
     show: Show = Demo.show(),
+    /** Recibe cada renglón del registro, para guardarlo completo. */
+    private val alAnotar: (Nota) -> Unit = {},
 ) : Servidor {
     private val _estado = MutableStateFlow(Estado(show = show, entradas = Demo.entradas, salidas = Demo.salidas, elementos = Demo.elementos, deck = "Show"))
     private val _reloj = MutableStateFlow(Reloj())
@@ -293,6 +295,8 @@ class ServidorDemo(
 
     private fun hora() = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm:ss"))
     private fun anotar(nivel: Nivel, texto: String) {
-        _estado.value = _estado.value.let { it.copy(notas = (listOf(Nota(++numero, hora(), nivel, texto)) + it.notas).take(300)) }
+        val n = Nota(++numero, hora(), nivel, texto)
+        alAnotar(n)
+        _estado.value = _estado.value.let { it.copy(notas = (listOf(n) + it.notas).take(300)) }
     }
 }

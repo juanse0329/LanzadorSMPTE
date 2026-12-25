@@ -1,5 +1,15 @@
 package cueline.tablet
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.foundation.layout.offset
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.AnimatedContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
@@ -121,9 +131,12 @@ fun Panel(servidor: ServidorDemo, sesion: Sesion, alSalir: () -> Unit, alReinici
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                     if (!angosto) Column(Modifier.weight(1f)) { Canciones(servidor, sesion, e, avance, alSalir, alReiniciar) }
                     Column(if (angosto) Modifier.weight(1f) else Modifier.width(372.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Pestanas(nombres, pestana) { pestana = it }
+                        Pestanas(nombres, pestana.coerceIn(nombres.indices)) { pestana = it }
                         val cual = nombres[pestana.coerceIn(nombres.indices)]
-                        Box(Modifier.weight(1f)) { if (cual == "Canciones") Column { Canciones(servidor, sesion, e, avance, alSalir, alReiniciar) } else Seccion(cual, servidor, sesion, e) }
+                        AnimatedContent(cual, Modifier.weight(1f), {
+                            val lado = if (nombres.indexOf(targetState) > nombres.indexOf(initialState)) 1 else -1
+                            (fadeIn(tween(200, 60)) + slideInHorizontally(tween(260)) { lado * it / 10 }) togetherWith fadeOut(tween(110)) using null
+                        }, label = "sección") { que -> if (que == "Canciones") Column { Canciones(servidor, sesion, e, avance, alSalir, alReiniciar) } else Seccion(que, servidor, sesion, e) }
                     }
                 }
                 // sin conexión se puede mirar, pero no tocar
@@ -138,11 +151,19 @@ fun AvisoEnlace(nombre: String) = Row(Modifier.fillMaxWidth().vidrioFino(Color(0
     Texto("Sin conexión con $nombre. El show sigue en el computador. Reconectando…", 16, FontWeight.SemiBold, lineas = 2)
 }
 
+/** El recuadro se desliza hasta la pestaña elegida. */
 @Composable
-fun Pestanas(nombres: List<String>, elegida: Int, alElegir: (Int) -> Unit) = Row(Modifier.fillMaxWidth().vidrio(Radio.boton + 4.dp).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-    nombres.forEachIndexed { i, n ->
-        Box(Modifier.weight(if (n.length > 8) 1.25f else 1f).height(46.dp).toque(null) { alElegir(i) }.then(if (i == elegida) Modifier.vidrioFino(Color(0x33EBFFF4)) else Modifier), Alignment.Center) {
-            Texto(n, 15, FontWeight.SemiBold, if (i == elegida) Tono.texto else Tono.suave)
+fun Pestanas(nombres: List<String>, elegida: Int, alElegir: (Int) -> Unit) = BoxWithConstraints(Modifier.fillMaxWidth().vidrio(Radio.boton + 4.dp).padding(4.dp)) {
+    val pesos = nombres.map { if (it.length > 8) 1.25f else 1f }
+    val cual = elegida.coerceIn(nombres.indices)
+    val libre = maxWidth
+    val x by animateDpAsState(libre * (pesos.take(cual).sum() / pesos.sum()), spring(.78f, 420f), label = "pestaña")
+    val ancho by animateDpAsState(libre * (pesos[cual] / pesos.sum()), spring(.78f, 420f), label = "ancho")
+    Box(Modifier.offset { IntOffset(x.roundToPx(), 0) }.width(ancho).height(46.dp).vidrioFino(Color(0x33EBFFF4)))
+    Row {
+        nombres.forEachIndexed { i, n ->
+            val tono by animateColorAsState(if (i == elegida) Tono.texto else Tono.suave, label = "letra")
+            Box(Modifier.weight(pesos[i]).height(46.dp).toque(null) { alElegir(i) }, Alignment.Center) { Texto(n, 15, FontWeight.SemiBold, tono) }
         }
     }
 }
@@ -209,7 +230,7 @@ private fun Canciones(servidor: ServidorDemo, sesion: Sesion, e: Estado, avance:
     BarraEscena(servidor, sesion, e, alSalir, alReiniciar)
     Espacio(12.dp)
     if (canciones.isEmpty()) Texto("Todavía no hay canciones. Agrega una con su hora SMPTE y después ponle cues, o importa un show guardado.", 17, color = Tono.suave, lineas = 5)
-    LazyColumn(Modifier.fillMaxSize(), lista, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().rebote(), lista, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items(canciones, { it.id }) { c ->
             val abierta = if (foco == null) plegadas[c.id] != true else aMano[c.id] ?: (c.id == foco)
             TarjetaCancion(servidor, sesion, e, c, c.id == foco, abierta, avance) { if (foco == null) plegadas[c.id] = abierta else aMano[c.id] = !abierta }
@@ -311,19 +332,12 @@ private fun FilaCue(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, q
     val capas = LocalCapas.current
     val nombre = q.nombre.ifEmpty { "Cue" }
     val tono = if (bloqueado) Tono.ambar else Tono.verde
-    Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).then(if (actual) Modifier.drawBehind {
-        val r = CornerRadius(Radio.boton.toPx())
-        clipPath(Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), r)) }) {
-            drawRect(tono.copy(alpha = .13f)); drawRect(tono.copy(alpha = .34f), size = Size(size.width * avance.value, size.height))
-        }
-    } else Modifier).padding(12.dp, 6.dp, 6.dp, 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 62.dp).llenado(actual, tono, avance).padding(12.dp, 6.dp, 6.dp, 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         val a = Modifier.alpha(if (q.activo) 1f else .5f)
         Texto("+" + q.desfase.drop(3), 15, FontWeight.SemiBold, if (actual) Tono.texto else Tono.suave, a.width(98.dp), mono = true)
         Column(a.weight(1f)) {
             Texto(if (q.activo) nombre else "$nombre (desactivado)", 17, FontWeight.SemiBold)
-            val fallas = e.fallas[q.id]
-            q.targets.take(3).forEachIndexed { i, d -> val f = fallas?.getOrNull(i); Texto(d.frase() + (f?.let { ". ${it.replaceFirstChar(Char::uppercase)}" } ?: ""), 14, color = if (f != null) Tono.falla else if (actual) Color(0xFFD9EEE2) else Tono.suave, lineas = 2) }
-            if (q.targets.size > 3) Texto("y ${q.targets.size - 3} más", 14, color = Tono.suave)
+            Acciones(e, q, if (actual) Color(0xFFD9EEE2) else Tono.suave)
         }
         Boton("Lanzar") { sesion.pedir(Orden.Lanzar(q.id)) }
         BotonIcono(Trazo.puntos, "Más de $nombre") { capas.elegir(nombre, listOf(
@@ -332,6 +346,22 @@ private fun FilaCue(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, q
             Opcion("Duplicar") { sesion.pedir(Orden.DuplicarCue(q.id)) },
             Opcion("Borrar", peligro = true) { capas.preguntar("¿Borrar el cue «$nombre»?", "Se quita de la canción. Queda sin guardar hasta que guardes la escena.", "Borrar", true) { sesion.pedir(Orden.BorrarCue(q.id)) } })) }
     }
+}
+
+/** El cue actual se llena de izquierda a derecha en lo que dura su cambio. */
+fun Modifier.llenado(actual: Boolean, tono: Color, avance: Animatable<Float, *>) = if (!actual) this else drawBehind {
+    val r = CornerRadius(Radio.boton.toPx())
+    clipPath(Path().apply { addRoundRect(RoundRect(Rect(Offset.Zero, size), r)) }) {
+        drawRect(tono.copy(alpha = .13f)); drawRect(tono.copy(alpha = .34f), size = Size(size.width * avance.value, size.height))
+    }
+}
+
+/** Lo que hace un cue, un renglón por acción. */
+@Composable
+fun Acciones(e: Estado, q: Cue, tono: Color, tam: Int = 14) {
+    val fallas = e.fallas[q.id]
+    q.targets.take(3).forEachIndexed { i, d -> val f = fallas?.getOrNull(i); Texto(d.frase() + (f?.let { ". ${it.replaceFirstChar(Char::uppercase)}" } ?: ""), tam, color = if (f != null) Tono.falla else tono, lineas = 2) }
+    if (q.targets.size > 3) Texto("y ${q.targets.size - 3} más", tam, color = Tono.suave)
 }
 
 fun tonoDe(n: Nivel) = when (n) { Nivel.Bien -> Tono.verdeClaro; Nivel.Aviso -> Tono.ambar; Nivel.Error -> Tono.falla; Nivel.Info -> Tono.texto }
