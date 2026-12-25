@@ -9,7 +9,6 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.Configurator
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
-import androidx.test.uiautomator.Until
 import org.junit.Test
 import org.junit.runner.RunWith
 import java.io.File
@@ -23,11 +22,21 @@ class Recorrido {
     private val carpeta = File(inst.targetContext.getExternalFilesDir(null), "fotos").apply { mkdirs() }
 
     private fun foto(n: String) = File(carpeta, "$n.jpg").outputStream().use { inst.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.JPEG, 82, it) }
-    private fun hallar(s: BySelector, que: String): UiObject2 = d.wait(Until.findObject(s), 45000) ?: run { foto("error"); throw AssertionError("No apareció: $que") }
+    /** Busca leyendo la pantalla de nuevo cada vez: con el reloj corriendo, la copia de Android se queda vieja. */
+    private fun esperar(plazo: Long, listo: () -> Boolean): Boolean {
+        val fin = System.currentTimeMillis() + plazo
+        while (true) { inst.uiAutomation.clearCache(); if (listo()) return true; if (System.currentTimeMillis() > fin) return false; Thread.sleep(250) }
+    }
+    private fun hallar(s: BySelector, que: String): UiObject2 {
+        var o: UiObject2? = null
+        if (!esperar(30000) { o = d.findObject(s); o != null }) { foto("error"); throw AssertionError("No apareció: $que") }
+        return o!!
+    }
+    private fun seFue(s: BySelector, que: String) { if (!esperar(12000) { !d.hasObject(s) }) { foto("error"); throw AssertionError("Sigue: $que") } }
     private fun texto(t: String) = hallar(By.text(t), t)
     private fun nombre(t: String) = hallar(By.desc(t), t)
     private fun tocar(o: UiObject2) { val c = o.visibleCenter; d.click(c.x, c.y); Thread.sleep(500) }
-    private fun falta(t: String) { if (d.wait(Until.gone(By.text(t)), 8000) != true) { foto("error"); throw AssertionError("Sigue: $t") } }
+    private fun falta(t: String) = seFue(By.text(t), t)
 
     @Test fun recorrido() {
         Configurator.getInstance().waitForIdleTimeout = 0
@@ -63,7 +72,7 @@ class Recorrido {
         val lanzar = nombre("Mantén presionado para lanzar"); val punto = lanzar.visibleCenter
         d.click(punto.x, punto.y); Thread.sleep(1200); nombre("Mantén presionado para lanzar")
         d.swipe(punto.x, punto.y, punto.x, punto.y, 400)
-        if (d.wait(Until.gone(By.desc("Mantén presionado para lanzar")), 8000) != true) throw AssertionError("No lanzó al mantenerlo")
+        seFue(By.desc("Mantén presionado para lanzar"), "No lanzó al mantenerlo")
         // deslizar encoge la línea de tiempo y muestra los cues; al revés, vuelve
         d.swipe(640, 640, 640, 250, 40); nombre("Mantener para lanzar Coro"); Thread.sleep(1500); foto("19-en-vivo-lista")
         val uno = nombre("Mantener para lanzar Final").visibleCenter; d.swipe(uno.x, uno.y, uno.x, uno.y, 400); Thread.sleep(800)
@@ -72,7 +81,7 @@ class Recorrido {
 
         tocar(texto("Demo")); tocar(texto("Perder la conexión 6 segundos"))
         hallar(By.textStartsWith("Sin conexión con"), "aviso de conexión"); foto("09-sin-conexion")
-        if (d.wait(Until.gone(By.textStartsWith("Sin conexión con")), 15000) != true) throw AssertionError("No reconectó")
+        seFue(By.textStartsWith("Sin conexión con"), "No reconectó")
 
         // editar un cue
         tocar(texto("Demo")); tocar(texto("Cortar el SMPTE de la consola"))
@@ -111,7 +120,7 @@ class Recorrido {
         tocar(texto("Reproducir con simulador")); texto("Cortar simulador"); Thread.sleep(3500)
         tocar(nombre("Marcar cue")); nombre("Ajustar Cue 1"); Thread.sleep(2500); d.pressKeyCode(android.view.KeyEvent.KEYCODE_SPACE); nombre("Ajustar Cue 2")
         Thread.sleep(2500); tocar(nombre("Marcar cue")); nombre("Ajustar Cue 3"); foto("32-grabando")
-        tocar(texto("Deshacer la última marca")); if (d.wait(Until.gone(By.desc("Ajustar Cue 3")), 8000) != true) throw AssertionError("No deshizo")
+        tocar(texto("Deshacer la última marca")); Thread.sleep(800); foto("32b-deshecho"); seFue(By.desc("Ajustar Cue 3"), "No deshizo")
         tocar(texto("Cortar simulador")); tocar(nombre("Ajustar Cue 1")); tocar(texto("+1 cuadro")); Thread.sleep(600); foto("33-ajustar"); tocar(texto("Ponerle acciones…"))
         texto("Editar cue"); Thread.sleep(900); foto("34-acciones"); tocar(texto("Cancelar")); Thread.sleep(600); tocar(texto("Listo"))
         hallar(By.textContains("por completar"), "cues por completar"); Thread.sleep(500); foto("35-por-completar")
