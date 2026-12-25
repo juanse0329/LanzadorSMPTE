@@ -261,6 +261,36 @@ fun PantallaCompleta() {
     }
 }
 
+@Composable
+private fun AhoraYSigue(servidor: Servidor, e: Estado, avance: Animatable<Float, *>, bajo: Boolean) {
+    val cueId by servidor.ver { it.cue }
+    val bloqueado by servidor.ver { it.cueBloqueado }
+    val sigueId by servidor.ver { it.siguiente?.id }
+    val falta by servidor.ver { r -> r.siguiente?.let { ceil(it.falta).toInt() } }
+    val grande = if (bajo) 24 else 34
+    Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
+        @Composable fun Lado(titulo: String, q: Cue?, m: Modifier) = Column(m) {
+            Texto(titulo, 16, color = Tono.suave)
+            Texto(q?.let { it.nombre.ifEmpty { "Cue" } } ?: "Nada", grande, FontWeight.Bold, if (q == null) Tono.suave else Tono.texto)
+            if (!bajo) Texto(q?.targets?.joinToString(", ") { it.frase() } ?: "", 16, color = Tono.suave)
+        }
+        val q = cueId?.let(e.show::cue)
+        Column(Modifier.weight(1f)) {
+            Lado(if (q != null && bloqueado) "Ahora, no se lanzó: estaba bloqueado" else "Ahora", q, Modifier.fillMaxWidth())
+            Espacio(8.dp)
+            Barra({ if (q == null) 0f else avance.value }, if (bloqueado) Tono.ambar else Tono.verde, 8.dp)
+        }
+        Lado("Sigue", sigueId?.let(e.show::cue), Modifier.weight(1f))
+        Row(Modifier.width(if (bajo) 110.dp else 170.dp), Arrangement.End, Alignment.Bottom) {
+            val f = falta ?: return@Row
+            Texto(if (f >= 60) "${f / 60}:${"%02d".format(f % 60)}" else "$f", if (bajo) 44 else 72, FontWeight.Bold, Tono.verdeClaro)
+            if (f < 60) Texto(" s", 22, color = Tono.suave, modifier = Modifier.padding(bottom = if (bajo) 6.dp else 12.dp))
+        }
+    }
+}
+
+private class Ficha(val q: Cue, val seg: Double, val nombre: String, val carril: Int?, val x: Dp, val ancho: Dp)
+
 /** viva: la canción suena y se ve por dónde va. f: cuánto está encogida. lleno: su alto cuando no lo está. */
 @Composable
 fun LineaDeTiempo(servidor: Servidor, e: Estado, c: Cancion, viva: Boolean, f: Float, lleno: Dp, alTocar: (Cue) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
