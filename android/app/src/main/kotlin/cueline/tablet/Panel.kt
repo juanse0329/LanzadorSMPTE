@@ -230,7 +230,7 @@ private fun Canciones(servidor: ServidorDemo, sesion: Sesion, e: Estado, avance:
     BarraEscena(servidor, sesion, e, alSalir, alReiniciar)
     Espacio(12.dp)
     if (canciones.isEmpty()) Texto("Todavía no hay canciones. Agrega una con su hora SMPTE y después ponle cues, o importa un show guardado.", 17, color = Tono.suave, lineas = 5)
-    LazyColumn(Modifier.fillMaxSize().rebote(), lista, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.fillMaxSize().desvanecido(lista).rebote(), lista, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items(canciones, { it.id }) { c ->
             val abierta = if (foco == null) plegadas[c.id] != true else aMano[c.id] ?: (c.id == foco)
             TarjetaCancion(servidor, sesion, e, c, c.id == foco, abierta, avance) { if (foco == null) plegadas[c.id] = abierta else aMano[c.id] = !abierta }
@@ -301,12 +301,10 @@ private fun TarjetaCancion(servidor: Servidor, sesion: Sesion, e: Estado, c: Can
     val cueActual by servidor.ver { it.cue }
     val bloqueado by servidor.ver { it.cueBloqueado }
     val malos = c.cues.count { it.id in e.fallas }
-    Column(Modifier.fillMaxWidth().vidrio().alpha(if (c.activa) 1f else .55f).padding(12.dp, 10.dp)) {
+    Column(Modifier.fillMaxWidth().vidrio().luz(color(c.color)).alpha(if (c.activa) 1f else .55f).padding(12.dp, 10.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Row(Modifier.weight(1f).toque(if (abierta) "Plegar ${c.nombre}" else "Desplegar ${c.nombre}", alTocar = alPlegar), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                val t = color(c.color)
-                Box(Modifier.padding(start = 6.dp).size(40.dp).vidrioFino(t))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Texto(c.nombre, 19, FontWeight.Bold)
                     val n = cuenta(c.cues.size, "cue", "cues")
                     if (malos > 0) Texto("$n, $malos por revisar", 15, color = Tono.falla) else Texto(if (suena) "Sonando, $n" else n, 15, color = if (suena) Tono.verdeClaro else Tono.suave)

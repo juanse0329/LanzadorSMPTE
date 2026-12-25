@@ -1,5 +1,12 @@
 package cueline.tablet
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.gestures.ScrollableState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import android.graphics.RuntimeShader
 import android.os.Build
@@ -147,4 +154,23 @@ fun Modifier.vidrioFino(color: Color = Tono.boton, radio: Dp = Radio.boton): Mod
     val w = 1.dp.toPx()
     drawRoundRect(color, cornerRadius = r)
     drawRoundRect(Brush.verticalGradient(listOf(Color(0x59FFFFFF), Color(0x14FFFFFF))), Offset(w / 2, w / 2), Size(size.width - w, size.height - w), r, style = Stroke(w))
+}
+
+/** El color de la canción: una luz suave que entra por el borde izquierdo de su placa. */
+fun Modifier.luz(color: Color, radio: Dp = Radio.panel, ancho: Dp = 130.dp): Modifier = drawBehind {
+    val w = ancho.toPx().coerceAtMost(size.width)
+    val r = CornerRadius(radio.toPx())
+    drawRoundRect(Brush.horizontalGradient(0f to color.copy(alpha = .62f), .12f to color.copy(alpha = .40f), .4f to color.copy(alpha = .14f), 1f to color.copy(alpha = 0f), startX = 0f, endX = w), cornerRadius = r)
+}
+
+/** Lo que se desliza se desvanece en los bordes, en vez de cortarse. Solo donde hay más por ver. */
+fun Modifier.desvanecido(estado: ScrollableState, alto: Dp = 44.dp): Modifier = composed {
+    val arriba by animateFloatAsState(if (estado.canScrollBackward) 1f else 0f, tween(180), label = "arriba")
+    val abajo by animateFloatAsState(if (estado.canScrollForward) 1f else 0f, tween(180), label = "abajo")
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+        drawContent()
+        val h = alto.toPx().coerceAtMost(size.height / 3)
+        if (arriba > 0f) drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 1f - arriba), .45f to Color.Black.copy(alpha = 1f - .6f * arriba), 1f to Color.Black, startY = 0f, endY = h), size = Size(size.width, h), blendMode = BlendMode.DstIn)
+        if (abajo > 0f) drawRect(Brush.verticalGradient(0f to Color.Black, .55f to Color.Black.copy(alpha = 1f - .6f * abajo), 1f to Color.Black.copy(alpha = 1f - abajo), startY = size.height - h, endY = size.height), Offset(0f, size.height - h), Size(size.width, h), blendMode = BlendMode.DstIn)
+    }
 }

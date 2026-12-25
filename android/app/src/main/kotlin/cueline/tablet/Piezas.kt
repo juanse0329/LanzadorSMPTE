@@ -107,7 +107,8 @@ class Opcion(val texto: String, val detalle: String = "", val marcada: Boolean =
 
 fun Capas.elegir(titulo: String, opciones: List<Opcion>) = abrir(400.dp, suelta = true) {
     Titulo(titulo); Espacio(12.dp)
-    Column(Modifier.heightIn(max = 460.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    val rollo = rememberScrollState()
+    Column(Modifier.heightIn(max = 460.dp).desvanecido(rollo).verticalScroll(rollo), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         opciones.forEach { o ->
             Column(Modifier.fillMaxWidth().toque(o.texto) { cerrar(); o.hacer() }.vidrioFino(if (o.marcada) Tono.verde.copy(alpha = .28f) else Tono.boton).padding(16.dp, 13.dp)) {
                 Texto(o.texto, 16, FontWeight.SemiBold, if (o.peligro) Tono.falla else Tono.texto)

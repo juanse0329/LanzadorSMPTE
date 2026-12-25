@@ -1,5 +1,6 @@
 package cueline.tablet
 
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -219,13 +220,15 @@ fun ColumnScope.EditorCue(servidor: Servidor, sesion: Sesion, cancion: String, a
             Campo("", busca, guia = "Buscar") { busca = it }
             Espacio(8.dp)
             val lista = (if (lugar == "app") DE_LA_APP else servidor.estado.value.elementos.filter { it.kind == lugar }).filter { it.name.contains(busca, true) || it.donde.contains(busca, true) }
-            LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(4.dp)) { items(lista) { x -> Renglon(x.name, x.donde, x == elemento) { if (editando != null && quiere == null) quiere = try { armar() } catch (_: Falla) { hace.getOrNull(editando!!) }; elemento = x } } }
+            val rollo = rememberLazyListState()
+            LazyColumn(Modifier.fillMaxSize().desvanecido(rollo), rollo, verticalArrangement = Arrangement.spacedBy(4.dp)) { items(lista) { x -> Renglon(x.name, x.donde, x == elemento) { if (editando != null && quiere == null) quiere = try { armar() } catch (_: Falla) { hace.getOrNull(editando!!) }; elemento = x } } }
         }
         // 2. qué hace
         Column(Modifier.weight(1f)) {
             Texto("2. Qué hace", 14, color = Tono.suave)
             Espacio(6.dp)
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) { items(opciones) { h -> Renglon(h.texto, if (h.grupo == "Acciones" || h.grupo == "Cues") "" else h.grupo, h === opcion) { elegirOpcion(h) } } }
+            val rollo = rememberLazyListState()
+            LazyColumn(Modifier.weight(1f).fillMaxWidth().desvanecido(rollo), rollo, verticalArrangement = Arrangement.spacedBy(4.dp)) { items(opciones) { h -> Renglon(h.texto, if (h.grupo == "Acciones" || h.grupo == "Cues") "" else h.grupo, h === opcion) { elegirOpcion(h) } } }
             val h = opcion
             if (h != null) {
                 val video = h.accion?.let { it.accion == "lanzar" && it.kind == "clip" } == true

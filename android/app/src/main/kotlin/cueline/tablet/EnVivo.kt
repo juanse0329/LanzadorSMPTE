@@ -1,5 +1,6 @@
 package cueline.tablet
 
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -122,7 +123,6 @@ fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Flo
         val anchoArmar = if (maxWidth < 1100.dp) 190.dp else 220.dp
         Column(Modifier.fillMaxSize().padding(if (bajo) 12.dp else 28.dp, if (bajo) 10.dp else 24.dp), Arrangement.spacedBy(hueco)) {
             Row(Modifier.fillMaxWidth().height(altoBarra), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                if (c != null) Box(Modifier.size(46.dp).vidrioFino(color(c.color)))
                 Column(Modifier.weight(1f).padding(start = 4.dp)) {
                     val pausa by servidor.ver { it.enPausa }
                     Texto(c?.nombre ?: if (pausa) "Esperando SMPTE" else "Fuera de las canciones", if (bajo) 22 else 29, FontWeight.Bold)
@@ -158,7 +158,7 @@ fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Flo
                     }
                 }
                 Box(Modifier.fillMaxSize().nestedScroll(union).draggable(rememberDraggableState { mover(it) }, Orientation.Vertical, enabled = hayCancion, onDragStopped = { asentar(it) })) {
-                    RelojVivo(servidor, e, avance, bajo, letra, f, Modifier.fillMaxWidth().height(altoReloj))
+                    RelojVivo(servidor, e, avance, bajo, letra, f, c?.let { color(it.color) }, Modifier.fillMaxWidth().height(altoReloj))
                     Box(Modifier.offset(y = yLinea).fillMaxWidth().height((yLista - hueco - yLinea).coerceAtLeast(0.dp)).vidrio().padding(if (bajo) 16.dp else 28.dp, lerp(if (bajo) 10.dp else 20.dp, 10.dp, f))) {
                         if (c != null) LineaDeTiempo(servidor, e, c, sonando != null, f, this@BoxWithConstraints.maxHeight - relojLleno - hueco - 40.dp) { q -> capas.abrir { FichaCue(sesion, e, q, conectado) } }
                         else ListaDeCanciones(e, lista) { mirando = it.id; plegar(1f) }
@@ -172,7 +172,7 @@ fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Flo
 
 /** El reloj es uno solo y se encoge; lo demás cambia de lugar con un fundido. */
 @Composable
-private fun RelojVivo(servidor: Servidor, e: Estado, avance: Animatable<Float, *>, bajo: Boolean, letra: Dp, f: Float, modifier: Modifier) = Box(modifier.vidrio()) {
+private fun RelojVivo(servidor: Servidor, e: Estado, avance: Animatable<Float, *>, bajo: Boolean, letra: Dp, f: Float, tono: Color?, modifier: Modifier) = Box(modifier.vidrio().then(if (tono != null) Modifier.luz(tono, ancho = 220.dp) else Modifier)) {
     val lado = if (bajo) 16.dp else 28.dp
     val chica = if (bajo) 30.dp else 44.dp
     val den = LocalDensity.current
@@ -218,7 +218,7 @@ private fun ListaDeCues(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancio
     Column(modifier.vidrio().padding(12.dp, 10.dp)) {
         if (cues.isEmpty()) Texto("Esta canción no tiene cues.", 17, color = Tono.suave, modifier = Modifier.padding(12.dp))
         else Texto("Mantén presionado Lanzar para hacerlo a mano", 14, color = Tono.suave, modifier = Modifier.padding(12.dp, 2.dp, 12.dp, 8.dp))
-        LazyColumn(Modifier.fillMaxSize(), estado, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LazyColumn(Modifier.fillMaxSize().desvanecido(estado), estado, verticalArrangement = Arrangement.spacedBy(4.dp)) {
             items(cues, { it.id }) { q ->
                 val es = q.id == actual
                 val nombre = q.nombre.ifEmpty { "Cue" }
@@ -362,10 +362,10 @@ private fun FichaCue(sesion: Sesion, e: Estado, q: Cue, conectado: Boolean) {
 private fun ListaDeCanciones(e: Estado, lista: List<Cancion>, alElegir: (Cancion) -> Unit) = Column(Modifier.fillMaxSize()) {
     Texto(if (lista.isEmpty()) "Esta escena no tiene canciones activas." else "${e.show.escena.nombre}. Toca una canción para ver sus cues", 16, color = Tono.suave)
     Espacio(12.dp)
-    LazyVerticalGrid(GridCells.Adaptive(270.dp), Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    val estado = rememberLazyGridState()
+    LazyVerticalGrid(GridCells.Adaptive(270.dp), Modifier.fillMaxSize().desvanecido(estado).rebote(), estado, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items(lista, { it.id }) { c ->
-            Row(Modifier.fillMaxWidth().toque("Ver cues de ${c.nombre}") { alElegir(c) }.vidrioFino().padding(18.dp, 16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                Box(Modifier.size(44.dp).vidrioFino(color(c.color)))
+            Row(Modifier.fillMaxWidth().toque("Ver cues de ${c.nombre}") { alElegir(c) }.vidrioFino().luz(color(c.color), Radio.boton, 110.dp).padding(22.dp, 16.dp, 18.dp, 16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Texto(c.nombre, 20, FontWeight.Bold)
                     Texto(c.inicio, 15, FontWeight.SemiBold, Tono.suave, mono = true)
