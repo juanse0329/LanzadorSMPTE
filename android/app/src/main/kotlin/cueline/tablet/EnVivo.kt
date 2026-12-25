@@ -189,7 +189,7 @@ private fun RelojVivo(servidor: Servidor, e: Estado, avance: Animatable<Float, *
         }
         Box(Modifier.align(Alignment.BottomStart).padding(lado, if (bajo) 8.dp else 18.dp).alpha(grande)) { AhoraYSigue(servidor, e, avance, bajo) }
     }
-    if (compacta > 0f) Row(Modifier.align(Alignment.CenterEnd).padding(start = lado + chica * 6.9f, end = lado).fillMaxWidth().alpha(compacta), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
+    if (compacta > 0f) Row(Modifier.align(Alignment.CenterEnd).padding(start = lado + chica * 7.3f, end = lado).fillMaxWidth().alpha(compacta), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
         val cueId by servidor.ver { it.cue }
         val sigueId by servidor.ver { it.siguiente?.id }
         val cuentaAtras by servidor.ver { r -> r.siguiente?.let { falta(it.falta) } }

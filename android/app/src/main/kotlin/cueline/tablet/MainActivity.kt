@@ -2,7 +2,8 @@ package cueline.tablet
 
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.foundation.LocalOverscrollConfiguration
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.core.tween
@@ -57,7 +58,7 @@ private fun App() {
     var lista by remember { mutableStateOf(false) }         // ya terminó: aparece la app
     fun entrar(e: Equipo?) { servidor?.cerrar(); servidor = e?.let { ServidorDemo(it, ambito, show = Demo.show(), alAnotar = diario::anotar) } }
     val aparece by animateFloatAsState(if (lista) 1f else 0f, tween(600), label = "aparece")
-    SideEffect { ambiente.onda = aparece }
+    LaunchedEffect(Unit) { snapshotFlow { aparece }.collect { ambiente.onda = it } }
 
     // el estirón de Android deformaba el reflejo de los vidrios: aquí las listas rebotan sin deformarse
     CompositionLocalProvider(LocalCapas provides capas, LocalAmbiente provides ambiente, LocalOverscrollConfiguration provides null) {

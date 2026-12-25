@@ -61,5 +61,9 @@ SoundGrid y la prueba de 2 horas quedan pendientes: el Product Owner no tiene eq
 ## Tablet, demo 0.1 (rama `android-tablet`)
 Todo simulado: sin red, sin computador y sin Arena.
 - 14 pruebas del núcleo y un recorrido completo en un emulador de Android 14, a 1280x800 y 960x600.
-- Sin medir: fluidez en una tablet real, y el aspecto en Android 12 o anterior.
-- [ ] En la tablet del Product Owner: instalación, apariencia, fluidez y «En vivo».
+- [x] Instalada en la tablet del Product Owner (2026-12-25). Pidió correcciones, hechas en la 0.2.
+
+## Tablet, demo 0.2 (rama `android-tablet`)
+Todo simulado. El recorrido en el emulador incluye lista de cues en vivo, revisar una canción sin que suene, exportar el registro y el rebote de las listas.
+- Sin probar: el aspecto en Android 12 o anterior.
+- [ ] En la tablet del Product Owner: las correcciones pedidas y la fluidez.

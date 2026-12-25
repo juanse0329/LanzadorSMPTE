@@ -37,4 +37,9 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D032 | Adelantar la app de tablet en la rama `android-tablet`, solo en modo demo: sin servidor, sin red y sin cambiar el programa de Windows. Se une después de la 1.0, junto con el servidor. Precisa D031 | APPROVED |
 | D033 | Línea gráfica de la tablet: distribución y colores de la propuesta A, efecto de vidrio y esquinas poco redondeadas | APPROVED |
 | D034 | Pantalla completa «En vivo»: hora SMPTE, cue actual y siguiente, línea de tiempo con los cues, y bloqueo. Sin tarjeta ni simulador | APPROVED |
-| D035 | En «En vivo», lanzar un cue a mano exige mantener presionado, para evitar toques accidentales | PROPOSED |
+| D035 | En «En vivo», lanzar un cue a mano exige mantener presionado, para evitar toques accidentales | APPROVED |
+| D036 | Tablet 0.2: las ventanas salen del botón tocado y quedan cerca de él; el editor de cues queda grande y centrado. Las pestañas deslizan su recuadro | APPROVED |
+| D037 | Tablet 0.2, «En vivo»: al deslizar se encogen reloj y línea y aparece la lista de cues. Sin nada sonando se puede tocar una canción, ver sus cues y lanzarlos sosteniendo; si llega SMPTE, pasa a la que suena | APPROVED |
+| D038 | Tablet 0.2: el registro se guarda completo por día y se puede exportar | APPROVED |
+| D039 | Tablet 0.2: la entrada conserva su animación sobre el degradado de la app, no sobre negro | APPROVED |
+| D040 | Tablet 0.2: el color de cada canción es una luz difusa en su borde izquierdo; las listas se desvanecen arriba y abajo al deslizar | APPROVED |
