@@ -42,7 +42,7 @@ class Recorrido {
         // llega SMPTE de la consola con el automático encendido
         tocar(texto("Bloqueado")); texto("Automático")
         tocar(texto("Demo")); foto("04-demo"); tocar(texto("Que llegue SMPTE de la consola"))
-        hallar(By.text(Pattern.compile("Sonando, 4 cues")), "canción sonando"); Thread.sleep(1500); foto("05-sonando")
+        hallar(By.textStartsWith("Sigue en"), "próximo cue"); Thread.sleep(7000); foto("05-sonando")
 
         // cambiar de tarjeta con señal pide confirmar
         tocar(hallar(By.desc(Pattern.compile("Tarjeta: .*")), "tarjeta")); tocar(texto("CABLE Output (demo)"))
