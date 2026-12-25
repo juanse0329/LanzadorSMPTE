@@ -68,7 +68,7 @@ private fun App() {
             capas.pila.forEach { c ->
                 key(c) {
                     Box(Modifier.fillMaxSize().background(Color(0x8C050908)).pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding().imePadding().padding(16.dp), Alignment.Center) {
-                        Column(Modifier.widthIn(max = c.ancho).fillMaxWidth().then(if (c.llena) Modifier.fillMaxSize() else Modifier).vidrio(velo = .07f).padding(24.dp)) { c.contenido() }
+                        Column(Modifier.widthIn(max = c.ancho).fillMaxWidth().then(if (c.llena) Modifier.fillMaxSize() else Modifier).vidrio(velo = .07f).padding(24.dp)) { c.contenido(this) }
                     }
                 }
             }
