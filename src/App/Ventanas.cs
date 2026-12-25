@@ -122,6 +122,7 @@ public sealed class Ventanas(Grid raiz)
     /// <summary>Foto de lo que se ve, a un cuarto de tamaño y difuminada.</summary>
     private BitmapSource Foto()
     {
+        long t = System.Diagnostics.Stopwatch.GetTimestamp();
         const double k = .25;
         int w = Math.Max(4, (int)(raiz.ActualWidth * k)), h = Math.Max(4, (int)(raiz.ActualHeight * k));
         var foto = new RenderTargetBitmap(w, h, 96 * k, 96 * k, PixelFormats.Pbgra32);
@@ -133,8 +134,12 @@ public sealed class Ventanas(Grid raiz)
         for (int i = 3; i < a.Length; i += 4) a[i] = 255;
         var r = BitmapSource.Create(w, h, 96, 96, PixelFormats.Bgr32, null, a, w * 4);
         r.Freeze();
+        MsFoto = System.Diagnostics.Stopwatch.GetElapsedTime(t).TotalMilliseconds;
         return r;
     }
+
+    /// <summary>Lo que tardó la última foto. Lo miran las pruebas.</summary>
+    public double MsFoto { get; private set; }
 
     /// <summary>Promedia cada punto con sus vecinos a lo largo de una línea. Tres pasadas equivalen a un difuminado suave.</summary>
     private static void Correr(byte[] de, byte[] a, int largo, int lineas, int paso, int salto, int radio)
@@ -226,8 +231,10 @@ public sealed class Ventanas(Grid raiz)
         private void Enfocar()
         {
             if (Cerrada || IsKeyboardFocusWithin) return;
-            if (!_contenido.MoveFocus(new TraversalRequest(FocusNavigationDirection.First))) { Focusable = true; FocusVisualStyle = null; Focus(); }
-            if (Keyboard.FocusedElement is TextBox t) t.SelectAll();
+            // si hay algo que escribir, ahí; si no, a la ventana misma, para que ningún botón aparezca marcado
+            if (Buscar<TextBox>(_contenido, t => t.IsVisible && t.IsEnabled) is { } campo) { campo.Focus(); campo.SelectAll(); return; }
+            (Focusable, FocusVisualStyle) = (true, null);
+            Focus();
         }
 
         private void Colocar()
@@ -296,14 +303,14 @@ public sealed class Ventanas(Grid raiz)
             _v._pila.Remove(this);
         }
 
-        internal Button? Principal() => Buscar(_contenido);
-        private static Button? Buscar(DependencyObject o)
+        internal Button? Principal() => Buscar<Button>(_contenido, GetPrincipal);
+        private static T? Buscar<T>(DependencyObject o, Func<T, bool> cual) where T : DependencyObject
         {
             for (int i = 0; i < VisualTreeHelper.GetChildrenCount(o); i++)
             {
                 var h = VisualTreeHelper.GetChild(o, i);
-                if (h is Button b && GetPrincipal(b)) return b;
-                if (Buscar(h) is { } x) return x;
+                if (h is T b && cual(b)) return b;
+                if (Buscar(h, cual) is { } x) return x;
             }
             return null;
         }

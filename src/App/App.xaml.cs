@@ -70,6 +70,7 @@ public partial class App : Application
             _control.Anotar(Nivel.Error, $"Error en la ventana: {x.Exception.Message}");
             x.Handled = true;
         };
+        _control.Anotar(Nivel.Info, $"{Nombre} {System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}. Dibujo de ventanas: {(System.Windows.Media.RenderCapability.Tier >> 16 == 0 ? "sin tarjeta de video" : "con la tarjeta de video")}");
         _audio = new ServicioAudio(_control);
         _audio.Buscar();
         _audio.Elegir(_control.Show.Entrada, _control.Show.Salida);

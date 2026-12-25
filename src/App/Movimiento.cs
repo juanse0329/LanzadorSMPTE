@@ -74,7 +74,7 @@ public sealed class Deslizador
         if (Lienzo is not { ActualHeight: > 0 } l) return;
         double b = GetBorde(_s), alto = l.ActualHeight;
         if (!Activo || b <= 0 || alto < b * 3) { l.OpacityMask = null; return; }
-        l.OpacityMask = Cristal.Congelar(new LinearGradientBrush([new(Colors.Transparent, 0), new(Colors.Black, b / alto), new(Colors.Black, 1 - b / alto), new(Colors.Transparent, 1)], new Point(0, 0), new Point(0, 1)));
+        l.OpacityMask = Cristal.Congelar(new LinearGradientBrush([new(Colors.Transparent, 0), new(Colors.Black, b / alto), new(Colors.Black, 1 - b / alto), new(Colors.Transparent, 1)], new Point(0, 0), new Point(0, alto)) { MappingMode = BrushMappingMode.Absolute });      // en puntos: si no, se mide sobre lo dibujado y no sobre la lista
     }
 
     private void Rueda(object o, MouseWheelEventArgs e)

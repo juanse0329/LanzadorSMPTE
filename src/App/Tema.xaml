@@ -174,7 +174,7 @@
   <DataTemplate x:Key="RenglonVivo">
     <Grid Margin="0,0,0,4" MinHeight="62"><local:Relleno Avance="{Binding V.Avance}"/>
       <Grid Margin="14,7,8,7">
-        <Grid.ColumnDefinitions><ColumnDefinition Width="128"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="146"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <TextBlock Text="{Binding V.Relativa}" FontFamily="{StaticResource Numeros}" FontSize="17" FontWeight="SemiBold" Foreground="{Binding V.Menor}" VerticalAlignment="Center" Opacity="{Binding V.Opacidad}"/>
         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0" Opacity="{Binding V.Opacidad}">
           <TextBlock Text="{Binding V.Nombre}" FontSize="20" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>

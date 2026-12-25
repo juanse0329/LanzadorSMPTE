@@ -17,7 +17,7 @@
     <Canvas x:Name="Zona" Grid.Row="2" Background="Transparent" SizeChanged="AlMedir" ClipToBounds="True">
       <local:Placa x:Name="Reloj" Padding="0" AnchoLuz="220">
         <Grid ClipToBounds="True">
-          <TextBlock x:Name="Hora" Text="--:--:--:--" FontFamily="{StaticResource Numeros}" FontWeight="Bold" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+          <Canvas><TextBlock x:Name="Hora" Text="--:--:--:--" FontFamily="{StaticResource Numeros}" FontWeight="Bold"/></Canvas>
           <StackPanel x:Name="Avisos" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,28,0">
             <TextBlock x:Name="Senal" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Right"/>
             <TextBlock x:Name="Fallo" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Falla}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" MaxWidth="420"/>

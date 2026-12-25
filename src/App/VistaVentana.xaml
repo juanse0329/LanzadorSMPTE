@@ -6,7 +6,7 @@
   <!-- va encima de Resolume: el mismo color, sin láminas de vidrio que calcular -->
   <Window.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#1B5136"/><GradientStop Color="#0F1915" Offset="0.55"/><GradientStop Color="#142B31" Offset="1"/></LinearGradientBrush></Window.Background>
   <Window.Resources>
-    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="9,5"/><Setter Property="FontSize" Value="12.5"/><Setter Property="Focusable" Value="False"/></Style>
+    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="7,5"/><Setter Property="FontSize" Value="12.5"/><Setter Property="Focusable" Value="False"/></Style>
   </Window.Resources>
   <Border BorderBrush="{StaticResource Linea}" BorderThickness="1">
     <DockPanel x:Name="Contenido">

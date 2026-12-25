@@ -29,7 +29,7 @@
                 <DataTemplate>
                   <Button Click="AlAjustar" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="14,8" Margin="0,0,0,4" Background="{Binding V.Fondo}" BorderBrush="{Binding V.Borde}">
                     <DockPanel>
-                      <TextBlock Text="{Binding V.Relativa}" Width="128" FontFamily="{StaticResource Numeros}" FontSize="17" Foreground="{Binding V.ColorHora}" VerticalAlignment="Center"/>
+                      <TextBlock Text="{Binding V.Relativa}" Width="146" FontFamily="{StaticResource Numeros}" FontSize="17" Foreground="{Binding V.ColorHora}" VerticalAlignment="Center"/>
                       <TextBlock DockPanel.Dock="Right" Text="›" FontSize="22" Foreground="{StaticResource Suave}" VerticalAlignment="Center" Margin="10,0,4,4"/>
                       <StackPanel><TextBlock Text="{Binding V.Nombre}" FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding V.Detalle}" Foreground="{Binding V.ColorDetalle}" FontWeight="Medium"/></StackPanel>
                     </DockPanel>

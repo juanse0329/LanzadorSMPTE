@@ -15,6 +15,10 @@ internal static class Capturas
     public static bool Activas { get; private set; }
 
     [DllImport("user32.dll")] private static extern bool MoveWindow(IntPtr h, int x, int y, int an, int al, bool pintar);
+    [DllImport("user32.dll")] private static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] private static extern void mouse_event(uint op, int x, int y, int dato, IntPtr extra);
+    [DllImport("user32.dll")] private static extern void keybd_event(byte tecla, byte codigo, uint op, IntPtr extra);
+    [DllImport("user32.dll")] private static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] private static extern bool ShowWindow(IntPtr h, int como);
 
     /// <summary>Usa el Bloc de notas en lugar de Arena para comprobar que la vista sigue a otra ventana.</summary>
@@ -228,6 +232,34 @@ internal static class Capturas
             v.VerCues(c.Show.Canciones[0]);
             await Task.Delay(800);
             Foto(v, "vivo-cues-de-una");
+            c.Anotar(Nivel.Info, $"Foto difuminada: {v.Ventanas.MsFoto:0} ms");
+            // con el mouse de verdad: un toque corto no lanza; sostenido, sí
+            SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(v).Handle);
+            var sostenido = Buscar<BotonSostenido>(v.Lienzo, b => b.IsVisible);
+            var centro = sostenido.PointToScreen(new Point(sostenido.ActualWidth / 2, sostenido.ActualHeight / 2));
+            async Task Apretar(int ms)
+            {
+                SetCursorPos((int)centro.X, (int)centro.Y);
+                await Task.Delay(250);
+                mouse_event(2, 0, 0, 0, 0);
+                await Task.Delay(ms);
+                if (ms is > 350 and < 500) Foto(v, "sosteniendo");
+                mouse_event(4, 0, 0, 0, 0);
+                await Task.Delay(700);
+            }
+            var previo = c.UltimoLanzamiento;
+            await Apretar(120);
+            await Apretar(400);
+            if (c.UltimoLanzamiento != previo) throw new InvalidOperationException("Un toque corto lanzó el cue");
+            await Apretar(900);
+            if (c.UltimoLanzamiento == previo) throw new InvalidOperationException("Mantener presionado no lanzó el cue");
+            c.Anotar(Nivel.Info, "Mantener presionado: el toque corto no lanza y el sostenido sí");
+            // Esc cierra la ventana, no la pantalla
+            keybd_event(0x1B, 0, 0, 0); keybd_event(0x1B, 0, 2, 0);
+            await Task.Delay(500);
+            if (v.Ventanas.Hay || v.Pagina is null) throw new InvalidOperationException("Esc no cerró solo la ventana");
+            v.VerCues(c.Show.Canciones[0]);
+            await Task.Delay(500);
             // empieza a sonar: esa ventana se cierra sola
             c.PonerAutomatico(true);
             audio.Reproducir(Tc.Parse("00:59:59:00"), 30);
@@ -250,7 +282,10 @@ internal static class Capturas
             gr.Marcar();
             if (gr.Van != 0) throw new InvalidOperationException("Marcó con el reloj fuera de la canción");
             audio.Reproducir(Tc.Parse("01:04:00:00"), 30);
-            for (int i = 0; i < 4; i++) { await Task.Delay(1300); gr.Marcar(); gr.Marcar(); }
+            for (int i = 0; i < 3; i++) { await Task.Delay(1300); gr.Marcar(); gr.Marcar(); }
+            await Task.Delay(1300);
+            keybd_event(0x20, 0, 0, 0); keybd_event(0x20, 0, 2, 0);      // la barra espaciadora también
+            await Task.Delay(200);
             if (gr.Van != 4) throw new InvalidOperationException($"Se marcaron {gr.Van} cues, y debían ser 4");
             await Task.Delay(500);
             Foto(v, "grabar");
@@ -276,6 +311,17 @@ internal static class Capturas
             Clic(v.ConEfectos);
             audio.Cortar();
             await Task.Delay(1000);
+            // el simulador ocupa el lugar de la tarjeta solo mientras suena
+            c.Cambiar(h => h with { Entrada = new Conexion("Windows", "Tarjeta de prueba", 1), Salida = null });
+            audio.Elegir(c.Show.Entrada, null);
+            await Task.Delay(1500);
+            Simulacion.Reproducir(v, c, audio, Tc.Parse("05:00:00:00"), 30);
+            await Task.Delay(1800);
+            if (c.Monitor.Estado().SinSenal || c.Show.Entrada?.Nombre != "Tarjeta de prueba") throw new InvalidOperationException("El simulador no reemplazó a la tarjeta");
+            Simulacion.Cortar(c, audio);
+            await Task.Delay(1800);
+            if (audio.EstadoEntrada.Contains("simulador")) throw new InvalidOperationException("No volvió la tarjeta: " + audio.EstadoEntrada);
+            c.Anotar(Nivel.Info, "Al cortar el simulador volvió la tarjeta");
             Foto(v.Vista!, "vista-general");
             File.WriteAllLines(Path.Combine(destino, "registro.txt"), c.Notas().Reverse().Select(n => $"{n.Hora:HH:mm:ss.fff} {n.Nivel} {n.Texto}"));
         }
