@@ -1,0 +1,93 @@
+package cueline.nucleo
+
+import kotlinx.coroutines.flow.StateFlow
+
+enum class Nivel { Info, Bien, Aviso, Error }
+
+data class Nota(val numero: Long, val hora: String, val nivel: Nivel, val texto: String)
+
+/** La información de red de un computador con CueLine. */
+data class Equipo(val nombre: String, val ip: String, val puerto: Int, val version: String, val demo: Boolean)
+
+enum class Enlace { Conectado, Perdido }
+
+/** Lo que cambia muchas veces por segundo. */
+data class Reloj(
+    val hora: String? = null, val sinSenal: Boolean = true, val fps: Int = 30, val automatico: Boolean = false,
+    /** La canción que suena. Nula si el reloj lleva 10 segundos quieto. */
+    val cancion: String? = null, val cue: String? = null, val vuelta: Int = 0, val cueBloqueado: Boolean = false, val cueHace: Double = 0.0,
+    val siguiente: Proximo? = null, val enPausa: Boolean = true, val nivel: Float = 0f, val perdidas: Int = 0, val saltos: Int = 0, val midiendo: Long = 0,
+)
+
+data class Simulador(val encendido: Boolean = false, val db: Int = -12, val silencio: Boolean = false)
+data class Lanzado(val nombre: String, val bien: Boolean, val hora: String)
+
+/** Un control de Arena que un cue puede cambiar. */
+data class Parametro(val ruta: String, val grupo: String, val nombre: String, val tipo: String, val valor: Double, val min: Double = 0.0, val max: Double = 1.0, val factor: Double = 100.0, val unidad: String = "%")
+data class Elemento(val kind: String, val id: Long?, val name: String, val donde: String, val parent: String = "")
+
+data class Estado(
+    val enlace: Enlace = Enlace.Conectado,
+    val show: Show,
+    val simulador: Simulador = Simulador(),
+    val entradas: List<Conexion> = emptyList(), val salidas: List<Conexion> = emptyList(),
+    val estadoEntrada: String = "", val estadoSalida: String = "",
+    val arenaConectado: Boolean = true, val estadoArena: String = "", val deck: String = "", val elementos: List<Elemento> = emptyList(),
+    /** Acciones que no encuentran su elemento: identificador del cue y qué pasa. */
+    val fallas: Map<String, List<String?>> = emptyMap(),
+    val fines: Map<String, Int> = emptyMap(),
+    val ultimo: Lanzado? = null, val notas: List<Nota> = emptyList(),
+)
+
+/** Todo lo que la tablet le puede pedir al computador. Un pedido por la red será uno de estos. */
+sealed interface Orden {
+    data class Automatico(val si: Boolean) : Orden
+    data class Lanzar(val cue: String) : Orden
+    data class Probar(val destino: Destino) : Orden
+    data class GuardarCancion(val cancion: Cancion) : Orden
+    data class BorrarCancion(val id: String) : Orden
+    data class DuplicarCancion(val id: String) : Orden
+    data class GuardarCue(val cancion: String, val cue: Cue) : Orden
+    data class BorrarCue(val id: String) : Orden
+    data class DuplicarCue(val id: String) : Orden
+    data class AlternarCue(val id: String) : Orden
+    data object GuardarEscena : Orden
+    data object DescartarCambios : Orden
+    data class CrearEscena(val nombre: String, val copia: Boolean) : Orden
+    data class LlamarEscena(val id: String) : Orden
+    data class NombrarEscena(val nombre: String) : Orden
+    data class BorrarEscena(val id: String) : Orden
+    data object AlternarDeck : Orden
+    /** confirmado: la persona aceptó seguir aunque esté llegando SMPTE. */
+    data class UsarEntrada(val entrada: Conexion, val confirmado: Boolean = false) : Orden
+    data class UsarSalida(val salida: Conexion) : Orden
+    data class Reproducir(val desde: String, val fps: Int, val confirmado: Boolean = false) : Orden
+    data object Cortar : Orden
+    data class Volumen(val db: Int) : Orden
+    data class Silencio(val si: Boolean) : Orden
+    data object BuscarTarjetas : Orden
+    data object ReiniciarConteo : Orden
+    data object LeerArena : Orden
+    data object DevolverControles : Orden
+    data class Ajustes(val host: String, val puerto: Int, val estableMs: Int, val maximoMinutos: Int) : Orden
+}
+
+sealed interface Respuesta {
+    data object Hecho : Respuesta
+    data class No(val porque: String) : Respuesta
+    /** Está llegando SMPTE: hay que preguntarle a la persona y repetir la orden con confirmado = true. */
+    data class Confirmar(val pregunta: String, val detalle: String) : Respuesta
+}
+
+/**
+ * Un computador con CueLine, visto desde la tablet. Las pantallas solo conocen esto: hoy lo cumple
+ * ServidorDemo y, después de la 1.0, lo cumplirá el que habla por la red, sin cambiar las pantallas.
+ */
+interface Servidor {
+    val equipo: Equipo
+    val estado: StateFlow<Estado>
+    val reloj: StateFlow<Reloj>
+    suspend fun ordenar(orden: Orden): Respuesta
+    suspend fun controles(elemento: Elemento): List<Parametro>
+    fun cerrar()
+}

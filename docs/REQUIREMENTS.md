@@ -76,7 +76,7 @@ Una acción ya cargada se puede abrir, cambiar y guardar en su mismo lugar, sin 
 - **Llenado:** corre una sola vez por cue en cada ventana. Las listas se actualizan en su sitio, sin volver a crearse.
 
 ### Control desde tablet (1.1)
-Pedido por el Product Owner el 2026-12-23. **No se empieza hasta que la 1.0 esté estable.** La usaría él mismo para operar lejos del computador.
+Pedido por el Product Owner el 2026-12-23. **El servidor del computador no se empieza hasta que la 1.0 esté estable.** La app de la tablet se adelanta en modo demo, en la rama `android-tablet` (2026-12-25). La usaría él mismo para operar lejos del computador.
 
 - **Alcance:** todos los controles de la app del computador: canciones, cues y escenas, lanzar, AUTOMÁTICO/BLOQUEADO, simulador, cambio de tarjeta y canal, conexión con Arena, estabilidad y registro.
 - **Reparto:** el computador sigue leyendo el SMPTE, decidiendo y lanzando. La tablet muestra y ordena. El sonido del simulador sale por la tarjeta del computador.
