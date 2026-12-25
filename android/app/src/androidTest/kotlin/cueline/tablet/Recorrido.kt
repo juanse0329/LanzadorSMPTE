@@ -48,7 +48,9 @@ class Recorrido {
         tocar(hallar(By.desc(Pattern.compile("Tarjeta: .*")), "tarjeta")); tocar(texto("CABLE Output (demo)"))
         texto("¿Cambiar de tarjeta?"); foto("06-confirmar"); tocar(texto("Cancelar"))
 
-        tocar(nombre("En vivo")); texto("Salir"); Thread.sleep(8000); foto("07-en-vivo")
+        // el emulador es lento: se empieza la canción de nuevo para alcanzar a ver la línea de tiempo
+        tocar(texto("Demo")); tocar(texto("Cortar el SMPTE de la consola")); tocar(texto("Demo")); tocar(texto("Que llegue SMPTE de la consola"))
+        tocar(nombre("En vivo")); texto("Salir"); nombre("Cue Coro"); Thread.sleep(6000); foto("07-en-vivo")
         tocar(nombre("Cue Coro")); foto("08-cue-en-vivo")
         // un toque corto no lanza; mantenerlo sí
         val lanzar = nombre("Mantén presionado para lanzar"); val punto = lanzar.visibleCenter
