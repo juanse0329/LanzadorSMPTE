@@ -47,5 +47,6 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D042 | Tablet 0.3, «En vivo»: los cues de una canción que no suena se ven en una ventana con scroll. Reemplaza la vista completa de D037 | APPROVED |
 | D043 | Tablet 0.3: las listas se desvanecen solo en el espacio libre que las rodea, nunca dentro de su zona. Precisa D040 | APPROVED |
 | D044 | Tablet 0.3: modo grabación, desde las opciones de cada canción. Marca cues con un botón mientras corre el reloj | APPROVED |
-| D045 | Un cue grabado queda sin acciones, «por completar», y no lanza ni cuenta para el show hasta tenerlas. El programa del PC hoy exige al menos una acción: hay que admitirlo al hacer el servidor | PROPOSED |
-| D046 | Tablet 0.3: al cortar el simulador se vuelve sola a la tarjeta que estaba en uso. En el PC hoy hay que elegirla de nuevo a mano | PROPOSED |
+| D045 | Un cue grabado queda sin acciones, «por completar», y no lanza ni cuenta para el show hasta tenerlas. El programa del PC hoy exige al menos una acción: hay que admitirlo al hacer el servidor | APPROVED |
+| D046 | Tablet 0.3: al cortar el simulador se vuelve sola a la tarjeta que estaba en uso. En el PC hoy hay que elegirla de nuevo a mano | APPROVED |
+| D047 | Lo probado en la tablet, funciones y línea gráfica (D033 a D046), se llevará también a la versión de PC. No se toca el PC antes de la 1.0 | APPROVED |

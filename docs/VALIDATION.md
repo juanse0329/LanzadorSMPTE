@@ -70,5 +70,4 @@ Todo simulado. El recorrido en el emulador incluye lista de cues en vivo, revisa
 
 ## Tablet, demo 0.3 (rama `android-tablet`)
 Todo simulado: 15 pruebas del núcleo y recorrido en emulador, con grabación de cues por botón y por barra espaciadora.
-- Sin probar: las flechas con el teclado físico del Product Owner. En el emulador se probaron con teclas enviadas por software.
-- [ ] En la tablet del Product Owner: lo nuevo.
+- [x] En la tablet del Product Owner: "todo funcionando" (2026-12-25).
