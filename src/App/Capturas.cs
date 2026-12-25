@@ -242,14 +242,21 @@ internal static class Capturas
                 SetCursorPos((int)centro.X, (int)centro.Y);
                 await Task.Delay(250);
                 mouse_event(2, 0, 0, 0, 0);
-                await Task.Delay(ms);
-                if (ms is > 350 and < 500) Foto(v, "sosteniendo");
+                await Task.Delay(Math.Min(ms, 400));
+                if (ms > 400) { Foto(v, "sosteniendo"); await Task.Delay(ms - 400); }
                 mouse_event(4, 0, 0, 0, 0);
                 await Task.Delay(700);
             }
             var previo = c.UltimoLanzamiento;
             await Apretar(120);
-            await Apretar(400);
+            await Apretar(300);
+            // un toque corto mientras la pantalla se congela casi un segundo
+            mouse_event(2, 0, 0, 0, 0);
+            await Task.Delay(100);
+            Thread.Sleep(150);
+            mouse_event(4, 0, 0, 0, 0);
+            Thread.Sleep(800);
+            await Task.Delay(900);
             if (c.UltimoLanzamiento != previo) throw new InvalidOperationException("Un toque corto lanzó el cue");
             await Apretar(900);
             if (c.UltimoLanzamiento == previo) throw new InvalidOperationException("Mantener presionado no lanzó el cue");

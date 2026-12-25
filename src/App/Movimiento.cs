@@ -215,13 +215,14 @@ public sealed class BotonSostenido : ButtonBase
         int vez = ++_vez;
         if (!IsPressed) { BeginAnimation(ProgresoProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(160))); return; }
         var a = new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(Ms));
-        a.Completed += (_, _) =>
+        // si la pantalla se demoró, primero se atiende lo que hizo la mano: soltar a tiempo siempre gana
+        a.Completed += (_, _) => Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, () =>
         {
             if (vez != _vez || !IsPressed || !IsEnabled) return;
             _vez++;
             BeginAnimation(ProgresoProperty, new DoubleAnimation(0, TimeSpan.FromMilliseconds(260)));
             RaiseEvent(new RoutedEventArgs(SostenidoEvent, this));
-        };
+        });
         BeginAnimation(ProgresoProperty, a);
     }
 }
