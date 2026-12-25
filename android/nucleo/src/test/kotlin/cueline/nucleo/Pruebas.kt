@@ -75,7 +75,8 @@ class Pruebas {
         bien(Orden.Reproducir("01:02:00:00", 25, true)); pasar(2.0)
         assertTrue(e.simulador.encendido); assertFalse(s.consolaEnviando); assertEquals("b", r.cancion); assertEquals(25, r.fps)
         bien(Orden.Reproducir("01:00:00:00", 30)); pasar(1.0); assertEquals("a", r.cancion)    // ya era el simulador: no pregunta
-        bien(Orden.Cortar); pasar(1.0); assertTrue(r.sinSenal)
+        assertEquals(Demo.simulador, e.show.entrada)
+        bien(Orden.Cortar); pasar(1.0); assertTrue(r.sinSenal); assertEquals(Demo.soundgrid, e.show.entrada)
         assertIs<Respuesta.No>(o(Orden.Reproducir("01:00:00:28", 25)))
     }
 

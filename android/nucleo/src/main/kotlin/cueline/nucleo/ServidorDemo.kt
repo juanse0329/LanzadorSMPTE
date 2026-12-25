@@ -30,6 +30,8 @@ class ServidorDemo(
     /** Quién está generando la hora. La consola es la señal inventada de la tarjeta SoundGrid. */
     private class Fuente(val consola: Boolean, val desde: Tc, val fps: Int, val inicio: Double) { var enviados = 0L }
     private var fuente: Fuente? = null
+    /** La tarjeta que estaba en uso antes de encender el simulador, para volver a ella al cortarlo. */
+    private var entradaPrevia: Conexion? = null
     private var numero = 0L
     private var midiendo = ahora()
     private var vueltaRed = Double.MAX_VALUE
@@ -180,6 +182,7 @@ class ServidorDemo(
                 canal(o.entrada)
                 if (o.entrada == s.entrada) return Respuesta.Hecho
                 if (!motor.sinSenal && !o.confirmado) return Respuesta.Confirmar("¿Cambiar de tarjeta?", "Está llegando SMPTE por «${s.entrada?.nombre}». Si cambias, los cues dejan de lanzarse hasta que llegue señal por la nueva.")
+                entradaPrevia = null
                 aplicar(s.copy(entrada = o.entrada))
                 anotar(Nivel.Info, "Entrada: ${o.entrada.nombre}, canal ${o.entrada.canal}")
             }
@@ -190,7 +193,7 @@ class ServidorDemo(
                 if (tc.f >= o.fps) throw Falla("Ese cuadro no existe a esos cuadros por segundo.")
                 if (!motor.sinSenal && !e.simulador.encendido && !o.confirmado) return Respuesta.Confirmar("¿Encender el simulador?", "Está llegando SMPTE de la consola. El simulador lo reemplaza y puede lanzar cues que no tocan.")
                 _estado.value = e.copy(simulador = e.simulador.copy(encendido = true))
-                if (s.entrada?.api != "SIM") aplicar(s.copy(entrada = Demo.simulador))
+                if (s.entrada?.api != "SIM") { entradaPrevia = s.entrada; aplicar(s.copy(entrada = Demo.simulador)) }
                 arrancar(false, tc, o.fps)
                 anotar(Nivel.Aviso, "Simulador encendido desde $tc")
             }
@@ -198,6 +201,8 @@ class ServidorDemo(
                 fuente = null
                 _estado.value = e.copy(simulador = e.simulador.copy(encendido = false))
                 anotar(Nivel.Info, "Simulador cortado")
+                entradaPrevia?.let { aplicar(_estado.value.show.copy(entrada = it)); anotar(Nivel.Info, "Entrada: ${it.nombre}, canal ${it.canal}") }
+                entradaPrevia = null
             }
             is Orden.Volumen -> _estado.value = e.copy(simulador = e.simulador.copy(db = o.db.coerceIn(-60, 0)))
             is Orden.Silencio -> _estado.value = e.copy(simulador = e.simulador.copy(silencio = o.si))
