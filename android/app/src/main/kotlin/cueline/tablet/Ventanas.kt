@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -47,6 +49,12 @@ import kotlin.math.sign
 
 /** Elige el lugar de una ventana de w x h: debajo del botón, encima, a un lado o, si no cabe, donde menos lo tape. */
 fun lugarJunto(o: Rect, w: Float, h: Float, ancho: Float, alto: Float, aire: Float): Offset {
+    // el teclado en pantalla puede tapar el botón: la ventana nunca sale de lo visible
+    val p = lugarIdeal(o, w, h, ancho, alto, aire)
+    return Offset(p.x.coerceIn(0f, maxOf(0f, ancho - w)), p.y.coerceIn(0f, maxOf(0f, alto - h)))
+}
+
+private fun lugarIdeal(o: Rect, w: Float, h: Float, ancho: Float, alto: Float, aire: Float): Offset {
     val x = (o.center.x - w / 2).coerceIn(0f, maxOf(0f, ancho - w))
     if (o.bottom + aire + h <= alto) return Offset(x, o.bottom + aire)
     if (o.top - aire - h >= 0) return Offset(x, o.top - aire - h)
@@ -83,7 +91,7 @@ fun Ventana(c: Capa, capas: Capas) {
             val s = .1f + .9f * a.value
             scaleX = s; scaleY = s; alpha = (a.value * 2.4f).coerceIn(0f, 1f); transformOrigin = punto
         }.pointerInput(Unit) { detectTapGestures { } }
-            .widthIn(max = c.ancho).fillMaxWidth().then(if (c.grande) Modifier.fillMaxSize() else Modifier).vidrio(velo = .085f, encima = true).padding(22.dp)) { c.contenido(this) }
+            .widthIn(max = c.ancho).fillMaxWidth().then(if (c.grande) Modifier.fillMaxSize() else Modifier).vidrio(velo = .085f, encima = true).then(if (c.grande) Modifier else Modifier.verticalScroll(rememberScrollState())).padding(22.dp)) { c.contenido(this) }
     }
 }
 
