@@ -113,7 +113,7 @@ private fun AhoraYSigue(servidor: Servidor, e: Estado, avance: Animatable<Float,
     val sigueId by servidor.ver { it.siguiente?.id }
     val falta by servidor.ver { r -> r.siguiente?.let { ceil(it.falta).toInt() } }
     val grande = if (bajo) 24 else 34
-    Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
         @Composable fun Lado(titulo: String, q: Cue?, m: Modifier) = Column(m) {
             Texto(titulo, 16, color = Tono.suave)
             Texto(q?.let { it.nombre.ifEmpty { "Cue" } } ?: "Nada", grande, FontWeight.Bold, if (q == null) Tono.suave else Tono.texto)
@@ -169,7 +169,7 @@ private fun LineaDeTiempo(servidor: Servidor, sesion: Sesion, e: Estado, c: Canc
             Ficha(q, seg, nombre, carril, x, w)
         }.sortedBy { it.seg }
     }
-    val arriba = (altoFicha + 4.dp) * carriles
+    val arriba = (altoFicha + 4.dp) * ((fichas.mapNotNull { it.carril }.maxOrNull() ?: 0) + 1)
     val tonoCancion = color(c.color)
     fun tono(q: Cue, seg: Double) = when { !q.activo -> Color(0xFF3A4540); q.id == actual -> Tono.verde; q.id == sigue -> Tono.texto; q.id in e.fallas -> Color(0xFF9C4048); seg < va() -> Color(0xFF2E6B4B); else -> Color(0xFF55665D) }
 

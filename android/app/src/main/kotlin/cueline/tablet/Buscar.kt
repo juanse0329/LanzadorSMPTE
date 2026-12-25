@@ -54,7 +54,7 @@ fun Buscar(alEntrar: (Equipo) -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), Alignment.Center) {
-        Column(Modifier.widthIn(max = 640.dp).fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(Modifier.widthIn(max = 660.dp).fillMaxWidth().vidrio().verticalScroll(rememberScrollState()).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Logo(210.dp)
             Espacio(24.dp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -67,7 +67,7 @@ fun Buscar(alEntrar: (Equipo) -> Unit) {
             Espacio(20.dp)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Demo.equipos.take(vistos).forEach { e ->
-                    Row(Modifier.fillMaxWidth().toque("Entrar a ${e.nombre}") { tocar(e) }.vidrio().padding(22.dp, 18.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().toque("Entrar a ${e.nombre}") { tocar(e) }.vidrioFino().padding(22.dp, 18.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Texto(e.nombre, 21, FontWeight.Bold)
                             Espacio(4.dp)

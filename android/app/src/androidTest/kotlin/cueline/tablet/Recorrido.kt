@@ -49,7 +49,12 @@ class Recorrido {
         texto("¿Cambiar de tarjeta?"); foto("06-confirmar"); tocar(texto("Cancelar"))
 
         tocar(nombre("En vivo")); texto("Salir"); Thread.sleep(8000); foto("07-en-vivo")
-        tocar(nombre("Cue Coro")); foto("08-cue-en-vivo"); tocar(texto("Cerrar"))
+        tocar(nombre("Cue Coro")); foto("08-cue-en-vivo")
+        // un toque corto no lanza; mantenerlo sí
+        val lanzar = nombre("Mantén presionado para lanzar"); val punto = lanzar.visibleCenter
+        d.click(punto.x, punto.y); Thread.sleep(1200); nombre("Mantén presionado para lanzar")
+        d.swipe(punto.x, punto.y, punto.x, punto.y, 400)
+        if (d.wait(Until.gone(By.desc("Mantén presionado para lanzar")), 8000) != true) throw AssertionError("No lanzó al mantenerlo")
         tocar(texto("Salir"))
 
         tocar(texto("Demo")); tocar(texto("Perder la conexión 6 segundos"))
@@ -65,8 +70,15 @@ class Recorrido {
         tocar(texto("+ Canción")); foto("11-cancion"); tocar(texto("Cancelar"))
         tocar(texto("Simulador")); Thread.sleep(400); foto("12-simulador")
         tocar(texto("Arena")); foto("13-arena")
-        tocar(texto("Registro")); foto("14-registro")
+        tocar(texto("Registro")); foto("14-registro"); texto("Canción demo 1, Coro (manual)")
         tocar(nombre("Escena Show demo")); foto("15-escenas"); tocar(texto("Cerrar"))
+
+        // entre canciones, y en una tablet pequeña
+        tocar(nombre("En vivo")); texto("Esperando SMPTE"); foto("16-en-vivo-sin-cancion"); tocar(texto("Salir"))
+        d.executeShellCommand("wm size 960x600"); Thread.sleep(2500)
+        tocar(texto("Demo")); tocar(texto("Que llegue SMPTE de la consola")); hallar(By.text("Sonando, 4 cues"), "canción sonando"); foto("17-pequena")
+        tocar(nombre("En vivo")); Thread.sleep(3000); foto("18-pequena-en-vivo")
+        d.executeShellCommand("wm size 1280x800")
     }
 
     @Test fun importar() {

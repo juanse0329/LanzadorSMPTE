@@ -46,11 +46,11 @@ float3 fondo(float2 p, float detalle) {
     float2 u = p / raiz; float a = raiz.x / raiz.y;
     float3 c = float3(0.055, 0.075, 0.067);
     float2 v = (u - float2(0.08, 0.02)) * float2(a, 1.0);
-    c += float3(0.045, 0.33, 0.19) * exp(-dot(v, v) * 2.6);
+    c += float3(0.04, 0.27, 0.155) * exp(-dot(v, v) * 2.6);
     v = (u - float2(0.97, 1.0)) * float2(a, 1.0);
-    c += cancion * 0.36 * exp(-dot(v, v) * 1.9);
+    c += cancion * 0.30 * exp(-dot(v, v) * 1.9);
     v = (u - float2(0.46, 1.08)) * float2(a, 1.0);
-    c += float3(0.04, 0.27, 0.16) * exp(-dot(v, v) * 4.5);
+    c += float3(0.035, 0.20, 0.12) * exp(-dot(v, v) * 4.5);
     float2 e = raiz;
     float d = tramo(p, float2(0.0, 0.585) * e, float2(0.26, 0.585) * e);
     d = min(d, tramo(p, float2(0.26, 0.585) * e, float2(0.26, 0.235) * e));
@@ -60,7 +60,7 @@ float3 fondo(float2 p, float detalle) {
     d = min(d, tramo(p, float2(0.705, 0.9) * e, float2(0.705, 0.585) * e));
     d = min(d, tramo(p, float2(0.705, 0.585) * e, float2(1.0, 0.585) * e)) / den;
     float nitida = 0.5 * smoothstep(2.6, 1.4, d) + 0.13 * exp(-d * 0.13);
-    float borrosa = 0.17 * exp(-d * d / 1100.0);
+    float borrosa = 0.075 * exp(-d * d / 1100.0);
     return c + float3(0.36, 0.92, 0.60) * mix(borrosa, nitida, detalle);
 }
 """

@@ -6,6 +6,8 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -22,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -45,6 +48,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -111,7 +115,7 @@ fun Panel(servidor: ServidorDemo, sesion: Sesion, alSalir: () -> Unit, alReinici
             Cabecera(servidor, sesion, e, if (bajo) 60.dp else 84.dp, angosto) { enVivo = true }
             if (e.enlace == Enlace.Perdido) AvisoEnlace(servidor.equipo.nombre)
             val quieto = e.enlace == Enlace.Perdido
-            Box(Modifier.weight(1f).alpha(if (quieto) .5f else 1f)) {
+            Box(Modifier.weight(1f)) {
                 var pestana by remember { mutableIntStateOf(0) }
                 val nombres = if (angosto) listOf("Canciones") + SECCIONES else SECCIONES
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -122,6 +126,8 @@ fun Panel(servidor: ServidorDemo, sesion: Sesion, alSalir: () -> Unit, alReinici
                         Box(Modifier.weight(1f)) { if (cual == "Canciones") Column { Canciones(servidor, sesion, e, avance, alSalir, alReiniciar) } else Seccion(cual, servidor, sesion, e) }
                     }
                 }
+                // sin conexión se puede mirar, pero no tocar
+                if (quieto) Box(Modifier.matchParentSize().background(Color(0x99070B09), RoundedCornerShape(Radio.panel)).pointerInput(Unit) { detectTapGestures { } })
             }
         }
     }
@@ -273,7 +279,7 @@ private fun TarjetaCancion(servidor: Servidor, sesion: Sesion, e: Estado, c: Can
     val cueActual by servidor.ver { it.cue }
     val bloqueado by servidor.ver { it.cueBloqueado }
     val malos = c.cues.count { it.id in e.fallas }
-    Column(Modifier.fillMaxWidth().alpha(if (c.activa) 1f else .55f).vidrio().padding(12.dp, 10.dp)) {
+    Column(Modifier.fillMaxWidth().vidrio().alpha(if (c.activa) 1f else .55f).padding(12.dp, 10.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Row(Modifier.weight(1f).toque(if (abierta) "Plegar ${c.nombre}" else "Desplegar ${c.nombre}", alTocar = alPlegar), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 val t = color(c.color)
