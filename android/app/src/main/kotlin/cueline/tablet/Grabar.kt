@@ -80,7 +80,6 @@ fun Grabar(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, alSalir: (
     val conectado = e.enlace == Enlace.Conectado
     val inicio = Tc.leer(c.inicio)
     val nuevos = remember { mutableStateListOf<String>() }      // lo marcado en esta grabación, en orden
-    fun posicion(hora: String, fps: Int) = Tc.leer(hora).segundos(fps) - inicio.segundos(fps)
     val fin = e.fines[c.id]
     val sin by servidor.ver { it.sinSenal }
     val dentro by remember(servidor, c.inicio, fin) {
@@ -88,25 +87,28 @@ fun Grabar(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, alSalir: (
     }.collectAsState(false)
     val puede = conectado && dentro
 
+    // siempre con lo último que se sabe: el botón y el teclado guardan esta función desde antes de que llegue la señal
+    val puedeYa by rememberUpdatedState(puede)
+    val cancion by rememberUpdatedState(c)
     fun marcar() {
         val r = servidor.reloj.value
         val hora = r.hora
-        if (!puede || hora == null) return
-        val s = posicion(hora, r.fps)
+        if (!puedeYa || hora == null) return
+        val desde = Tc.leer(cancion.inicio)
+        val s = Tc.leer(hora).segundos(r.fps) - desde.segundos(r.fps)
         // dos toques casi juntos son uno solo
-        if (c.cues.any { it.id in nuevos && abs(Tc.leer(it.desfase).segundos(r.fps) - s) < .15 }) return
-        val n = (c.cues.mapNotNull { Regex("""Cue (\d+)""").matchEntire(it.nombre)?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull() ?: 0) + 1
-        val q = Cue(nombre = "Cue $n", desfase = Tc.leer(hora).menos(inicio, r.fps).toString())
-        sesion.pedir(Orden.GuardarCue(c.id, q)) { nuevos.add(q.id) }
+        if (cancion.cues.any { it.id in nuevos && abs(Tc.leer(it.desfase).segundos(r.fps) - s) < .15 }) return
+        val n = (cancion.cues.mapNotNull { Regex("""Cue (\d+)""").matchEntire(it.nombre)?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull() ?: 0) + 1
+        val q = Cue(nombre = "Cue $n", desfase = Tc.leer(hora).menos(desde, r.fps).toString())
+        sesion.pedir(Orden.GuardarCue(cancion.id, q)) { nuevos.add(q.id) }
     }
-    val marcarYa by rememberUpdatedState(::marcar)
     val foco = remember { FocusRequester() }
     LaunchedEffect(capas.hay) { if (!capas.hay) foco.requestFocus() }
 
     // con teclado, la barra espaciadora también marca
     BoxWithConstraints(Modifier.fillMaxSize().displayCutoutPadding().onPreviewKeyEvent { t ->
         if (t.key != Key.Spacebar || capas.hay) return@onPreviewKeyEvent false
-        if (t.type == KeyEventType.KeyDown && t.nativeKeyEvent.repeatCount == 0) marcarYa()
+        if (t.type == KeyEventType.KeyDown && t.nativeKeyEvent.repeatCount == 0) marcar()
         true
     }.focusRequester(foco).focusable()) {
         val bajo = maxHeight < 560.dp
@@ -137,7 +139,7 @@ fun Grabar(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, alSalir: (
             Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(hueco)) {
                 Marcados(servidor, sesion, c, nuevos, Modifier.weight(1f).fillMaxHeight())
                 Column(Modifier.width(anchoBoton).fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
-                    BotonMarcar(puede, if (puede) "También con la barra espaciadora" else if (!conectado) "Sin conexión" else if (sin) "Esperando SMPTE" else "El reloj está fuera de esta canción", Modifier.weight(1f).fillMaxWidth()) { marcarYa() }
+                    BotonMarcar(puede, if (puede) "También con la barra espaciadora" else if (!conectado) "Sin conexión" else if (sin) "Esperando SMPTE" else "El reloj está fuera de esta canción", Modifier.weight(1f).fillMaxWidth()) { marcar() }
                     Boton("Deshacer la última marca", Modifier.fillMaxWidth(), activo = nuevos.isNotEmpty() && conectado) { nuevos.lastOrNull()?.let { x -> sesion.pedir(Orden.BorrarCue(x)) { nuevos.remove(x) } } }
                 }
             }
@@ -152,10 +154,10 @@ private fun BotonMarcar(activo: Boolean, detalle: String, modifier: Modifier, al
     val ambito = rememberCoroutineScope()
     val tacto = LocalHapticFeedback.current
     val puede by rememberUpdatedState(activo)
-    fun golpe() { if (!puede) return; alMarcar(); tacto.performHapticFeedback(HapticFeedbackType.LongPress); ambito.launch { destello.snapTo(1f); destello.animateTo(0f, tween(380)) } }
-    val golpear by rememberUpdatedState(::golpe)
-    Column(modifier.semantics { role = Role.Button; contentDescription = "Marcar cue"; onClick { golpear(); true } }
-        .pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); golpear() } }
+    val marcar by rememberUpdatedState(alMarcar)
+    fun golpe() { if (!puede) return; marcar(); tacto.performHapticFeedback(HapticFeedbackType.LongPress); ambito.launch { destello.snapTo(1f); destello.animateTo(0f, tween(380)) } }
+    Column(modifier.semantics { role = Role.Button; contentDescription = "Marcar cue"; onClick { golpe(); true } }
+        .pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); golpe() } }
         .vidrioFino(if (activo) Color(0xFFE5484D) else Color(0xFF5A2E33), Radio.panel)
         .drawBehind { drawRoundRect(Color.White.copy(alpha = .55f * destello.value), cornerRadius = CornerRadius(Radio.panel.toPx())) }, Arrangement.Center, Alignment.CenterHorizontally) {
         Texto("Marcar cue", 30, FontWeight.Bold, Color.White)
