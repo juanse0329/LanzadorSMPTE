@@ -47,7 +47,7 @@ jobs:
           Start-Process (Get-ChildItem anterior/*Setup.exe) -ArgumentList "--silent" -Wait
           Start-Sleep 6; Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
           $antes = "$env:APPDATA\LanzadorSMPTE\show.json"
-          Copy-Item tests/demo.json $antes -Force
+          mkdir (Split-Path $antes) -Force | Out-Null; Copy-Item tests/demo.json $antes -Force
           $h1 = (Get-FileHash $antes).Hash
           $exe1 = "$env:LOCALAPPDATA\LanzadorSMPTE\current\LanzadorSMPTE.exe"; $v1 = (Get-Item $exe1).VersionInfo.ProductVersion
           Start-Process (Get-ChildItem instalador/*Setup.exe) -ArgumentList "--silent" -Wait
