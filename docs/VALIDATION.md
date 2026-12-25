@@ -57,3 +57,9 @@ SoundGrid y la prueba de 2 horas quedan pendientes: el Product Owner no tiene eq
 - Entrada: fondo medido en 0, 0, 0 dentro de la app.
 - Accesos directos: nombre e ícono corregidos en escritorio, inicio y barra; uno ajeno quedó igual.
 - [x] En el equipo del Product Owner: "4 puntos andando" (2026-12-23), que eran reemplazar elementos, llenado, íconos y otra canción completa.
+
+## Tablet, demo 0.1 (rama `android-tablet`)
+Todo simulado: sin red, sin computador y sin Arena.
+- 14 pruebas del núcleo y un recorrido completo en un emulador de Android 14, a 1280x800 y 960x600.
+- Sin medir: fluidez en una tablet real, y el aspecto en Android 12 o anterior.
+- [ ] En la tablet del Product Owner: instalación, apariencia, fluidez y «En vivo».

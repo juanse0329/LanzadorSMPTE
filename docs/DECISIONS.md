@@ -35,3 +35,6 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D030 | La 1.0 es la versión que pase todas las pruebas, sin funciones nuevas. Lo nuevo va a la 1.1 | APPROVED |
 | D031 | Control completo desde una tablet Android por la red local, después de una 1.0 estable | APPROVED |
 | D032 | Adelantar la app de tablet en la rama `android-tablet`, solo en modo demo: sin servidor, sin red y sin cambiar el programa de Windows. Se une después de la 1.0, junto con el servidor. Precisa D031 | APPROVED |
+| D033 | Línea gráfica de la tablet: distribución y colores de la propuesta A, efecto de vidrio y esquinas poco redondeadas | APPROVED |
+| D034 | Pantalla completa «En vivo»: hora SMPTE, cue actual y siguiente, línea de tiempo con los cues, y bloqueo. Sin tarjeta ni simulador | APPROVED |
+| D035 | En «En vivo», lanzar un cue a mano exige mantener presionado, para evitar toques accidentales | PROPOSED |

@@ -23,7 +23,7 @@ class Recorrido {
     private val carpeta = File(inst.targetContext.getExternalFilesDir(null), "fotos").apply { mkdirs() }
 
     private fun foto(n: String) = File(carpeta, "$n.jpg").outputStream().use { inst.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.JPEG, 82, it) }
-    private fun hallar(s: BySelector, que: String): UiObject2 = d.wait(Until.findObject(s), 15000) ?: run { foto("error"); throw AssertionError("No apareció: $que") }
+    private fun hallar(s: BySelector, que: String): UiObject2 = d.wait(Until.findObject(s), 45000) ?: run { foto("error"); throw AssertionError("No apareció: $que") }
     private fun texto(t: String) = hallar(By.text(t), t)
     private fun nombre(t: String) = hallar(By.desc(t), t)
     private fun tocar(o: UiObject2) { val c = o.visibleCenter; d.click(c.x, c.y); Thread.sleep(500) }

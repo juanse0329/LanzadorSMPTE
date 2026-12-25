@@ -177,9 +177,10 @@ fun Senal(servidor: Servidor, e: Estado, tam: Int = 15) {
 
 @Composable
 private fun Cabecera(servidor: Servidor, sesion: Sesion, e: Estado, alto: Dp, angosto: Boolean, alEnVivo: () -> Unit) = Row(Modifier.fillMaxWidth().height(alto), verticalAlignment = Alignment.CenterVertically) {
-    if (!angosto) { Logo(alto * 1.3f); Espacio(26.dp) }
+    val chica = angosto || alto < 70.dp
+    if (!chica) { Logo(alto * 1.3f); Espacio(26.dp) }
     Column {
-        HoraSmpte(servidor, if (angosto) 30 else 48)
+        HoraSmpte(servidor, if (chica) 30 else 48)
         Senal(servidor, e)
     }
     Column(Modifier.weight(1f).padding(horizontal = 26.dp)) {

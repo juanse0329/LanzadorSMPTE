@@ -2,8 +2,10 @@
 App Android que mostrará y controlará CueLine. Hoy solo existe el **modo demo**: sin servidor y sin tocar el programa de Windows.
 
 - `nucleo/`: datos, pedidos, reglas del reloj y un computador de mentira (`ServidorDemo`). No depende de Android ni usa la red.
-- Las pantallas se harán cuando el Product Owner elija la línea gráfica.
+- `app/`: las pantallas, en Kotlin y Compose. Colores, letras y radios en `Tema.kt`; el vidrio en `Vidrio.kt` (con lente desde Android 13, más simple en los anteriores).
+- La app demo no pide permiso de internet y se instala aparte de la definitiva.
+- La animación de entrada se toma de `src/App/Recursos` al compilar.
 
 Las pantallas solo conocerán la interfaz `Servidor`. Después de la 1.0 se agrega el que habla por la red, sin rehacerlas.
 
-Pruebas: `gradle -p android :nucleo:test`
+Pruebas: `gradle -p android :nucleo:test`. En cada subida a la rama, GitHub también recorre la app en un emulador y deja la app en los archivos de la compilación.
