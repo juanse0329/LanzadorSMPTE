@@ -108,7 +108,7 @@ class Recorrido {
 
         // modo grabación, con el simulador
         tocar(nombre("Más de Canción demo 2")); tocar(texto("Grabar cues…")); texto("Esperando SMPTE"); foto("31-grabar")
-        tocar(texto("Reproducir con simulador")); texto("También con la barra espaciadora"); Thread.sleep(3000)
+        tocar(texto("Reproducir con simulador")); texto("Cortar simulador"); Thread.sleep(3500)
         tocar(nombre("Marcar cue")); nombre("Ajustar Cue 1"); Thread.sleep(2500); d.pressKeyCode(android.view.KeyEvent.KEYCODE_SPACE); nombre("Ajustar Cue 2")
         Thread.sleep(2500); tocar(nombre("Marcar cue")); nombre("Ajustar Cue 3"); foto("32-grabando")
         tocar(texto("Deshacer la última marca")); if (d.wait(Until.gone(By.desc("Ajustar Cue 3")), 8000) != true) throw AssertionError("No deshizo")

@@ -35,7 +35,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -155,9 +154,9 @@ private fun BotonMarcar(activo: Boolean, detalle: String, modifier: Modifier, al
     val puede by rememberUpdatedState(activo)
     fun golpe() { if (!puede) return; alMarcar(); tacto.performHapticFeedback(HapticFeedbackType.LongPress); ambito.launch { destello.snapTo(1f); destello.animateTo(0f, tween(380)) } }
     val golpear by rememberUpdatedState(::golpe)
-    Column(modifier.alpha(if (activo) 1f else .5f).semantics { role = Role.Button; contentDescription = "Marcar cue"; onClick { golpear(); true } }
+    Column(modifier.semantics { role = Role.Button; contentDescription = "Marcar cue"; onClick { golpear(); true } }
         .pointerInput(Unit) { awaitEachGesture { awaitFirstDown().consume(); golpear() } }
-        .vidrioFino(Color(0xFFE5484D), Radio.panel)
+        .vidrioFino(if (activo) Color(0xFFE5484D) else Color(0xFF5A2E33), Radio.panel)
         .drawBehind { drawRoundRect(Color.White.copy(alpha = .55f * destello.value), cornerRadius = CornerRadius(Radio.panel.toPx())) }, Arrangement.Center, Alignment.CenterHorizontally) {
         Texto("Marcar cue", 30, FontWeight.Bold, Color.White)
         Espacio(4.dp)
