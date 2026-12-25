@@ -10,7 +10,7 @@ using Control = LanzadorSmpte.Nucleo.Control;
 
 namespace LanzadorSmpte;
 
-public sealed record FilaVista(string Id, Brush Color, string Flecha, string Inicio, string Nombre, double Opacidad);
+public sealed record FilaVista(string Id, Brush? Luz, string Inicio, string Nombre, double Opacidad);
 public sealed record FilaCueVista(string Cancion, string Id, string Relativa, string Nombre, string Alternar, Brush Fondo, Avance? Avance, double Opacidad, Brush Menor);
 
 /// <summary>
@@ -35,7 +35,7 @@ public partial class VistaVentana : Window
     private bool _moviendo, _lista;
     private object? _huella;
     private readonly System.Collections.ObjectModel.ObservableCollection<Fila> _filas = [];
-    private bool? _armado, _senal;
+    private bool? _armado;
     private Vista _v;
 
     public VistaVentana(Control control, MainWindow app, ServicioAudio audio, Escenario escenario)
@@ -63,6 +63,16 @@ public partial class VistaVentana : Window
         Pintar();
     }
 
+    private static readonly Dictionary<string, Brush?> Luces = [];
+    /// <summary>Uno por color, para no volver a dibujar las filas que no cambiaron.</summary>
+    private static Brush? LuzDe(string color)
+    {
+        if (!Luces.TryGetValue(color, out var b)) Luces[color] = b = Placa.Resplandecer(MainWindow.Pincel(color));
+        return b;
+    }
+
+    private void AlMedirPestanas(object s, SizeChangedEventArgs e) => Pestaneo.Colocar(Caja, _pestana, 3, e.NewSize.Width - 6, false);
+
     private Brush B(string n) => (Brush)FindResource(n);
 
     // ---------- contenido ----------
@@ -73,12 +83,6 @@ public partial class VistaVentana : Window
         Hora.Text = e.Hora?.ToString() ?? "--:--:--:--";
         Hora.Foreground = e.SinSenal ? B("Suave") : B("Bien");
         if (_armado != e.Automatico) { Efectos.Armar(Armar, e.Automatico, _armado is not null); _armado = e.Automatico; }
-        if (_senal != !e.SinSenal)
-        {
-            _senal = !e.SinSenal;
-            Efectos.Senal(LineaSenal, !e.SinSenal);
-            Efectos.Reloj(Hora, !e.SinSenal);
-        }
         var cancion = _c.Show.Canciones.Find(c => c.Id == _escenario.Foco);
         var cue = cancion?.Cues.Find(q => q.Id == e.CueActual);
         Ahora.Text = (e.SinSenal && !e.EnPausa ? "Sin señal. " : "") + (e.EnPausa ? "Reloj detenido" : cancion is null ? "Fuera de las canciones" : cue is null || cue.Nombre == "" ? cancion.Nombre : $"{cancion.Nombre}, {cue.Nombre}");
@@ -102,9 +106,9 @@ public partial class VistaVentana : Window
         Fila.Igualar(_filas, _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).Select(c =>
         {
             bool abierta = _escenario.Abierta(c.Id);
-            return (c.Id, (object)new FilaVista(c.Id, MainWindow.Pincel(c.Color), abierta ? "▾" : "▸", c.Inicio, c.Nombre + (c.Activa ? "" : " (desactivada)"), c.Activa ? 1 : 0.55), !abierta ? [] :
-                c.Cues.OrderBy(q => Tc.Parse(q.Desfase).Segundos(30)).Select(q => (q.Id, (object)new FilaCueVista(c.Id, q.Id, "+" + q.Desfase[..8], q.Nombre == "" ? "Cue" : q.Nombre,
-                    q.Activo ? "Desactivar" : "Activar", _escenario.Foco is not null && q.Id == e.Siguiente?.Id ? B("Panel") : Brushes.Transparent, _escenario.Avance(q.Id), q.Activo ? 1 : 0.5, B(q.Id != _escenario.Cue ? "Suave" : e.CueBloqueado ? "Aviso" : "Bien")))).ToArray());
+            return (c.Id, (object)new FilaVista(c.Id, LuzDe(c.Color), c.Inicio, c.Nombre + (c.Activa ? "" : " (desactivada)"), c.Activa ? 1 : 0.55), !abierta ? [] :
+                c.Cues.OrderBy(q => Tc.Parse(q.Desfase).Segundos(30)).Select(q => (q.Id, (object)new FilaCueVista(c.Id, q.Id, "+" + q.Desfase[..8], (q.Nombre == "" ? "Cue" : q.Nombre) + (q.Pendiente ? " (por completar)" : ""),
+                    q.Activo ? "Desactivar" : "Activar", _escenario.Foco is not null && q.Id == e.Siguiente?.Id ? B("Boton") : Brushes.Transparent, _escenario.Avance(q.Id), q.Activo ? 1 : 0.5, B(q.Id != _escenario.Cue ? "Suave" : e.CueBloqueado ? "Aviso" : "Bien")))).ToArray());
         }).ToArray());
         Escenario.Rodar(_escenario, Rodillo, Lista, _filas, ref _focoVisto, ref _alturaPrevia, ref _vueltaVista);
     }
@@ -114,6 +118,7 @@ public partial class VistaVentana : Window
 
     public void Pestana(int cual)
     {
+        if (IsLoaded && cual != _pestana) Pestaneo.Colocar(Caja, cual, 3, ((FrameworkElement)Caja.Parent).ActualWidth, true);
         _pestana = cual;
         static Visibility V(bool si) => si ? Visibility.Visible : Visibility.Collapsed;
         (Rodillo.Visibility, Entrada.Visibility, Simulador.Visibility) = (V(cual == 0), V(cual == 1), V(cual == 2));

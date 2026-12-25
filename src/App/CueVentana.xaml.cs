@@ -6,7 +6,7 @@ using Control = LanzadorSmpte.Nucleo.Control;
 
 namespace LanzadorSmpte;
 
-public partial class CueVentana : Window
+public partial class CueVentana : Hoja
 {
     private sealed record Elegido(Destino D)
     {
@@ -36,8 +36,7 @@ public partial class CueVentana : Window
         _antes = cue ?? new Cue();
         _elegidos = [.. _antes.Targets.Select(t => new Elegido(t))];
         InitializeComponent();
-        Efectos.Barra(this);
-        Title = cue is null ? "Agregar cue" : "Editar cue";
+        Encabezado.Text = cue is null ? "Agregar cue" : "Editar cue";
         Nombre.Text = _antes.Nombre;
         var lista = _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).ToArray();
         Canciones.ItemsSource = lista;
@@ -48,7 +47,6 @@ public partial class CueVentana : Window
         MostrarValor();
         Loaded += async (_, _) =>
         {
-            Nombre.Focus();
             if (await _c.Arena.Actualizar() && Elementos.SelectedItem is null && _editando is null) Filtrar();      // lista fresca, por si movieron algo
         };
     }

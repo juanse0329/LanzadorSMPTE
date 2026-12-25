@@ -16,7 +16,8 @@ namespace LanzadorSmpte;
 public sealed record Linea(string Texto, Brush Color, string Hora = "", Brush? ColorHora = null);
 public sealed record FilaCue(string Cancion, Cue Cue, string Relativa, string Completa, string Nombre, Detalles Detalles, Avance? Avance, double Opacidad, Brush Menor)
 {
-    public string Alternar => Cue.Activo ? "Desactivar" : "Activar";
+    /// <summary>Tiene algo que lanzar.</summary>
+    public bool Listo => !Cue.Pendiente;
 }
 public sealed record FilaCancion(Cancion C, Brush Color, string Flecha, string Inicio, string Hasta, string Nombre, Linea Resumen, double Opacidad);
 
@@ -38,7 +39,6 @@ public partial class MainWindow : Window
     private readonly ObservableCollection<Linea> _registro = [];
     private readonly ObservableCollection<Fila> _filas = [];
     private static readonly Dictionary<string, Brush> Pinceles = [];
-    private (bool, int, bool)? _textoSenal;
     private object? _huella;
     private readonly Escenario _escenario;
     private double _alturaPrevia;
@@ -53,6 +53,12 @@ public partial class MainWindow : Window
         _escenario = new Escenario(control);
         InitializeComponent();
         Efectos.Barra(this);
+        Ventanas = new Ventanas(Lienzo);
+        Fondo.SetRaiz(Lienzo, Lienzo);
+        Paisaje.Dueno = Lienzo;
+        Paisaje.MostrarOnda(0);
+        PonerEfectos(_c.Show.Efectos);
+        PreviewMouseLeftButtonDown += (_, e) => Ventanas.Usado(e.OriginalSource as DependencyObject);
         Lista.ItemsSource = _filas;
         Registro.ItemsSource = _registro;
         var s = _c.Show;
@@ -62,7 +68,9 @@ public partial class MainWindow : Window
         _reloj.Tick += (_, _) => Pintar();
         _reloj.Start();
         Pintar();
-        TextoVersion.Text = $"CueLine {_version.Version}";
+        Title = App.Nombre;
+        TextoVersion.Text = $"{App.Nombre} {_version.Version}";
+        BotonBuscar.Visibility = App.Beta ? Visibility.Collapsed : Visibility.Visible;
         _ = _version.Buscar();
         Loaded += (_, _) => { if (s.Vista.Abierta) MostrarVista(true); };
         Closed += (_, _) => _vista?.Close();
@@ -71,22 +79,26 @@ public partial class MainWindow : Window
     // ---------- mostrar ----------
     public static string Duracion(double s) => s >= 60 ? $"{(int)s / 60} min {(int)s % 60:00} s" : $"{Math.Ceiling(s)} s";
 
+    public static void PintarSenal(TextBlock donde, EstadoSmpte e, bool sim)
+    {
+        string t = e.SinSenal ? "●  Sin señal SMPTE" : sim ? $"●  Simulador, {e.Fps} fps" : $"●  Señal estable, {e.Fps} fps";
+        if (donde.Text == t) return;
+        donde.Text = t;
+        donde.Foreground = (Brush)donde.FindResource(e.SinSenal ? "Suave" : sim ? "Aviso" : "Bien");
+    }
+
     private void Pintar()
     {
         var e = _c.Monitor.Estado();
         bool sim = _c.Simulador.Encendido;
         _escenario.Actualizar(e);
+        Paisaje.Cancion = _c.Show.Canciones.Find(c => c.Id == _escenario.Foco) is { } suena && Pincel(suena.Color) is SolidColorBrush { Color: var tono } ? tono : Fondo.Reposo;
+        if (_escenario.Foco is not null) { _cues?.Cerrar(); _cues = null; }
         PanelEntrada.Pintar(e);
         PanelSimulador.Pintar();
         Hora.Text = e.Hora?.ToString() ?? "--:--:--:--";
-        Hora.Foreground = e.SinSenal ? B("Suave") : B("Texto");
-        if (_textoSenal != (e.SinSenal, e.Fps, sim))
-        {
-            _textoSenal = (e.SinSenal, e.Fps, sim);
-            Senal.Inlines.Clear();
-            Senal.Inlines.Add(new System.Windows.Documents.Run(e.SinSenal ? "Sin señal SMPTE" : $"● Señal estable, {e.Fps} fps") { Foreground = B(e.SinSenal ? "Suave" : "Bien") });
-            if (sim) Senal.Inlines.Add(new System.Windows.Documents.Run("   SIMULADOR ENCENDIDO") { Foreground = B("Aviso") });
-        }
+        Hora.Opacity = e.SinSenal ? .55 : 1;
+        PintarSenal(Senal, e, sim);
         Ahora.Text = _c.Show.Canciones.FirstOrDefault(c => c.Id == _escenario.Foco)?.Nombre ?? (e.EnPausa ? "Reloj detenido" : "Fuera de las canciones");
         Sigue.Text = e.Siguiente is { } n ? $"Sigue {n.Nombre} en {Duracion(n.Falta)}" : "";
         if (_c.UltimoLanzamiento is { } u)
@@ -96,12 +108,6 @@ public partial class MainWindow : Window
         }
         Armar.Tag = e.Automatico ? "Clic para bloquear" : "Clic para activar";
         if (_armado != e.Automatico) { Efectos.Armar(Armar, e.Automatico, _armado is not null); _armado = e.Automatico; }
-        if (_senal != !e.SinSenal)
-        {
-            _senal = !e.SinSenal;
-            Efectos.Senal(LineaSenal, !e.SinSenal);
-            Efectos.Reloj(Hora, !e.SinSenal);
-        }
         if (!e.SinSenal && !sim) CerrarIntro();      // si ya hay un show corriendo, la entrada no estorba
 
         var comp = _c.Arena.Actual;
@@ -126,6 +132,8 @@ public partial class MainWindow : Window
         BotonGuardar.IsEnabled = _c.SinGuardar;
         BotonGuardar.Content = _c.SinGuardar ? "● Guardar" : "Guardado";
         BotonGuardar.Foreground = B(_c.SinGuardar ? "Aviso" : "Suave");
+        BotonGuardar.Background = _c.SinGuardar ? B("Boton") : Brushes.Transparent;
+        BotonGuardar.BorderThickness = new Thickness(_c.SinGuardar ? 1 : 0);
         var huella = (_c.Show, comp, _escenario.Huella, e.Fps);
         if (!huella.Equals(_huella)) { _huella = huella; PintarCanciones(e, comp); Rodar(); }
     }
@@ -152,28 +160,50 @@ public partial class MainWindow : Window
         return Pinceles[color] = p;
     }
 
+    /// <summary>Los cues de una canción como se muestran en cualquier lista, y cuántos tienen algo por revisar.</summary>
+    public FilaCue[] FilasDe(Cancion c, EstadoSmpte e, Composicion? comp, out int malos)
+    {
+        var inicio = Tc.Parse(c.Inicio);
+        int mal = 0;
+        var filas = c.Cues.OrderBy(q => Tc.Parse(q.Desfase).Segundos(30)).Select(q =>
+        {
+            string color = q.Id == _escenario.Cue ? "SuaveClaro" : "Suave";
+            return new FilaCue(c.Id, q, "+" + q.Desfase, inicio.Mas(Tc.Parse(q.Desfase), e.Fps).ToString(), (q.Nombre == "" ? "Cue" : q.Nombre) + (q.Activo ? "" : " (desactivado)"),
+                new Detalles(q.Pendiente ? [new Linea("Sin acciones, por completar", B("Aviso"))] : q.Targets.Select(t =>
+                {
+                    var (el, falla) = Arena.Buscar(comp, t);
+                    if (falla is not null) mal++;
+                    return new Linea(Frase(t, el?.Visible ?? t.Name) + (falla is not null ? $". {char.ToUpper(falla[0])}{falla[1..]}" : t.Kind is "clip" or "column" or "group" ? $" ({el!.Donde})" : ""), B(falla is not null ? "Falla" : color));
+                })), _escenario.Avance(q.Id), q.Activo ? 1 : 0.55, B(color));
+        }).ToArray();
+        malos = mal;
+        return filas;
+    }
+
+    private readonly Dictionary<string, (Cancion C, Composicion? Comp, HashSet<string> Malos)> _fallas = [];
+
+    /// <summary>Los cues con algo que no está en Arena. Se recuerda mientras no cambien la canción ni la composición.</summary>
+    public HashSet<string> Fallas(Cancion c)
+    {
+        var comp = _c.Arena.Actual;
+        if (_fallas.TryGetValue(c.Id, out var x) && ReferenceEquals(x.C, c) && ReferenceEquals(x.Comp, comp)) return x.Malos;
+        HashSet<string> malos = comp is null ? [] : [.. c.Cues.Where(q => q.Targets.Exists(t => Arena.Buscar(comp, t).Item2 is not null)).Select(q => q.Id)];
+        _fallas[c.Id] = (c, comp, malos);
+        return malos;
+    }
+
     private void PintarCanciones(EstadoSmpte e, Composicion? comp)
     {
         NombreEscena.Text = _c.Escena.Nombre;
         Vacio.Visibility = _c.Show.Canciones.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Fila.Igualar(_filas, _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).ThenBy(c => !c.Activa).Select(c =>
         {
-            var inicio = Tc.Parse(c.Inicio);
-            int malos = 0;
-            var filas = c.Cues.OrderBy(q => Tc.Parse(q.Desfase).Segundos(30)).Select(q => new FilaCue(c.Id, q,
-                "+" + q.Desfase, inicio.Mas(Tc.Parse(q.Desfase), e.Fps).ToString(),
-                (q.Nombre == "" ? "Cue" : q.Nombre) + (q.Activo ? "" : " (desactivado)"),
-                new Detalles(q.Targets.Select(t =>
-                {
-                    var (el, falla) = Arena.Buscar(comp, t);
-                    if (falla is not null) malos++;
-                    return new Linea(Frase(t, el?.Visible ?? t.Name) + (falla is not null ? $". {char.ToUpper(falla[0])}{falla[1..]}" : t.Kind is "clip" or "column" or "group" ? $" ({el!.Donde})" : ""), falla is not null ? B("Falla") : B(q.Id == _escenario.Cue ? "SuaveClaro" : "Suave"));
-                })),
-                _escenario.Avance(q.Id), q.Activo ? 1 : 0.55, B(q.Id == _escenario.Cue ? "SuaveClaro" : "Suave"))).ToArray();
+            var filas = FilasDe(c, e, comp, out int malos);
+            int faltan = c.Cues.Count(q => q.Pendiente);
             string cuenta = filas.Length == 1 ? "1 cue" : $"{filas.Length} cues";
             string hasta = _c.Monitor.Con(m => m.FinDe(c.Id)) is { } f && (int)Math.Round(f) is var fin ? $"hasta {fin / 3600:00}:{fin / 60 % 60:00}:{fin % 60:00}" : "desactivada";
             return (c.Id, (object)new FilaCancion(c, Pincel(c.Color), _escenario.Abierta(c.Id) ? "▾" : "▸", c.Inicio, hasta, c.Nombre,
-                malos > 0 && comp is not null ? new Linea($"{cuenta}, {malos} por revisar", B("Falla")) : new Linea(cuenta + (c.Id == _escenario.Foco ? ", sonando" : ""), c.Id == _escenario.Foco ? B("Bien") : B("Suave")),
+                malos > 0 && comp is not null ? new Linea($"{cuenta}, {malos} por revisar", B("Falla")) : new Linea((c.Id == _escenario.Foco ? "Sonando, " : "") + cuenta + (faltan > 0 ? $", {faltan} por completar" : ""), B(c.Id == _escenario.Foco ? "Bien" : faltan > 0 ? "Aviso" : "Suave")),
                 c.Activa ? 1 : 0.55), _escenario.Abierta(c.Id) ? Array.ConvertAll(filas, f => (f.Cue.Id, (object)f)) : []);
         }).ToArray());
     }
@@ -183,37 +213,30 @@ public partial class MainWindow : Window
     private static FilaCue CueDe(object s) => (FilaCue)((Fila)((FrameworkElement)s).DataContext).V;
     private static Cancion CancionDe(object s) => ((FilaCancion)((Fila)((FrameworkElement)s).DataContext).V).C;
     private void AlLanzar(object s, RoutedEventArgs e) => _c.LanzarManual(_c.Show.Canciones.First(c => c.Id == CueDe(s).Cancion), CueDe(s).Cue);
-    private void AlAgregar(object s, RoutedEventArgs e) => new CancionVentana(_c, null) { Owner = this }.ShowDialog();
-    private void AlAgregarCue(object s, RoutedEventArgs e) => new CueVentana(_c, CancionDe(s).Id, null) { Owner = this }.ShowDialog();
-    private void AlEditarCue(object s, RoutedEventArgs e) => new CueVentana(_c, CueDe(s).Cancion, CueDe(s).Cue) { Owner = this }.ShowDialog();
-    private void AlPlegar(object s, RoutedEventArgs e) => _escenario.Alternar(CancionDe(s).Id);
+    private void AlAgregar(object s, RoutedEventArgs e) => Ventanas.Abrir(new CancionVentana(_c, null), 540);
+    private void AlAgregarCue(object s, RoutedEventArgs e) => Editar(CancionDe(s).Id, null);
+    private void AlEditarCue(object s, RoutedEventArgs e) => Editar(CueDe(s).Cancion, CueDe(s).Cue);
+    private void AlPlegar(object s, System.Windows.Input.MouseButtonEventArgs e) => _escenario.Alternar(CancionDe(s).Id);
+    private void AlPlegarBoton(object s, RoutedEventArgs e) => _escenario.Alternar(CancionDe(s).Id);
+
+    /// <summary>Ventanas y menús que se abren dentro de la app.</summary>
+    public Ventanas Ventanas { get; }
+    public void Editar(string cancion, Cue? cue) => Ventanas.Abrir(new CueVentana(_c, cancion, cue), 1080, grande: true);
 
     private bool Confirmar(string pregunta, string detalle, string si) => AvisoVentana.Preguntar(this, pregunta, detalle, true, "Cancelar", si) == si;
 
-    private void Menu(object s, params (string Texto, Action Hacer)[] opciones)
+    private void Menu(object s, string? titulo, params (string Texto, Action Hacer)[] opciones)
     {
-        var m = new ContextMenu { PlacementTarget = (UIElement)s, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
-        foreach (var (texto, hacer) in opciones)
-        {
-            if (texto == "-") { m.Items.Add(new Separator()); continue; }
-            var i = new MenuItem { Header = texto };
-            i.Click += (_, _) =>
-            {
-                try { hacer(); } catch (FormatException x) { AvisoVentana.Decir(this, "No se pudo", x.Message); }
-            };
-            m.Items.Add(i);
-        }
-        m.IsOpen = true;
+        Ventanas.Usado((DependencyObject)s);
+        Ventanas.Menu(titulo, opciones, x => AvisoVentana.Decir(this, "No se pudo", x));
     }
-
-    private void AlAlternarCue(object s, RoutedEventArgs e) => _c.AlternarCue(CueDe(s).Cancion, CueDe(s).Cue.Id);
 
     private void AlEscenas(object s, RoutedEventArgs e)
     {
         var a = _c.Escena;
         string Cuantas(Escena x) => x.Canciones.Count == 1 ? "1 canción" : $"{x.Canciones.Count} canciones";
-        void Pedir(string titulo, string valor, Action<string> f) => new NombreVentana(titulo, valor, f) { Owner = this }.ShowDialog();
-        var opciones = _c.Show.Escenas.OrderBy(x => x.Nombre).Select(x => ((x.Id == a.Id ? "●  " : "     ") + $"{x.Nombre} ({Cuantas(x)})", (Action)(() => LlamarEscena(x)))).ToList();
+        void Pedir(string titulo, string valor, Action<string> f) => Ventanas.Abrir(new NombreVentana(titulo, valor, f), 440);
+        var opciones = _c.Show.Escenas.OrderBy(x => x.Nombre).Select(x => ($"{x.Nombre} ({Cuantas(x)})" + (x.Id == a.Id ? ", en uso" : ""), (Action)(() => LlamarEscena(x)))).ToList();
         opciones.Add(("-", () => { }));
         opciones.Add(("Nueva escena vacía…", () => { if (PuedeCambiar() && SalirDeEscena()) Pedir("Nueva escena vacía", "", n => _c.CrearEscena(n, false)); }));
         opciones.Add(("Guardar lo que ves como otra…", () => { if (PuedeCambiar()) Pedir("Guardar como otra escena", a.Nombre + " (copia)", n => _c.CrearEscena(n, true)); }));
@@ -221,7 +244,7 @@ public partial class MainWindow : Window
         opciones.Add((a.Deck is { } d ? $"Dejar de cambiar al deck «{d.Name}» al llamarla" : "Al llamarla, cambiar al deck activo ahora", _c.AlternarDeck));
         foreach (var x in _c.Show.Escenas.Where(x => x.Id != a.Id).OrderBy(x => x.Nombre))
             opciones.Add(($"Borrar «{x.Nombre}»", () => { if (Confirmar($"¿Borrar «{x.Nombre}»?", $"La escena tiene {Cuantas(x)}. No se puede deshacer.", "Borrar")) _c.BorrarEscena(x.Id); }));
-        Menu(s, [.. opciones]);
+        Menu(s, "Escenas", [.. opciones]);
     }
 
     private bool PuedeCambiar() => _c.Monitor.Estado().SinSenal || Confirmar("¿Cambiar de escena?", "Está llegando SMPTE. La canción que suena no se lanza sola: se sigue desde el próximo cue.", "Cambiar");
@@ -236,12 +259,132 @@ public partial class MainWindow : Window
     protected override void OnPreviewKeyDown(System.Windows.Input.KeyEventArgs e)
     {
         if (_finIntro is not null) { CerrarIntro(); e.Handled = true; }
-        if (e.Key == System.Windows.Input.Key.S && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
+        else if (Ventanas.Hay) e.Handled = Ventanas.Tecla(e);
+        else if (_pagina is Grabar g && g.Tecla(e)) e.Handled = true;
+        else if (e.Key == System.Windows.Input.Key.Escape && _pagina is not null) { SalirDePagina(); e.Handled = true; }
+        else if (e.Key == System.Windows.Input.Key.F11) { if (_pagina is null) AbrirEnVivo(); else PantallaCompleta(!EnPantallaCompleta); e.Handled = true; }
+        else if (e.Key == System.Windows.Input.Key.S && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
         {
             if (_c.SinGuardar) _c.GuardarEscena();
             e.Handled = true;
         }
+        if (!e.Handled && e.Key is System.Windows.Input.Key.Enter or System.Windows.Input.Key.Space) Ventanas.Usado(System.Windows.Input.Keyboard.FocusedElement as DependencyObject);
         base.OnPreviewKeyDown(e);
+    }
+
+    // ---------- En vivo y grabación ----------
+    private UserControl? _pagina;
+    private EnVivo? _vivo;
+    private Ventanas.Capa? _cues;
+    private (WindowStyle, WindowState, ResizeMode)? _antesDeLlenar;
+    public UserControl? Pagina => _pagina;
+    public bool EnPantallaCompleta => _antesDeLlenar is not null;
+
+    private void AlEnVivo(object s, RoutedEventArgs e) => AbrirEnVivo();
+
+    public void AbrirEnVivo()
+    {
+        _vivo ??= new EnVivo(this, _c, _escenario);
+        Mostrar(_vivo);
+        PantallaCompleta(true);
+    }
+
+    public void AbrirGrabar(string cancion) => Mostrar(new Grabar(this, _c, _audio, cancion));
+
+    private void Mostrar(UserControl p)
+    {
+        Paginas.Children.Clear();
+        _pagina = p;
+        Paginas.Children.Add(p);
+        Panel.Visibility = Visibility.Hidden;
+        Aparecer(p);
+    }
+
+    public void SalirDePagina()
+    {
+        if (_pagina is null) return;
+        Ventanas.CerrarTodo();
+        Paginas.Children.Clear();
+        _pagina = null;
+        PantallaCompleta(false);
+        Panel.Visibility = Visibility.Visible;
+        Aparecer(Panel);
+    }
+
+    private static void Aparecer(FrameworkElement x)
+    {
+        if (Deslizador.Activo) x.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(260)));
+    }
+
+    public void PantallaCompleta(bool si)
+    {
+        if (si == EnPantallaCompleta) return;
+        if (si)
+        {
+            _antesDeLlenar = (WindowStyle, WindowState, ResizeMode);
+            WindowState = WindowState.Normal;      // si ya estaba maximizada, Windows no vuelve a medirla
+            (WindowStyle, ResizeMode) = (WindowStyle.None, ResizeMode.NoResize);
+            WindowState = WindowState.Maximized;
+        }
+        else
+        {
+            var (estilo, estado, tamano) = _antesDeLlenar!.Value;
+            _antesDeLlenar = null;
+            WindowState = WindowState.Normal;
+            (WindowStyle, ResizeMode) = (estilo, tamano);
+            WindowState = estado;
+        }
+    }
+
+    /// <summary>Un botón que se mantuvo presionado: lanza ese cue.</summary>
+    public void AlSostener(object s, RoutedEventArgs e)
+    {
+        if (e.OriginalSource is not FrameworkElement { DataContext: Fila { V: FilaCue f } } || _c.Show.Canciones.Find(c => c.Id == f.Cancion) is not { } c) return;
+        e.Handled = true;
+        _c.LanzarManual(c, f.Cue);
+    }
+
+    /// <summary>Los cues de una canción que no está sonando.</summary>
+    public void VerCues(Cancion c) => _cues = Ventanas.Abrir(new ListaCuesVentana(this, c, FilasDe(c, _c.Monitor.Estado(), _c.Arena.Actual, out _)), 700, suelta: true);
+
+    public void VerCue(Cancion c, Cue q, Rect origen)
+    {
+        if (FilasDe(c, _c.Monitor.Estado(), _c.Arena.Actual, out _).FirstOrDefault(f => f.Cue.Id == q.Id) is { } f) Ventanas.Abrir(new FichaCue(this, c, f, _c), 430, suelta: true, origen: origen);
+    }
+
+    // ---------- apariencia ----------
+    private void AlEfectos(object s, RoutedEventArgs e)
+    {
+        bool si = ConEfectos.IsChecked == true;
+        _c.Cambiar(h => h with { Efectos = si });
+        PonerEfectos(si);
+    }
+
+    private void PonerEfectos(bool si)
+    {
+        ConEfectos.IsChecked = si;
+        Deslizador.Activo = si;
+        Paisaje.Activo = si;
+        foreach (var r in new[] { Rodillo }) Deslizador.De(r)?.Desvanecer();
+    }
+
+    // ---------- registro ----------
+    private void AlExportarRegistro(object s, RoutedEventArgs e)
+    {
+        int dias = _c.DiasDeRegistro().Length;
+        void Guardar(bool todos)
+        {
+            var d = new SaveFileDialog { Title = "Guardar registro", Filter = "Texto (*.txt)|*.txt", FileName = todos ? "CueLine registro completo.txt" : $"CueLine registro {DateTime.Now:yyyy-MM-dd}.txt" };
+            if (d.ShowDialog(this) != true) return;
+            try
+            {
+                _c.ExportarRegistro(d.FileName, todos, $"{App.Nombre} {_version.Version}. Computador: {Environment.MachineName}");
+                AvisoVentana.Decir(this, "Registro guardado", "Quedó en la carpeta que elegiste.");
+            }
+            catch (Exception x) when (x is IOException or UnauthorizedAccessException) { AvisoVentana.Decir(this, "No se pudo exportar", x.Message); }
+        }
+        if (dias < 2) Guardar(true);
+        else Menu(s, "Exportar registro", ("El de hoy", () => Guardar(false)), ($"Todos los días ({dias}) en un archivo", () => Guardar(true)));
     }
 
     /// <summary>Si hay cambios sin guardar, pregunta qué hacer. Falso si la persona prefiere quedarse.</summary>
@@ -259,9 +402,7 @@ public partial class MainWindow : Window
     /// <summary>Al empezar una canción la sube a la vista; al terminar, vuelve a donde estaba la lista.</summary>
     private void Rodar() => Escenario.Rodar(_escenario, Rodillo, Lista, _filas, ref _focoVisto, ref _alturaPrevia, ref _vueltaVista);
 
-    private bool? _armado, _senal;
-
-    public void Oscurecer(bool si) => Velo.BeginAnimation(OpacityProperty, Efectos.Hacia(si ? 0.72 : 0, 150));
+    private bool? _armado;
 
     // ---------- animación de entrada ----------
     private DispatcherTimer? _finIntro;
@@ -275,6 +416,15 @@ public partial class MainWindow : Window
         CapaIntro.Visibility = Visibility.Visible;
         CapaIntro.BeginAnimation(OpacityProperty, null);
         CapaIntro.Opacity = 1;
+        // con efectos, los trazos se ven sobre el degradado de la app; sin ellos, sobre negro
+        Cuadros.Effect = Paisaje.Activo ? new SinNegro() : null;
+        CapaIntro.Background = Paisaje.Activo ? Brushes.Transparent : Brushes.Black;
+        if (Paisaje.Activo)
+        {
+            Panel.BeginAnimation(OpacityProperty, null);
+            Panel.Opacity = 0;
+            Paisaje.OcultarOnda();
+        }
         // por si algo la detiene, la app no se queda esperando
         _finIntro = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
         _finIntro.Tick += (_, _) => { contar?.Invoke("cerrada por tiempo"); CerrarIntro(); };
@@ -291,8 +441,15 @@ public partial class MainWindow : Window
         _finIntro.Stop();
         _finIntro = null;
         _intro?.Cerrar();
-        var a = Efectos.Hacia(0, 350);
-        a.Completed += (_, _) => { CapaIntro.Visibility = Visibility.Collapsed; Cuadros.Source = null; };
+        if (Paisaje.Activo)
+        {
+            // al final, la línea del logo aparece en el fondo y la app encima
+            Paisaje.MostrarOnda(700);
+            Panel.Opacity = 1;
+            Panel.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(520)));
+        }
+        var a = Efectos.Hacia(0, 420);
+        a.Completed += (_, _) => { CapaIntro.Visibility = Visibility.Collapsed; Cuadros.Source = null; Cuadros.Effect = null; };
         CapaIntro.BeginAnimation(OpacityProperty, a);
     }
 
@@ -317,7 +474,8 @@ public partial class MainWindow : Window
     private void AlMasCancion(object s, RoutedEventArgs e)
     {
         var c = CancionDe(s);
-        Menu(s, ("Editar canción…", () => new CancionVentana(_c, c) { Owner = this }.ShowDialog()),
+        Menu(s, c.Nombre, ("Editar canción…", () => Ventanas.Abrir(new CancionVentana(_c, c), 540)),
+            ("Grabar cues…", () => AbrirGrabar(c.Id)),
             ("Duplicar", () => _c.DuplicarCancion(c.Id)),
             (c.Activa ? "Desactivar" : "Activar", () => _c.GuardarCancion(c with { Activa = !c.Activa })),
             ("Borrar", () => { if (Confirmar($"¿Borrar «{c.Nombre}»?", c.Cues.Count == 1 ? "También se borra su cue." : $"También se borran sus {c.Cues.Count} cues.", "Borrar")) _c.BorrarCancion(c.Id); }));
@@ -326,7 +484,9 @@ public partial class MainWindow : Window
     private void AlMasCue(object s, RoutedEventArgs e)
     {
         var f = CueDe(s);
-        Menu(s, ("Duplicar", () => _c.DuplicarCue(f.Cancion, f.Cue)),
+        Menu(s, f.Nombre, ("Editar cue…", () => Editar(f.Cancion, f.Cue)),
+            (f.Cue.Activo ? "Desactivar" : "Activar", () => _c.AlternarCue(f.Cancion, f.Cue.Id)),
+            ("Duplicar", () => _c.DuplicarCue(f.Cancion, f.Cue)),
             ("Borrar", () => { if (Confirmar($"¿Borrar el cue «{f.Nombre}»?", "Se quita de la canción. Queda sin guardar hasta que guardes la escena.", "Borrar")) _c.BorrarCue(f.Cue.Id); }));
     }
 
@@ -382,14 +542,20 @@ public partial class MainWindow : Window
         _c.Cambiar(h => h with { ArenaHost = ip, ArenaPuerto = puerto, EstableMs = est, MaximoMinutos = max });
     });
 
+    private bool _cerrando;
+
     protected override void OnClosing(CancelEventArgs e)
     {
         var x = _c.Monitor.Estado();
-        if (x.Automatico && !x.SinSenal && !Capturas.Activas &&
+        if (_cerrando) { e.Cancel = true; base.OnClosing(e); return; }      // ya se está preguntando
+        _cerrando = true;
+        if (Ventanas.HayGrande && !Capturas.Activas && !Confirmar("¿Cerrar sin guardar el cue?", "Estás editando un cue. Lo que no hayas guardado se pierde.", "Cerrar")) e.Cancel = true;
+        else if (x.Automatico && !x.SinSenal && !Capturas.Activas &&
             !Confirmar("¿Cerrar CueLine?", "Está llegando SMPTE y el lanzamiento está en AUTOMÁTICO. Si la cierras, los cues dejan de lanzarse.", "Cerrar"))
             e.Cancel = true;
         else if (!Capturas.Activas && !SalirDeEscena()) e.Cancel = true;
         else if (Math.Round(_c.Simulador.Db) != Math.Round(_c.Show.SalidaDb)) _c.Cambiar(h => h with { SalidaDb = Math.Round(_c.Simulador.Db) });
+        _cerrando = false;
         base.OnClosing(e);
     }
 }

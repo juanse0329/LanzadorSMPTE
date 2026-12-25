@@ -63,6 +63,7 @@ public partial class PanelEntrada : UserControl
     {
         if (Entradas.SelectedItem is not Dispositivo d) return;
         var x = new Conexion(d.Api, d.Nombre, MainWindow.Entero(CanalEntrada, "Canal", 1, 512));
+        Simulacion.Olvidar();
         _c.Cambiar(h => h with { Entrada = x });
         _audio.Elegir(_c.Show.Entrada, _c.Show.Salida);
     });

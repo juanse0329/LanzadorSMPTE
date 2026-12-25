@@ -26,12 +26,13 @@ public sealed class Actualizador
     {
         _control = control;
         _gestor = new UpdateManager(carpeta is null ? new GithubSource(Repositorio, null, false) : new SimpleFileSource(new DirectoryInfo(carpeta)));
-        if (!_gestor.IsInstalled) Estado = "Esta copia no está instalada. Usa el instalador para poder actualizarla desde aquí.";
+        if (App.Beta) Estado = "Versión de prueba. No se actualiza sola ni cambia la CueLine que ya tienes instalada.";
+        else if (!_gestor.IsInstalled) Estado = "Esta copia no está instalada. Usa el instalador para poder actualizarla desde aquí.";
     }
 
     public async Task Buscar()
     {
-        if (!_gestor.IsInstalled || Ocupado) return;
+        if (App.Beta || !_gestor.IsInstalled || Ocupado) return;
         Ocupado = true;
         Estado = "Buscando…";
         try

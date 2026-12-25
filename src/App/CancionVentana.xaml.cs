@@ -4,7 +4,7 @@ using Control = LanzadorSmpte.Nucleo.Control;
 
 namespace LanzadorSmpte;
 
-public partial class CancionVentana : Window
+public partial class CancionVentana : Hoja
 {
     private static readonly string[] Paleta = ["#5FD38A", "#4DB6E5", "#7C8CF8", "#C77DFF", "#F472B6", "#FF7B6E", "#F2B84B", "#C5D24B", "#A0A9B0"];
     private readonly Control _c;
@@ -15,8 +15,7 @@ public partial class CancionVentana : Window
         _c = control;
         _antes = cancion ?? new Cancion { Inicio = "", Color = Paleta[control.Show.Canciones.Count % (Paleta.Length - 1)] };
         InitializeComponent();
-        Efectos.Barra(this);
-        Title = cancion is null ? "Agregar canción" : "Editar canción";
+        Encabezado.Text = cancion is null ? "Agregar canción" : "Editar canción";
         Nombre.Text = _antes.Nombre;
         Inicio.Text = _antes.Inicio;
         if (_antes.Duracion is { Length: > 0 } d) Fin.Text = Tc.Parse(_antes.Inicio).Mas(Tc.Parse(d), Fps).ToString();
@@ -25,7 +24,6 @@ public partial class CancionVentana : Window
         Colores.SelectedIndex = Array.IndexOf(colores, _antes.Color);
         Colores.Tag = colores;
         Activa.IsChecked = _antes.Activa;
-        Loaded += (_, _) => Nombre.Focus();
     }
 
     private int Fps => _c.Monitor.Estado().Fps;

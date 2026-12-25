@@ -28,6 +28,8 @@ public sealed record Show
     /// <summary>Canciones plegadas en la vista general. Es comodidad de la pantalla: no forma parte de la escena.</summary>
     public List<string>? Plegadas { get; init; }
     public Vista Vista { get; init; } = new();
+    /// <summary>Vidrio, difuminados y movimiento. Sin ellos la app se ve plana y casi no usa la tarjeta de video.</summary>
+    public bool Efectos { get; init; } = true;
 }
 
 public sealed record Nota(DateTime Hora, Nivel Nivel, string Texto);
@@ -66,7 +68,7 @@ public static class Archivo
         if (dura is <= 0) throw new FormatException("La hora final debe ser mayor que la inicial.");
         foreach (var q in c.Cues)
         {
-            if (q.Targets is not { Count: > 0 }) throw new FormatException("Agrega al menos una acción.");
+            if (q.Targets is null) throw new FormatException("Un cue del archivo está incompleto.");
             if (Tc.Parse(q.Desfase).Segundos(30) >= dura) throw new FormatException($"El cue «{(q.Nombre == "" ? c.Nombre : q.Nombre)}» queda después del final de la canción.");
         }
     }
@@ -172,7 +174,8 @@ public sealed class Control : IDisposable
             m.Estable = Show.EstableMs / 1000.0;
             m.DuracionMaxima = Show.MaximoMinutos * 60;
             if (m.SinSenal) m.Fps = Show.Fps;
-            m.Poner(Show.Canciones);
+            // un cue sin acciones no existe para el automático: ni se lanza ni aparece como el siguiente
+            m.Poner(Show.Canciones.Exists(c => c.Cues.Exists(q => q.Pendiente)) ? [.. Show.Canciones.Select(c => c with { Cues = [.. c.Cues.Where(q => !q.Pendiente)] })] : Show.Canciones);
         });
     }
 
@@ -383,8 +386,59 @@ public sealed class Control : IDisposable
         Anotar(Nivel.Info, si ? "Lanzamiento AUTOMÁTICO" : "Lanzamiento BLOQUEADO");
     }
 
-    public void LanzarManual(Cancion c, Cue q) => _lanzar.Writer.TryWrite(new Lanzamiento(q.Nombre == "" ? c.Nombre : $"{c.Nombre}, {q.Nombre}",
-        [.. q.Targets.Select(d => new Paso(d, q.Id, 0))], "manual", false) { Cancion = c.Id });
+    public void LanzarManual(Cancion c, Cue q)
+    {
+        string nombre = q.Nombre == "" ? c.Nombre : $"{c.Nombre}, {q.Nombre}";
+        if (q.Pendiente) { Anotar(Nivel.Aviso, $"«{nombre}» no tiene acciones todavía"); return; }
+        _lanzar.Writer.TryWrite(new Lanzamiento(nombre, [.. q.Targets.Select(d => new Paso(d, q.Id, 0))], "manual", false) { Cancion = c.Id });
+    }
+
+    // ---------- grabar cues ----------
+    /// <summary>La hora de ahora dentro de una canción, si le está llegando SMPTE.</summary>
+    public Tc? Dentro(string cancion, EstadoSmpte e)
+    {
+        if (e.SinSenal || e.Hora is not { } h || Show.Canciones.Find(c => c.Id == cancion) is not { } c) return null;
+        var inicio = Tc.Parse(c.Inicio);
+        double s = h.Segundos(e.Fps);
+        return s >= inicio.Segundos(e.Fps) && !(Monitor.Con(m => m.FinDe(cancion)) <= s) ? h.Menos(inicio, e.Fps) : null;
+    }
+
+    /// <summary>
+    /// Marca un cue en la hora de este instante, sin acciones. Nulo si la canción no está sonando o si ya
+    /// se marcó ahí mismo: dos toques casi juntos son uno solo.
+    /// </summary>
+    public Cue? Marcar(string cancion, IReadOnlyCollection<string> marcados)
+    {
+        var e = Monitor.Estado();
+        lock (_llave)
+        {
+            if (Dentro(cancion, e) is not { } t) return null;
+            var cues = LaCancion(cancion).Cues;
+            if (cues.Exists(q => marcados.Contains(q.Id) && Math.Abs(Tc.Parse(q.Desfase).Segundos(e.Fps) - t.Segundos(e.Fps)) < 0.15)) return null;
+            int n = cues.Select(q => q.Nombre.StartsWith("Cue ") && int.TryParse(q.Nombre[4..], out int k) ? k : 0).DefaultIfEmpty().Max() + 1;
+            var nuevo = new Cue { Nombre = $"Cue {n}", Desfase = t.ToString() };
+            GuardarCue(cancion, nuevo);
+            return nuevo;
+        }
+    }
+
+    // ---------- registro completo ----------
+    public string[] DiasDeRegistro() => [.. Directory.GetFiles(_carpeta, "registro-????-??-??.txt").Order(StringComparer.Ordinal)];
+
+    /// <summary>Copia a un solo archivo el registro del último día, o el de todos.</summary>
+    public void ExportarRegistro(string destino, bool todos, string titulo)
+    {
+        var dias = DiasDeRegistro();
+        using var w = new StreamWriter(destino, false, new System.Text.UTF8Encoding(true));
+        w.WriteLine(titulo);
+        foreach (var f in todos ? dias : dias.TakeLast(1))
+        {
+            w.WriteLine();
+            w.WriteLine(Path.GetFileNameWithoutExtension(f)["registro-".Length..]);
+            using var r = new StreamReader(new FileStream(f, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
+            while (r.ReadLine() is { } l) w.WriteLine(l);
+        }
+    }
 
     /// <summary>Hace una acción suelta ya mismo, para ver cómo queda.</summary>
     public void Probar(Destino d) => _lanzar.Writer.TryWrite(new Lanzamiento("Prueba", [new Paso(d, "", 0)], "manual", false));

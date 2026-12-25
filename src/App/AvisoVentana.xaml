@@ -1,6 +1,6 @@
 <Window x:Class="LanzadorSmpte.AvisoVentana" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="CueLine" Icon="icono.ico" Width="500" SizeToContent="Height" WindowStyle="None" ResizeMode="NoResize"
-        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource Panel}" Foreground="{StaticResource Texto}" FontFamily="{StaticResource Interfaz}" FontSize="14">
+        WindowStartupLocation="CenterOwner" ShowInTaskbar="False" Background="{StaticResource Fondo}" Foreground="{StaticResource Texto}" FontFamily="{StaticResource Interfaz}" FontSize="14">
   <Border BorderBrush="{StaticResource LineaClara}" BorderThickness="1">
     <DockPanel>
       <Rectangle x:Name="Linea" DockPanel.Dock="Top" Height="2" Fill="{StaticResource Bien}"/>

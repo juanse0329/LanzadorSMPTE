@@ -1,0 +1,83 @@
+name: Beta del PC
+# La versión de prueba de la renovación. Se instala al lado de la publicada y nunca se publica sola.
+on:
+  push:
+    branches: [renovacion-pc]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Compilar las sombras
+        shell: pwsh
+        run: |
+          $fxc = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\fxc.exe" | Sort-Object FullName | Select-Object -Last 1
+          foreach ($n in "vidrio","sinnegro") {
+            & $fxc.FullName /nologo /O3 /T ps_2_0 /E main /Fo "$n.ps" "src/App/Sombras/$n.hlsl"
+            if ($LASTEXITCODE) { exit 1 }
+            if (-not (Test-Path "src/App/Recursos/$n.ps")) { Copy-Item "$n.ps" "src/App/Recursos/$n.ps" }
+            Write-Host "SOMBRA|$n|$([Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\$n.ps")))"
+          }
+      - name: Probar el núcleo
+        run: dotnet run --project tests/Pruebas -c Release -- 20
+      - name: Crear el programa y su instalador
+        shell: pwsh
+        run: |
+          $v = ([xml](Get-Content src/App/App.csproj)).Project.PropertyGroup.Version | Where-Object { $_ }
+          # la versión normal también debe seguir compilando
+          dotnet build src/App -c Release -o normal
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet publish src/App -c Release -r win-x64 --self-contained -o salida -p:Beta=true -p:DebugType=none
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet tool install -g vpk --version 1.2.158
+          vpk pack --packId CueLineBeta --packVersion $v --packDir salida --mainExe CueLineBeta.exe --packTitle "CueLine Beta" --packAuthors juanse0329 --icon src/App/icono.ico --outputDir instalador
+          if ($LASTEXITCODE) { exit 1 }
+          Get-ChildItem instalador
+      - name: Instalarla junto a la publicada
+        shell: pwsh
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          # la persona ya tiene la versión publicada, con sus escenas
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern "*Setup.exe" --dir anterior
+          Start-Process (Get-ChildItem anterior/*Setup.exe) -ArgumentList "--silent" -Wait
+          Start-Sleep 6; Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          $antes = "$env:APPDATA\LanzadorSMPTE\show.json"
+          Copy-Item tests/demo.json $antes -Force
+          $h1 = (Get-FileHash $antes).Hash
+          $exe1 = "$env:LOCALAPPDATA\LanzadorSMPTE\current\LanzadorSMPTE.exe"; $v1 = (Get-Item $exe1).VersionInfo.ProductVersion
+          Start-Process (Get-ChildItem instalador/*Setup.exe) -ArgumentList "--silent" -Wait
+          Start-Sleep 8
+          $exe2 = "$env:LOCALAPPDATA\CueLineBeta\current\CueLineBeta.exe"
+          Get-Process CueLineBeta -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
+          Start-Process $exe2; Start-Sleep 9
+          $abierta = [bool](Get-Process CueLineBeta -ErrorAction SilentlyContinue)
+          Get-Process CueLineBeta -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
+          $heredo = (Get-Content "$env:APPDATA\CueLineBeta\show.json" -Raw) -match "Canción de prueba 1"
+          $igual = ((Get-FileHash $antes).Hash -eq $h1) -and ((Get-Item $exe1).VersionInfo.ProductVersion -eq $v1)
+          Write-Host "Beta abierta: $abierta. Empezó con una copia del show: $heredo. La publicada ($v1) sigue igual: $igual"
+          Get-ChildItem "$env:USERPROFILE\Desktop","$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter *.lnk | Where-Object Name -match "CueLine|Lanzador" | ForEach-Object { Write-Host "Acceso directo: $($_.Name)" }
+          Get-Content "$env:APPDATA\CueLineBeta\registro-*.txt" -ErrorAction SilentlyContinue
+          if (-not ($abierta -and $heredo -and $igual)) { exit 1 }
+      - name: Abrir el programa y capturar sus ventanas
+        shell: pwsh
+        run: |
+          $arena = Start-Process dotnet -ArgumentList "tests/Pruebas/bin/Release/net10.0/Pruebas.dll","--servir","18090" -PassThru
+          mkdir demo | Out-Null; Copy-Item tests/demo.json demo/show.json
+          $p = Start-Process salida/CueLineBeta.exe -ArgumentList "--carpeta","$pwd\demo","--capturas","$pwd\capturas" -PassThru
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Host "No cerró a tiempo" }
+          $arena.Kill()
+          Get-ChildItem capturas; Get-Content capturas/registro.txt -ErrorAction SilentlyContinue
+          Get-Content demo/registro-*.txt | Select-String "Error" | ForEach-Object { Write-Host "REGISTRO $_" }
+          if (Test-Path capturas/error.txt) { Get-Content capturas/error.txt | ForEach-Object { Write-Host "FALLO $_" } }
+          foreach ($f in Get-ChildItem capturas/*.png) {
+            $b = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f))
+            for ($i = 0; $i -lt $b.Length; $i += 4000) { Write-Host "IMG|$($f.Name)|$($b.Substring($i, [Math]::Min(4000, $b.Length - $i)))" }
+          }
+          if ((Test-Path capturas/error.txt) -or -not (Test-Path capturas/editor.png)) { exit 1 }
+      - uses: actions/upload-artifact@v4
+        with: { name: CueLine-Beta, path: instalador/*Setup.exe, if-no-files-found: error }

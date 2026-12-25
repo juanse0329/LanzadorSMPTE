@@ -1,0 +1,58 @@
+<UserControl x:Class="LanzadorSmpte.Grabar" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LanzadorSmpte" Foreground="{StaticResource Texto}" Focusable="True" FocusVisualStyle="{x:Null}">
+  <Grid Margin="28,22,28,24">
+    <Grid.RowDefinitions><RowDefinition Height="72"/><RowDefinition Height="Auto"/><RowDefinition Height="3*"/><RowDefinition Height="4*"/></Grid.RowDefinitions>
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button x:Name="BotonSimulador" Click="AlSimulador" VerticalAlignment="Stretch" Margin="0,0,12,0" Padding="18,0"/>
+        <Button x:Name="Armar" Style="{StaticResource BotonArmar}" Click="AlArmar" Width="200" Margin="0,0,12,0"/>
+        <Button Content="Listo" Style="{StaticResource BotonMarcado}" Click="AlListo" VerticalAlignment="Stretch" Padding="24,0" ToolTip="Volver al panel (Esc)"/>
+      </StackPanel>
+      <StackPanel VerticalAlignment="Center" Margin="4,0,16,0">
+        <TextBlock x:Name="Nombre" FontSize="29" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="Cuenta" FontSize="16" Foreground="{StaticResource Aviso}"/>
+      </StackPanel>
+    </DockPanel>
+    <local:Placa x:Name="Reloj" Grid.Row="1" Margin="0,16,0,0" Padding="28,8" AnchoLuz="220">
+      <DockPanel><TextBlock x:Name="Senal" DockPanel.Dock="Right" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock x:Name="Hora" Text="--:--:--:--" FontFamily="{StaticResource Numeros}" FontSize="62" FontWeight="Bold"/></DockPanel>
+    </local:Placa>
+    <local:Placa Grid.Row="2" Margin="0,16,0,0" Padding="28,16"><local:LineaTiempo x:Name="Linea"/></local:Placa>
+    <Grid Grid.Row="3" Margin="0,16,0,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="1.9*"/><ColumnDefinition Width="16"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <local:Placa Padding="12,0">
+        <Grid>
+          <TextBlock x:Name="Vacio" FontSize="17" Foreground="{StaticResource Suave}" TextWrapping="Wrap" Margin="12,18"
+                     Text="Dale play a la canción y pulsa Marcar cue, o la barra espaciadora, en cada momento. Después eliges cada uno para ponerle nombre y acciones."/>
+          <ScrollViewer x:Name="Rodillo" local:Deslizador.Suave="True" local:Deslizador.Borde="12">
+            <ItemsControl x:Name="Marcados" Margin="0,12,10,12" Focusable="False">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                  <Button Click="AlAjustar" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="14,8" Margin="0,0,0,4" Background="{Binding V.Fondo}" BorderBrush="{Binding V.Borde}">
+                    <DockPanel>
+                      <TextBlock Text="{Binding V.Relativa}" Width="128" FontFamily="{StaticResource Numeros}" FontSize="17" Foreground="{Binding V.ColorHora}" VerticalAlignment="Center"/>
+                      <TextBlock DockPanel.Dock="Right" Text="›" FontSize="22" Foreground="{StaticResource Suave}" VerticalAlignment="Center" Margin="10,0,4,4"/>
+                      <StackPanel><TextBlock Text="{Binding V.Nombre}" FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding V.Detalle}" Foreground="{Binding V.ColorDetalle}" FontWeight="Medium"/></StackPanel>
+                    </DockPanel>
+                  </Button>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </ScrollViewer>
+        </Grid>
+      </local:Placa>
+      <DockPanel Grid.Column="2">
+        <Button x:Name="BotonDeshacer" DockPanel.Dock="Bottom" Content="Deshacer la última marca" Click="AlDeshacer" HorizontalAlignment="Stretch" Margin="0,10,0,0" Padding="14,12"/>
+        <!-- marca al apoyar, no al soltar: así la hora es la del golpe -->
+        <Border x:Name="Marcador" CornerRadius="14" BorderThickness="1" BorderBrush="{StaticResource Filo}" Background="{StaticResource Grabar}" Cursor="Hand" MouseLeftButtonDown="AlMarcar" AutomationProperties.Name="Marcar cue">
+          <Grid>
+            <Border x:Name="Destello" CornerRadius="13" Background="White" Opacity="0"/>
+            <StackPanel VerticalAlignment="Center" Margin="14,0">
+              <TextBlock Text="Marcar cue" FontSize="30" FontWeight="Bold" Foreground="White" HorizontalAlignment="Center"/>
+              <TextBlock x:Name="Detalle" FontSize="15" Foreground="White" HorizontalAlignment="Center" TextAlignment="Center" TextWrapping="Wrap" Margin="0,4,0,0"/>
+            </StackPanel>
+          </Grid>
+        </Border>
+      </DockPanel>
+    </Grid>
+  </Grid>
+</UserControl>

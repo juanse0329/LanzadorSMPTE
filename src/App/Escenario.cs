@@ -69,17 +69,18 @@ public sealed class Escenario(Control c)
         for (int i = 0; cancion >= 0 && i < filas[cancion].Hijas.Count; i++) if (filas[cancion].Hijas[i].Id == yo.Cue) cue = i;
         rodillo.Dispatcher.BeginInvoke(() =>
         {
-            if (general) { lista.Margin = default; rodillo.UpdateLayout(); rodillo.ScrollToVerticalOffset(volver); return; }
+            void Ir(double donde) { if (Deslizador.De(rodillo) is { } d) d.Ir(donde); else rodillo.ScrollToVerticalOffset(donde); }
+            double borde = Deslizador.GetBorde(rodillo);
+            if (general) { lista.Margin = new Thickness(0, borde, lista.Margin.Right, borde); rodillo.UpdateLayout(); Ir(volver); return; }
             if (cancion < 0 || lista.ItemContainerGenerator.ContainerFromIndex(cancion) is not FrameworkElement fila) return;
             // espacio al final, para que también las últimas canciones puedan quedar arriba
-            lista.Margin = new Thickness(0, 0, 0, Math.Max(0, rodillo.ViewportHeight - fila.ActualHeight));
+            lista.Margin = new Thickness(0, borde, lista.Margin.Right, Math.Max(borde, rodillo.ViewportHeight - fila.ActualHeight - borde));
             rodillo.UpdateLayout();
             double arriba = fila.TranslatePoint(new Point(0, 0), lista).Y;
-            rodillo.ScrollToVerticalOffset(arriba);
-            rodillo.UpdateLayout();
             // si la canción es más larga que la ventana, el cue actual también queda a la vista
             if (cue >= 0 && Hija(fila) is { } cues && cues.ItemContainerGenerator.ContainerFromIndex(cue) is FrameworkElement q
-                && q.TranslatePoint(new Point(0, q.ActualHeight), rodillo).Y > rodillo.ViewportHeight) q.BringIntoView();
+                && q.TranslatePoint(new Point(0, q.ActualHeight), lista).Y + borde * 2 - rodillo.ViewportHeight is var abajo && abajo > arriba) arriba = abajo;
+            Ir(arriba);
         }, DispatcherPriority.Background);
     }
 

@@ -53,6 +53,7 @@ public partial class PanelSimulador : UserControl
     {
         if (Salidas.SelectedItem is not Dispositivo d) return;
         var x = d.Api == ServicioAudio.Interno ? null : new Conexion(d.Api, d.Nombre, MainWindow.Entero(CanalSalida, "Canal", 1, 512));
+        Simulacion.Olvidar();
         _c.Cambiar(h => h with { Salida = x });
         _audio.Elegir(_c.Show.Entrada, _c.Show.Salida);
     });
@@ -65,8 +66,8 @@ public partial class PanelSimulador : UserControl
         double fps = double.Parse(((string)((ComboBoxItem)Cuadros.SelectedItem).Content).Replace(',', '.'), CultureInfo.InvariantCulture);
         var tc = Tc.Parse(Desde.Text);
         if (tc.F >= fps) throw new FormatException("Ese cuadro no existe a esos cuadros por segundo.");
-        _audio.Reproducir(tc, fps);
+        Simulacion.Reproducir(Window.GetWindow(this), _c, _audio, tc, fps);
     });
 
-    private void AlCortar(object s, RoutedEventArgs e) => _audio.Cortar();
+    private void AlCortar(object s, RoutedEventArgs e) => Simulacion.Cortar(_c, _audio);
 }

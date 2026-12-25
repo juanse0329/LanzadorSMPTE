@@ -85,6 +85,23 @@ internal static class Capturas
     {
         Activas = true;
         Directory.CreateDirectory(destino);
+        void Clic(System.Windows.Controls.Primitives.ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, b));
+        void Rueda(UIElement u, int delta) => u.RaiseEvent(new System.Windows.Input.MouseWheelEventArgs(System.Windows.Input.Mouse.PrimaryDevice, Environment.TickCount, delta) { RoutedEvent = UIElement.PreviewMouseWheelEvent });
+        T Buscar<T>(DependencyObject o, Func<T, bool> cual) where T : DependencyObject
+        {
+            T? B(DependencyObject d)
+            {
+                for (int i = 0; i < VisualTreeHelper.GetChildrenCount(d); i++)
+                {
+                    var h = VisualTreeHelper.GetChild(d, i);
+                    if (h is T t && cual(t)) return t;
+                    if (B(h) is { } x) return x;
+                }
+                return null;
+            }
+            return B(o) ?? throw new InvalidOperationException($"No apareció un {typeof(T).Name}");
+        }
+        System.Windows.Controls.Button Boton(string texto) => Buscar<System.Windows.Controls.Button>(v.Lienzo, b => b.IsVisible && (b.Content as string == texto || b.Content is System.Windows.Controls.TextBlock t && t.Text == texto));
         void Foto(Window w, string n)
         {
             w.UpdateLayout();
@@ -115,9 +132,12 @@ internal static class Capturas
             v.Vista!.Pestana(2); await Task.Delay(300); Foto(v.Vista!, "vista-simulador");
             v.Vista!.Pestana(0);
             await ProbarAcople(v, c);
-            for (int i = 0; i < 4; i++) { v.Pestanas.SelectedIndex = i; await Task.Delay(400); Foto(v, $"principal-{i + 1}"); }
-            var ed = new CueVentana(c, c.Show.Canciones[0].Id, c.Show.Canciones[0].Cues[0]) { Owner = v };
-            ed.Show();
+            for (int i = 0; i < 5; i++) { v.Pestanas.SelectedIndex = i; await Task.Delay(400); Foto(v, $"principal-{i + 1}"); }
+            v.Ventanas.Usado(Boton("Editar"));
+            var ed = new CueVentana(c, c.Show.Canciones[0].Id, c.Show.Canciones[0].Cues[0]);
+            v.Ventanas.Abrir(ed, 1080, grande: true);
+            await Task.Delay(120);
+            Foto(v, "ventana-saliendo");
             await Task.Delay(1200);
             ed.Elementos.SelectedIndex = 1;
             await Task.Delay(800);
@@ -129,7 +149,7 @@ internal static class Capturas
             ed.Volver.IsChecked = true;
             ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await Task.Delay(300);
-            Foto(ed, "editor");
+            Foto(v, "editor");
             // editar la acción recién cargada: debe volver a mostrar sus valores y conservar su lugar
             int antes = ed.Elegidos.Items.Count;
             ed.Tipo.SelectedIndex = 1;
@@ -138,7 +158,7 @@ internal static class Capturas
             await Task.Delay(1000);
             if (ed.Valor.Text != "120 %" || ed.Tiempo.Text != "2" || ed.Volver.IsChecked != true) throw new InvalidOperationException($"Editar no cargó los valores: {ed.Valor.Text}, {ed.Tiempo.Text}");
             ed.Valor.Text = "80";
-            Foto(ed, "editando");
+            Foto(v, "editando");
             ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await Task.Delay(300);
             string final = ed.Elegidos.Items[antes - 1]!.ToString()!;
@@ -151,7 +171,7 @@ internal static class Capturas
                 await Task.Delay(1000);
                 ed.Elementos.SelectedItem = ed.Elementos.Items.Cast<Elemento>().First(x => x.Name.StartsWith(por));
                 await Task.Delay(1000);
-                if (accion > 0) Foto(ed, "reemplazando");
+                if (accion > 0) Foto(v, "reemplazando");
                 ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
                 await Task.Delay(200);
                 string t = ed.Elegidos.Items[accion]!.ToString()!;
@@ -162,12 +182,15 @@ internal static class Capturas
             await Cambiar(antes - 1, "Ciudad de noche", "80 %");
             ed.Tipo.SelectedIndex = 2;
             ed.Close();
-            var can = new CancionVentana(c, c.Show.Canciones[0]) { Owner = v };
-            can.Show();
-            can.Inicio.Text = "01:10:00:00";
             await Task.Delay(500);
-            Foto(can, "cancion");
+            v.Ventanas.Usado(Boton("+ Canción"));
+            var can = new CancionVentana(c, c.Show.Canciones[0]);
+            v.Ventanas.Abrir(can, 540);
+            can.Inicio.Text = "01:10:00:00";
+            await Task.Delay(900);
+            Foto(v, "cancion");
             can.Close();
+            await Task.Delay(400);
             // la animación: a la mitad de un cue de 4 segundos el verde va por la mitad
             audio.Reproducir(Tc.Parse("01:59:59:00"), 30);
             v.Pestanas.SelectedIndex = 0;
@@ -181,21 +204,78 @@ internal static class Capturas
             audio.Reproducir(Tc.Parse("02:00:00:00"), 30);
             await Task.Delay(6000);
             Foto(v.Vista!, "vista-bloqueada");
-            v.Oscurecer(true);
-            await Task.Delay(300);
-            Foto(v, "oscura");
-            var av = new AvisoVentana("¿Guardar los cambios?", "La escena «Show de prueba» tiene cambios sin guardar. Si no los guardas, volverá a como estaba la última vez.", true, "Cancelar", "No guardar", "Guardar") { Owner = v };
-            av.Show();
+            // una pregunta espera la respuesta sin detener la app
+            string? dijo = null;
+            _ = v.Dispatcher.BeginInvoke(async () => { await Task.Delay(900); Foto(v, "aviso"); Clic(Boton("No guardar")); });
+            dijo = AvisoVentana.Preguntar(v, "¿Guardar los cambios?", "La escena «Show de prueba» tiene cambios sin guardar. Si no los guardas, volverá a como estaba la última vez.", true, "Cancelar", "No guardar", "Guardar");
+            if (dijo != "No guardar") throw new InvalidOperationException("La pregunta no devolvió la respuesta: " + dijo);
             await Task.Delay(400);
-            Foto(av, "aviso");
-            av.Close();
-            v.Oscurecer(false);
+            Clic(Buscar<System.Windows.Controls.Button>(v.Lista, b => b.Content as string == "···"));
+            await Task.Delay(700);
+            Foto(v, "menu");
+            v.Ventanas.CerrarTodo();
+            await Task.Delay(400);
             v.ReproducirIntro(t => c.Anotar(Nivel.Info, "Intro: " + t));
             await Task.Delay(1800);
             Foto(v, "intro");
             await Task.Delay(4500);
             audio.Cortar();
-            await Task.Delay(11500);
+            await Task.Delay(1500);
+            // En vivo sin nada sonando: las canciones, y los cues de una en su ventana
+            v.AbrirEnVivo();
+            await Task.Delay(9500);
+            Foto(v, "vivo-reposo");
+            v.VerCues(c.Show.Canciones[0]);
+            await Task.Delay(800);
+            Foto(v, "vivo-cues-de-una");
+            // empieza a sonar: esa ventana se cierra sola
+            c.PonerAutomatico(true);
+            audio.Reproducir(Tc.Parse("00:59:59:00"), 30);
+            await Task.Delay(4200);
+            if (v.Ventanas.Hay) throw new InvalidOperationException("La ventana de cues no se cerró al empezar la canción");
+            Foto(v, "vivo");
+            var vivo = (EnVivo)v.Pagina!;
+            Rueda(vivo, -120);
+            await Task.Delay(900);
+            Foto(v, "vivo-lista");
+            if (vivo.Pliegue < .99) throw new InvalidOperationException($"La lista de cues no subió: {vivo.Pliegue}");
+            Rueda(vivo, 120);
+            await Task.Delay(900);
+            if (vivo.Pliegue > .01) throw new InvalidOperationException($"La línea no volvió: {vivo.Pliegue}");
+            v.SalirDePagina();
+            // grabar cues en la canción 2, con el simulador
+            v.AbrirGrabar("b");
+            var gr = (Grabar)v.Pagina!;
+            await Task.Delay(300);
+            gr.Marcar();
+            if (gr.Van != 0) throw new InvalidOperationException("Marcó con el reloj fuera de la canción");
+            audio.Reproducir(Tc.Parse("01:04:00:00"), 30);
+            for (int i = 0; i < 4; i++) { await Task.Delay(1300); gr.Marcar(); gr.Marcar(); }
+            if (gr.Van != 4) throw new InvalidOperationException($"Se marcaron {gr.Van} cues, y debían ser 4");
+            await Task.Delay(500);
+            Foto(v, "grabar");
+            Clic(gr.BotonDeshacer);
+            if (gr.Van != 3 || c.Show.Canciones.First(x => x.Id == "b").Cues.Count(q => q.Pendiente) != 3) throw new InvalidOperationException("Deshacer no quitó la última marca");
+            var marca = c.Show.Canciones.First(x => x.Id == "b").Cues.Last(q => q.Pendiente);
+            v.Ventanas.Usado(gr.BotonDeshacer);
+            v.Ventanas.Abrir(new AjusteVentana(c, "b", marca, _ => { }, () => { }), 420);
+            await Task.Delay(800);
+            Foto(v, "ajustar");
+            Clic(Boton("+1 cuadro"));
+            Clic(Boton("Guardar"));
+            await Task.Delay(400);
+            if (c.BuscarCue(marca.Id)!.Desfase == marca.Desfase) throw new InvalidOperationException("Ajustar no movió el cue un cuadro");
+            v.SalirDePagina();
+            // sin efectos la app queda plana
+            v.ConEfectos.IsChecked = false;
+            Clic(v.ConEfectos);
+            v.Pestanas.SelectedIndex = 4;
+            await Task.Delay(600);
+            Foto(v, "sin-efectos");
+            v.ConEfectos.IsChecked = true;
+            Clic(v.ConEfectos);
+            audio.Cortar();
+            await Task.Delay(1000);
             Foto(v.Vista!, "vista-general");
             File.WriteAllLines(Path.Combine(destino, "registro.txt"), c.Notas().Reverse().Select(n => $"{n.Hora:HH:mm:ss.fff} {n.Nivel} {n.Texto}"));
         }

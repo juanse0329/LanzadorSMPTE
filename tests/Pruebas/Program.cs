@@ -265,7 +265,7 @@ using (var falso = new ArenaFalso(puerto))
     var ca = c.Show.Canciones.First(x => x.Nombre == "Canción A");
     var cb = c.Show.Canciones.First(x => x.Nombre == "Canción B");
     Es(Lanza<FormatException>(() => c.GuardarCancion(cb with { Inicio = "01:00:00" })), "dos canciones a la misma hora");
-    Es(Lanza<FormatException>(() => c.GuardarCue(ca.Id, new Cue())), "cue vacío");
+    c.GuardarCue(ca.Id, new Cue { Id = "vacio" }); Es(c.BuscarCue("vacio") is { Pendiente: true }, "un cue sin acciones queda por completar"); c.BorrarCue("vacio");
     Es(Lanza<FormatException>(() => c.GuardarCue(ca.Id, new Cue { Desfase = "00:04:00", Targets = [D("clip", "x")] })), "cue después del final");
     c.GuardarCue(cb.Id, new Cue { Id = "c1", Desfase = "00:00:10", Targets = [D("clip", "Intro", 11)] });
     c.GuardarCue(ca.Id, new Cue { Id = "c1", Desfase = "00:00:10", Targets = [D("clip", "Intro", 11)] });
@@ -388,6 +388,43 @@ using (var falso = new ArenaFalso(puerto))
     File.Copy(Path.Combine(carpeta, "prototipo.json"), Path.Combine(otra, "show.json"));
     using var c = new Control(otra);
     Es(c.Show.Canciones.Count == 2 && c.Escena.Canciones.Count == 2 && File.Exists(Path.Combine(otra, "show-version-0.1.json")), "convierte el show de la versión 0.1");
+}
+
+// ---------- grabar cues: sin acciones no existen para el automático ----------
+{
+    string esta = Path.Combine(carpeta, "grabar");
+    using var c = new Control(esta);
+    c.GuardarCancion(new Cancion { Id = "g", Nombre = "G", Inicio = "01:00:00:00", Duracion = "00:01:00:00" });
+    Es(c.Marcar("g", []) is null, "sin señal no marca");
+    using var r = new RelojInterno(c.Simulador, c.Monitor.NuevaCola(48000));
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("00:59:58:00"));
+    await Hasta(() => !c.Monitor.Estado().SinSenal);
+    Es(c.Marcar("g", []) is null, "antes de la canción no marca");
+    await Hasta(() => c.Monitor.Estado().Hora is { } h && h.H == 1 && h.S >= 1);
+    var q = c.Marcar("g", [])!;
+    double t = Tc.Parse(q.Desfase).Segundos(30), ahora = c.Monitor.Estado().Hora!.Value.Segundos(30) - 3600;
+    Es(q.Nombre == "Cue 1" && q.Pendiente && Math.Abs(t - ahora) < 0.2, "marca en la hora de ese instante");
+    Es(c.Marcar("g", [q.Id]) is null, "dos toques juntos son uno");
+    await Task.Delay(400);
+    var q2 = c.Marcar("g", [q.Id])!;
+    Es(q2.Nombre == "Cue 2" && c.Show.Canciones[0].Cues.Count == 2, "la segunda marca sigue la cuenta");
+    c.PonerAutomatico(true);
+    c.GuardarCue("g", q2 with { Desfase = "00:00:30:00" });
+    Es(c.Monitor.Estado().Siguiente is null, "un cue por completar no es el siguiente");
+    c.LanzarManual(c.Show.Canciones[0], q);
+    Es(c.UltimoLanzamiento is null && c.Notas()[0].Texto.Contains("no tiene acciones"), "tampoco se lanza a mano");
+    c.GuardarCue("g", q2 with { Desfase = "00:00:30:00", Targets = [new Destino { Name = "x", Id = 1 }] });
+    Es(c.Monitor.Estado().Siguiente?.Id == q2.Id, "con acciones ya cuenta");
+    c.Simulador.Cortar();
+    var leido = Archivo.Leer(c.RutaShow);
+    Es(leido.Canciones[0].Cues.Exists(x => x.Pendiente) && !File.ReadAllText(c.RutaShow).Contains("pendiente"), "se guarda y se vuelve a leer");
+    await Task.Delay(300);
+    File.WriteAllText(Path.Combine(esta, "registro-2020-01-01.txt"), "viejo\n");
+    string sale = Path.Combine(esta, "sale.txt");
+    c.ExportarRegistro(sale, false, "Título");
+    string hoy = File.ReadAllText(sale);
+    c.ExportarRegistro(sale, true, "Título");
+    Es(hoy.Contains("AUTOMÁTICO") && !hoy.Contains("viejo") && File.ReadAllText(sale).Contains("viejo"), "exporta el registro de hoy o de todos los días");
 }
 
 // ---------- volumen ----------

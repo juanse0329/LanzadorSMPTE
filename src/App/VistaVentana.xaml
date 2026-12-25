@@ -1,15 +1,16 @@
 <Window x:Class="LanzadorSmpte.VistaVentana" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LanzadorSmpte" Title="CueLine, vista acoplada"
         WindowStyle="None" ResizeMode="CanResize" ShowInTaskbar="False" ShowActivated="False" Topmost="True"
-        MinWidth="260" MinHeight="170" Background="{StaticResource Fondo}" Foreground="{StaticResource Texto}" FontSize="13" FontFamily="{StaticResource Interfaz}">
+        MinWidth="260" MinHeight="170" Foreground="{StaticResource Texto}" FontSize="13" FontFamily="{StaticResource Interfaz}">
   <WindowChrome.WindowChrome><WindowChrome CaptionHeight="0" ResizeBorderThickness="7" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/></WindowChrome.WindowChrome>
+  <!-- va encima de Resolume: el mismo color, sin láminas de vidrio que calcular -->
+  <Window.Background><LinearGradientBrush StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#1B5136"/><GradientStop Color="#0F1915" Offset="0.55"/><GradientStop Color="#142B31" Offset="1"/></LinearGradientBrush></Window.Background>
   <Window.Resources>
-    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="8,3"/><Setter Property="FontSize" Value="12"/><Setter Property="Focusable" Value="False"/></Style>
+    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Padding" Value="9,5"/><Setter Property="FontSize" Value="12.5"/><Setter Property="Focusable" Value="False"/></Style>
   </Window.Resources>
   <Border BorderBrush="{StaticResource Linea}" BorderThickness="1">
     <DockPanel x:Name="Contenido">
-      <Grid DockPanel.Dock="Top" Height="2" Background="{StaticResource Linea}"><Rectangle x:Name="LineaSenal" Fill="{StaticResource Bien}"><Rectangle.RenderTransform><ScaleTransform ScaleX="0"/></Rectangle.RenderTransform></Rectangle></Grid>
-      <DockPanel DockPanel.Dock="Top" Background="{StaticResource Panel}" x:Name="BarraVista" MouseLeftButtonDown="AlArrastrar">
+      <DockPanel DockPanel.Dock="Top" Background="#1AFFFFFF" x:Name="BarraVista" MouseLeftButtonDown="AlArrastrar">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,5,6,5" Cursor="Arrow">
           <Button Content="A−" Click="AlReducir" ToolTip="Letra más pequeña"/><Button Content="A+" Click="AlAgrandar" Margin="4,0,0,0" ToolTip="Letra más grande"/>
           <Button x:Name="BotonAcoplar" Click="AlAcoplar" Margin="4,0,0,0"/><Button Content="App" ToolTip="Abrir la ventana completa" Click="AlAbrir" Margin="4,0,0,0"/><Button Content="✕" Click="AlCerrar" Margin="4,0,0,0" ToolTip="Cerrar la vista"/>
@@ -20,37 +21,38 @@
       <Grid DockPanel.Dock="Top" Margin="10,8,10,4">
         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <Viewbox HorizontalAlignment="Left" StretchDirection="DownOnly" Margin="0,0,10,0"><TextBlock x:Name="Hora" Text="--:--:--:--" FontFamily="{StaticResource Numeros}" FontSize="31" FontWeight="Bold"/></Viewbox>
-        <Button x:Name="Armar" Grid.Column="1" Style="{StaticResource BotonArmar}" Click="AlArmar" FontSize="14" Padding="10,6" MinWidth="116"/>
+        <Button x:Name="Armar" Grid.Column="1" Style="{StaticResource BotonArmar}" Click="AlArmar" FontSize="15" Padding="12,7" MinWidth="120"/>
       </Grid>
       <StackPanel DockPanel.Dock="Top" Margin="10,0,10,8">
         <TextBlock x:Name="Ahora" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
         <TextBlock x:Name="Sigue" Foreground="{StaticResource Suave}" TextTrimming="CharacterEllipsis"/>
         <TextBlock x:Name="Aviso" Foreground="{StaticResource Falla}" TextWrapping="Wrap" Visibility="Collapsed"/>
       </StackPanel>
-      <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Linea}" BorderThickness="0,0,0,1"><StackPanel Orientation="Horizontal" Margin="4,0">
-        <RadioButton x:Name="PestanaCues" Style="{StaticResource Pestana}" Content="Cues" Tag="0" Click="AlPestana"/><RadioButton x:Name="PestanaEntrada" Style="{StaticResource Pestana}" Content="Entrada" Tag="1" Click="AlPestana"/>
-        <RadioButton x:Name="PestanaSimulador" Style="{StaticResource Pestana}" Content="Simulador" Tag="2" Click="AlPestana"/>
-      </StackPanel></Border>
+      <Border DockPanel.Dock="Top" Background="{StaticResource Hueco}" CornerRadius="9" Margin="10,0,10,8" Padding="3" SizeChanged="AlMedirPestanas"><Grid>
+        <Border x:Name="Caja" HorizontalAlignment="Left" Background="{StaticResource Encima}" BorderBrush="{StaticResource Filo}" BorderThickness="1" CornerRadius="7"/>
+        <UniformGrid Rows="1"><RadioButton x:Name="PestanaCues" Style="{StaticResource Pestana}" Content="Cues" Tag="0" Click="AlPestana"/><RadioButton x:Name="PestanaEntrada" Style="{StaticResource Pestana}" Content="Entrada" Tag="1" Click="AlPestana"/>
+        <RadioButton x:Name="PestanaSimulador" Style="{StaticResource Pestana}" Content="Simulador" Tag="2" Click="AlPestana"/></UniformGrid>
+      </Grid></Border>
       <Grid>
-      <ScrollViewer x:Name="Rodillo" VerticalScrollBarVisibility="Auto">
+      <ScrollViewer x:Name="Rodillo" local:Deslizador.Suave="True">
         <ItemsControl x:Name="Lista" Focusable="False">
           <ItemsControl.ItemTemplate>
             <DataTemplate>
-              <StackPanel>
-                <Border Background="{StaticResource Panel}" BorderBrush="{Binding V.Color}" BorderThickness="3,0,0,0" Padding="8,6" Margin="0,0,0,1" MouseLeftButtonUp="AlPlegar" Cursor="Hand" Opacity="{Binding V.Opacidad}">
-                  <DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding V.Inicio}" FontFamily="{StaticResource Numeros}" FontSize="12" Foreground="{StaticResource Suave}" Margin="8,0,0,0"/>
-                    <TextBlock TextTrimming="CharacterEllipsis" FontWeight="SemiBold"><Run Text="{Binding V.Flecha, Mode=OneWay}"/><Run Text="  "/><Run Text="{Binding V.Nombre, Mode=OneWay}"/></TextBlock></DockPanel>
+              <StackPanel Margin="10,0,10,6">
+                <Border Background="{StaticResource Boton}" BorderBrush="{StaticResource Filo}" BorderThickness="1" CornerRadius="9" MouseLeftButtonUp="AlPlegar" Cursor="Hand" Opacity="{Binding V.Opacidad}">
+                  <Border Background="{Binding V.Luz}" CornerRadius="8" Padding="12,7"><DockPanel><TextBlock DockPanel.Dock="Right" Text="{Binding V.Inicio}" FontFamily="{StaticResource Numeros}" FontSize="12" Foreground="{StaticResource Suave}" Margin="8,0,0,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding V.Nombre}" TextTrimming="CharacterEllipsis" FontWeight="Bold"/></DockPanel></Border>
                 </Border>
                 <ItemsControl ItemsSource="{Binding Hijas}" Focusable="False">
                   <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                      <Grid Background="{Binding V.Fondo}"><local:Relleno Avance="{Binding V.Avance}"/><Border Padding="14,4,8,4" BorderBrush="{StaticResource Linea}" BorderThickness="0,0,0,1">
-                        <DockPanel>
-                          <Button DockPanel.Dock="Right" Content="{Binding V.Alternar}" Click="AlAlternar" FontSize="12" MinWidth="78" Margin="8,0,0,0"/>
-                          <TextBlock DockPanel.Dock="Left" Text="{Binding V.Relativa}" FontFamily="{StaticResource Numeros}" FontSize="12" Foreground="{Binding V.Menor}" VerticalAlignment="Center" Margin="0,0,8,0" Opacity="{Binding V.Opacidad}"/>
+                      <Grid Margin="0,3,0,0"><Border Background="{Binding V.Fondo}" CornerRadius="9"/><local:Relleno Avance="{Binding V.Avance}"/>
+                        <DockPanel Margin="12,4,4,4">
+                          <Button DockPanel.Dock="Right" Content="{Binding V.Alternar}" Click="AlAlternar" FontSize="12" MinWidth="80" Margin="8,0,0,0"/>
+                          <TextBlock DockPanel.Dock="Left" Text="{Binding V.Relativa}" FontFamily="{StaticResource Numeros}" FontSize="12" Foreground="{Binding V.Menor}" VerticalAlignment="Center" Margin="0,0,10,0" Opacity="{Binding V.Opacidad}"/>
                           <TextBlock Text="{Binding V.Nombre}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Opacity="{Binding V.Opacidad}"/>
                         </DockPanel>
-                      </Border></Grid>
+                      </Grid>
                     </DataTemplate>
                   </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -59,8 +61,8 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
       </ScrollViewer>
-        <local:PanelEntrada x:Name="Entrada" Margin="8" Visibility="Collapsed"/>
-        <local:PanelSimulador x:Name="Simulador" Margin="8" Visibility="Collapsed"/>
+        <local:PanelEntrada x:Name="Entrada" Margin="10,0,10,10" Visibility="Collapsed"/>
+        <local:PanelSimulador x:Name="Simulador" Margin="10,0,10,10" Visibility="Collapsed"/>
       </Grid>
     </DockPanel>
   </Border>

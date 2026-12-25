@@ -6,7 +6,9 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RootNamespace>LanzadorSmpte</RootNamespace>
     <AssemblyName>LanzadorSMPTE</AssemblyName>
-    <Version>0.6.1</Version>
+    <!-- La versión de prueba (-p:Beta=true) se instala al lado de la publicada, sin tocarla -->
+    <Beta Condition="'$(Beta)' == ''">false</Beta>
+    <Version>0.7.0</Version>
     <StartupObject>LanzadorSmpte.App</StartupObject>
     <DefaultItemExcludes>$(DefaultItemExcludes);salida/**</DefaultItemExcludes>
     <AssemblyTitle>CueLine</AssemblyTitle>
@@ -18,6 +20,12 @@
     <SatelliteResourceLanguages>es</SatelliteResourceLanguages>
     <NoWarn>$(NoWarn);WPF0001</NoWarn>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Beta)' == 'true'">
+    <AssemblyName>CueLineBeta</AssemblyName>
+    <AssemblyTitle>CueLine Beta</AssemblyTitle>
+    <Product>CueLine Beta</Product>
+    <DefineConstants>$(DefineConstants);BETA</DefineConstants>
+  </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Nucleo/Nucleo.csproj" />
     <PackageReference Include="NAudio.Asio" Version="2.2.1" />
@@ -26,6 +34,7 @@
     <Resource Include="icono.ico" />
     <Resource Include="Fuentes/*.ttf" />
     <Resource Include="Recursos/intro.cuadros" />
+    <Resource Include="Recursos/*.ps" />
     <Content Include="cueline.ico" CopyToOutputDirectory="PreserveNewest" />
     <!-- como página normal, para que la app tenga su propio arranque: el instalador lo necesita -->
     <ApplicationDefinition Remove="App.xaml" />

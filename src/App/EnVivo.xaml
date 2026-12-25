@@ -1,0 +1,81 @@
+<UserControl x:Class="LanzadorSmpte.EnVivo" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LanzadorSmpte" Foreground="{StaticResource Texto}" Focusable="True" FocusVisualStyle="{x:Null}">
+  <Grid Margin="28,22,28,24">
+    <Grid.RowDefinitions><RowDefinition Height="72"/><RowDefinition Height="18"/><RowDefinition/></Grid.RowDefinitions>
+    <DockPanel>
+      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+        <Button x:Name="BotonCues" Content="Ver cues" Click="AlCues" VerticalAlignment="Stretch" Margin="0,0,12,0" Padding="18,0"/>
+        <Button x:Name="Armar" Style="{StaticResource BotonArmar}" Click="AlArmar" Width="220" Margin="0,0,12,0"/>
+        <Button x:Name="BotonPantalla" Content="Ventana" Click="AlPantalla" VerticalAlignment="Stretch" Margin="0,0,12,0" Padding="16,0" ToolTip="Pantalla completa o en ventana (F11)"/>
+        <Button Content="Salir" Click="AlSalir" VerticalAlignment="Stretch" Padding="20,0" ToolTip="Volver al panel (Esc)"/>
+      </StackPanel>
+      <StackPanel VerticalAlignment="Center" Margin="4,0,16,0">
+        <TextBlock x:Name="Nombre" FontSize="29" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+        <TextBlock x:Name="Despues" FontSize="16" Foreground="{StaticResource Suave}" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+    </DockPanel>
+    <Canvas x:Name="Zona" Grid.Row="2" Background="Transparent" SizeChanged="AlMedir" ClipToBounds="True">
+      <local:Placa x:Name="Reloj" Padding="0" AnchoLuz="220">
+        <Grid ClipToBounds="True">
+          <TextBlock x:Name="Hora" Text="--:--:--:--" FontFamily="{StaticResource Numeros}" FontWeight="Bold" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+          <StackPanel x:Name="Avisos" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,28,0">
+            <TextBlock x:Name="Senal" FontSize="18" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+            <TextBlock x:Name="Fallo" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource Falla}" HorizontalAlignment="Right" TextTrimming="CharacterEllipsis" MaxWidth="420"/>
+          </StackPanel>
+          <Grid x:Name="Grande" VerticalAlignment="Bottom" Margin="28,0,28,18">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="28"/><ColumnDefinition/><ColumnDefinition Width="Auto" MinWidth="170"/></Grid.ColumnDefinitions>
+            <StackPanel>
+              <TextBlock x:Name="TituloAhora" Text="Ahora" FontSize="16" Foreground="{StaticResource Suave}"/>
+              <TextBlock x:Name="Ahora" FontSize="34" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="HaceAhora" Text=" " FontSize="16" Foreground="{StaticResource Suave}" TextTrimming="CharacterEllipsis"/>
+              <Grid Height="8" Margin="0,8,0,0"><Border Background="{StaticResource Hueco}" CornerRadius="4"/><Border x:Name="Barra" CornerRadius="4" HorizontalAlignment="Left" Width="0"/></Grid>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+              <TextBlock Text="Sigue" FontSize="16" Foreground="{StaticResource Suave}"/>
+              <TextBlock x:Name="Sigue" FontSize="34" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="HaceSigue" FontSize="16" Foreground="{StaticResource Suave}" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <TextBlock x:Name="Falta" Grid.Column="3" FontSize="72" FontWeight="Bold" Foreground="{StaticResource BienClaro}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,-4"/>
+          </Grid>
+          <Grid x:Name="Chico" VerticalAlignment="Center" Margin="360,0,28,0" Opacity="0">
+            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel><TextBlock Text="Ahora" FontSize="14" Foreground="{StaticResource Suave}"/><TextBlock x:Name="AhoraChico" FontSize="22" FontWeight="Bold" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/></StackPanel>
+            <StackPanel Grid.Column="1"><TextBlock Text="Sigue" FontSize="14" Foreground="{StaticResource Suave}"/><TextBlock x:Name="SigueChico" FontSize="22" FontWeight="Bold" TextTrimming="CharacterEllipsis" Margin="0,0,12,0"/></StackPanel>
+            <TextBlock x:Name="FaltaChico" Grid.Column="2" FontSize="30" FontWeight="Bold" Foreground="{StaticResource BienClaro}" VerticalAlignment="Center"/>
+          </Grid>
+        </Grid>
+      </local:Placa>
+      <local:Placa x:Name="PlacaLinea" Padding="0">
+        <Grid x:Name="DentroLinea">
+          <local:LineaTiempo x:Name="Linea"/>
+          <DockPanel x:Name="Reposo" Visibility="Collapsed">
+            <TextBlock x:Name="TextoReposo" DockPanel.Dock="Top" FontSize="16" Foreground="{StaticResource Suave}" TextTrimming="CharacterEllipsis"/>
+            <ScrollViewer x:Name="RodilloCanciones" local:Deslizador.Suave="True" local:Deslizador.Borde="12" Margin="0,0,-12,-18">
+              <ItemsControl x:Name="Canciones" Margin="0,12,12,18" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="4" VerticalAlignment="Top" SizeChanged="AlMedirCanciones"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Button Click="AlCancion" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="0" Margin="0,0,12,12">
+                      <Grid><Border Background="{Binding Luz}" Width="110" HorizontalAlignment="Left" CornerRadius="8,0,0,8"/>
+                        <StackPanel Margin="22,14,16,14">
+                          <TextBlock Text="{Binding Nombre}" FontSize="20" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                          <TextBlock Text="{Binding Inicio}" FontSize="15" FontFamily="{StaticResource Numeros}" Foreground="{StaticResource Suave}"/>
+                          <TextBlock Text="{Binding Cuenta}" FontSize="15" FontWeight="Medium" Foreground="{Binding ColorCuenta}"/>
+                        </StackPanel></Grid>
+                    </Button>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </ScrollViewer>
+          </DockPanel>
+        </Grid>
+      </local:Placa>
+      <local:Placa x:Name="PlacaCues" Padding="12,10,12,0" Visibility="Collapsed">
+        <DockPanel>
+          <TextBlock x:Name="AyudaCues" DockPanel.Dock="Top" FontSize="14" Foreground="{StaticResource Suave}" Margin="14,2"/>
+          <ScrollViewer x:Name="Rodillo" local:Deslizador.Suave="True" local:Deslizador.Borde="10"><ItemsControl x:Name="Cues" Margin="0,10,10,12" Focusable="False" ItemTemplate="{StaticResource RenglonVivo}"/></ScrollViewer>
+        </DockPanel>
+      </local:Placa>
+    </Canvas>
+  </Grid>
+</UserControl>

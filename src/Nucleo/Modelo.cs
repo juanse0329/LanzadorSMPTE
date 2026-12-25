@@ -52,6 +52,8 @@ public sealed record Cue
     public string Desfase { get; init; } = "00:00:00:00";
     public bool Activo { get; init; } = true;
     public List<Destino> Targets { get; init; } = [];
+    /// <summary>Marcado al grabar y todavía sin acciones: no se lanza ni cuenta para el automático.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Pendiente => Targets.Count == 0;
 
     /// <summary>Lo que tarda en completarse: su transición más larga, contando las esperas. Un segundo si es inmediato.</summary>
     public double Dura(Func<string, Cue?> buscar)
