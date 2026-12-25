@@ -49,4 +49,8 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D044 | Tablet 0.3: modo grabación, desde las opciones de cada canción. Marca cues con un botón mientras corre el reloj | APPROVED |
 | D045 | Un cue grabado queda sin acciones, «por completar», y no lanza ni cuenta para el show hasta tenerlas. El programa del PC hoy exige al menos una acción: hay que admitirlo al hacer el servidor | APPROVED |
 | D046 | Tablet 0.3: al cortar el simulador se vuelve sola a la tarjeta que estaba en uso. En el PC hoy hay que elegirla de nuevo a mano | APPROVED |
-| D047 | Lo probado en la tablet, funciones y línea gráfica (D033 a D046), se llevará también a la versión de PC. No se toca el PC antes de la 1.0 | APPROVED |
+| D047 | Lo probado en la tablet, funciones y línea gráfica (D033 a D046), se llevará también a la versión de PC. El orden cambió con D048 | APPROVED |
+| D048 | La renovación del PC empieza antes de la 1.0, porque la prueba con SoundGrid se demora. Va en la rama `renovacion-pc`, en una sola entrega. La 0.6.1 queda congelada en `main` para esa prueba | APPROVED |
+| D049 | La versión de prueba es «CueLine Beta»: se instala aparte, empieza con una copia del show, no se actualiza sola y no abre si la publicada está abierta. No cambian el motor, la lectura del SMPTE ni la tarjeta | IN_PROGRESS |
+| D050 | Los vidrios reflejan una copia pequeña y ya difuminada del fondo, y las ventanas una foto tomada una sola vez: nada trabaja en cada cuadro. Se pueden apagar en App, porque Arena usa la misma tarjeta de video | IN_PROGRESS |
+| D051 | El simulador se puede usar con una tarjeta elegida: la reemplaza mientras suena y al cortarlo vuelve. Si está llegando SMPTE, pregunta antes | IN_PROGRESS |
