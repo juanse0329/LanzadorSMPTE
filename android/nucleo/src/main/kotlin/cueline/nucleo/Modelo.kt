@@ -58,6 +58,9 @@ data class Cue(
     val activo: Boolean = true,
     val targets: List<Destino> = emptyList(),
 ) {
+    /** Se marcó al grabar y todavía no hace nada. No cuenta para el show hasta que tenga una acción. */
+    val pendiente: Boolean get() = targets.isEmpty()
+
     /** Lo que tarda en completarse: su transición más larga, contando las esperas. Un segundo si es inmediato. */
     fun dura(buscar: (String) -> Cue?): Double {
         var espera = 0.0
@@ -88,7 +91,6 @@ data class Cancion(
         val dura = duracion?.takeIf { it.isNotBlank() }?.let { Tc.leer(it).segundos(30) }
         if (dura != null && dura <= 0) throw Falla("La hora final debe ser mayor que la inicial.")
         for (q in cues) {
-            if (q.targets.isEmpty()) throw Falla("Agrega al menos una acción.")
             if (dura != null && Tc.leer(q.desfase).segundos(30) >= dura) throw Falla("El cue «${q.nombre.ifEmpty { nombre }}» queda después del final de la canción.")
         }
     }

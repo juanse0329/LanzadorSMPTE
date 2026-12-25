@@ -83,7 +83,7 @@ fun Ventana(c: Capa, capas: Capas) {
             val s = .1f + .9f * a.value
             scaleX = s; scaleY = s; alpha = (a.value * 2.4f).coerceIn(0f, 1f); transformOrigin = punto
         }.pointerInput(Unit) { detectTapGestures { } }
-            .widthIn(max = c.ancho).fillMaxWidth().then(if (c.grande) Modifier.fillMaxSize() else Modifier).vidrio(velo = .07f).padding(22.dp)) { c.contenido(this) }
+            .widthIn(max = c.ancho).fillMaxWidth().then(if (c.grande) Modifier.fillMaxSize() else Modifier).vidrio(velo = .085f, encima = true).padding(22.dp)) { c.contenido(this) }
     }
 }
 

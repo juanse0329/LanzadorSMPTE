@@ -1,5 +1,16 @@
 package cueline.tablet
 
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.KeyEvent
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -106,9 +117,9 @@ fun Capas.decir(titulo: String, detalle: String) = abrir {
 class Opcion(val texto: String, val detalle: String = "", val marcada: Boolean = false, val peligro: Boolean = false, val hacer: () -> Unit)
 
 fun Capas.elegir(titulo: String, opciones: List<Opcion>) = abrir(400.dp, suelta = true) {
-    Titulo(titulo); Espacio(12.dp)
+    Titulo(titulo)
     val rollo = rememberScrollState()
-    Column(Modifier.heightIn(max = 460.dp).desvanecido(rollo).verticalScroll(rollo), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.heightIn(max = 460.dp).desvanecido(12.dp).verticalScroll(rollo).padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         opciones.forEach { o ->
             Column(Modifier.fillMaxWidth().toque(o.texto) { cerrar(); o.hacer() }.vidrioFino(if (o.marcada) Tono.verde.copy(alpha = .28f) else Tono.boton).padding(16.dp, 13.dp)) {
                 Texto(o.texto, 16, FontWeight.SemiBold, if (o.peligro) Tono.falla else Tono.texto)
@@ -116,7 +127,6 @@ fun Capas.elegir(titulo: String, opciones: List<Opcion>) = abrir(400.dp, suelta 
             }
         }
     }
-    Espacio(14.dp)
     Boton("Cerrar", Modifier.fillMaxWidth()) { cerrar() }
 }
 
@@ -202,9 +212,31 @@ fun Logo(ancho: Dp) {
 @Composable
 fun Campo(etiqueta: String, valor: String, modifier: Modifier = Modifier, mono: Boolean = false, tipo: KeyboardType = KeyboardType.Text, guia: String = "", alCambiar: (String) -> Unit) = Column(modifier) {
     if (etiqueta != "") { Texto(etiqueta, 14, color = Tono.suave); Espacio(6.dp) }
-    BasicTextField(valor, alCambiar, Modifier.fillMaxWidth().semantics { contentDescription = etiqueta.ifEmpty { guia } }, singleLine = true,
+    var campo by remember { mutableStateOf(TextFieldValue(valor, TextRange(valor.length))) }
+    val v = campo.copy(text = valor)
+    SideEffect { if (v.selection != campo.selection || v.composition != campo.composition) campo = v }
+    BasicTextField(v, { n -> campo = n; if (n.text != valor) alCambiar(n.text) }, Modifier.fillMaxWidth().semantics { contentDescription = etiqueta.ifEmpty { guia } }.onPreviewKeyEvent { t ->
+        // con un teclado físico Android usaba las flechas para saltar entre recuadros: aquí mueven el cursor
+        val meta = moverCursor(v, t) ?: return@onPreviewKeyEvent false
+        if (t.type == KeyEventType.KeyDown) campo = v.copy(selection = if (t.isShiftPressed) TextRange(v.selection.start, meta) else TextRange(meta))
+        true
+    }, singleLine = true,
         textStyle = TextStyle(Tono.texto, 16.sp, FontWeight.SemiBold, fontFamily = if (mono) Numeros else Letra), cursorBrush = SolidColor(Tono.verde), keyboardOptions = KeyboardOptions(keyboardType = tipo)) { dentro ->
         Box(Modifier.height(48.dp).fillMaxWidth().campo().padding(horizontal = 14.dp), Alignment.CenterStart) { if (valor.isEmpty() && guia != "") Texto(guia, 16, color = Tono.suave); dentro() }
+    }
+}
+
+/** A dónde lleva el cursor una flecha. Con Ctrl salta de un número al siguiente; arriba y abajo van a los extremos. */
+private fun moverCursor(v: TextFieldValue, t: KeyEvent): Int? {
+    val c = v.selection
+    val libre = !c.collapsed && !t.isShiftPressed
+    val corte = charArrayOf(':', '.', ' ')
+    return when (t.key) {
+        Key.DirectionLeft -> if (libre) c.min else if (t.isCtrlPressed) v.text.take((c.end - 1).coerceAtLeast(0)).indexOfLast { it in corte } + 1 else (c.end - 1).coerceAtLeast(0)
+        Key.DirectionRight -> if (libre) c.max else if (t.isCtrlPressed) v.text.indexOfAny(corte, c.end).let { if (it < 0) v.text.length else it + 1 } else (c.end + 1).coerceAtMost(v.text.length)
+        Key.DirectionUp -> 0
+        Key.DirectionDown -> v.text.length
+        else -> null
     }
 }
 

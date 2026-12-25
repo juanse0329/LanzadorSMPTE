@@ -66,4 +66,9 @@ Todo simulado: sin red, sin computador y sin Arena.
 ## Tablet, demo 0.2 (rama `android-tablet`)
 Todo simulado. El recorrido en el emulador incluye lista de cues en vivo, revisar una canción sin que suene, exportar el registro y el rebote de las listas.
 - Sin probar: el aspecto en Android 12 o anterior.
-- [ ] En la tablet del Product Owner: las correcciones pedidas y la fluidez.
+- [x] En la tablet del Product Owner: "todos los cambios bien" (2026-12-25).
+
+## Tablet, demo 0.3 (rama `android-tablet`)
+Todo simulado: 15 pruebas del núcleo y recorrido en emulador, con grabación de cues por botón y por barra espaciadora.
+- Sin probar: las flechas con el teclado físico del Product Owner. En el emulador se probaron con teclas enviadas por software.
+- [ ] En la tablet del Product Owner: lo nuevo.

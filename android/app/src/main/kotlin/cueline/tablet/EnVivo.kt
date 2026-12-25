@@ -1,5 +1,7 @@
 package cueline.tablet
 
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
@@ -90,17 +92,9 @@ import kotlin.math.max
 @Composable
 fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Float, *>, alSalir: () -> Unit) {
     val capas = LocalCapas.current
-    val actividad = LocalContext.current as Activity
-    DisposableEffect(Unit) {
-        val barras = WindowCompat.getInsetsController(actividad.window, actividad.window.decorView)
-        barras.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        barras.hide(WindowInsetsCompat.Type.systemBars())
-        onDispose { barras.show(WindowInsetsCompat.Type.systemBars()) }
-    }
+    PantallaCompleta()
     val id by servidor.ver { it.cancion }
-    val sonando = e.show.canciones.find { it.id == id }
-    var mirando by remember { mutableStateOf<String?>(null) }       // canción que se revisa sin que suene
-    val c = sonando ?: e.show.canciones.find { it.id == mirando }
+    val c = e.show.canciones.find { it.id == id }
     val lista = remember(e.show.canciones) { orden(e.show.canciones.filter { it.activa }) }
     val conectado = e.enlace == Enlace.Conectado
 
@@ -109,9 +103,7 @@ fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Flo
     val ambito = rememberCoroutineScope()
     val tarea = remember { arrayOfNulls<Job>(1) }
     fun plegar(meta: Float) { tarea[0]?.cancel(); tarea[0] = ambito.launch { animate(pliegue, meta, animationSpec = spring(.9f, 300f)) { v, _ -> pliegue = v.coerceIn(0f, 1f) } } }
-    fun volver() { mirando = null; plegar(0f) }
-    LaunchedEffect(id) { if (id != null && mirando != null) volver() }      // empezó a sonar: manda el show
-    BackHandler { if (sonando == null && mirando != null) volver() else alSalir() }
+    BackHandler(onBack = alSalir)
 
     BoxWithConstraints(Modifier.fillMaxSize().displayCutoutPadding()) {
         val bajo = maxHeight < 560.dp
@@ -128,12 +120,11 @@ fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Flo
                     Texto(c?.nombre ?: if (pausa) "Esperando SMPTE" else "Fuera de las canciones", if (bajo) 22 else 29, FontWeight.Bold)
                     val hora by servidor.ver { it.hora }
                     val despues = if (c != null) lista.getOrNull(lista.indexOf(c) + 1) else hora?.let { h -> lista.firstOrNull { Tc.leer(it.inicio).segundos(30) > Tc.leer(h).segundos(30) } }
-                    if (c != null && sonando == null) Texto("No está sonando. Empieza en ${c.inicio}", 16, color = Tono.ambar)
-                    else if (despues != null) Texto("Después, ${despues.nombre}", 16, color = Tono.suave)
+                    if (despues != null) Texto("Después, ${despues.nombre}", 16, color = Tono.suave)
                 }
                 if (c != null) Boton(if (pliegue < .5f) "Ver cues" else "Ver línea", alto = altoBarra) { plegar(if (pliegue < .5f) 1f else 0f) }
                 BotonArmar(servidor, sesion, anchoArmar, altoBarra, conectado)
-                if (sonando == null && c != null) Boton("Canciones", alto = altoBarra) { volver() } else Boton("Salir", alto = altoBarra, alTocar = alSalir)
+                Boton("Salir", alto = altoBarra, alTocar = alSalir)
             }
             if (!conectado) AvisoEnlace(servidor.equipo.nombre)
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
@@ -160,8 +151,8 @@ fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Flo
                 Box(Modifier.fillMaxSize().nestedScroll(union).draggable(rememberDraggableState { mover(it) }, Orientation.Vertical, enabled = hayCancion, onDragStopped = { asentar(it) })) {
                     RelojVivo(servidor, e, avance, bajo, letra, f, c?.let { color(it.color) }, Modifier.fillMaxWidth().height(altoReloj))
                     Box(Modifier.offset(y = yLinea).fillMaxWidth().height((yLista - hueco - yLinea).coerceAtLeast(0.dp)).vidrio().padding(if (bajo) 16.dp else 28.dp, lerp(if (bajo) 10.dp else 20.dp, 10.dp, f))) {
-                        if (c != null) LineaDeTiempo(servidor, e, c, sonando != null, f, this@BoxWithConstraints.maxHeight - relojLleno - hueco - 40.dp) { q -> capas.abrir { FichaCue(sesion, e, q, conectado) } }
-                        else ListaDeCanciones(e, lista) { mirando = it.id; plegar(1f) }
+                        if (c != null) LineaDeTiempo(servidor, e, c, true, f, this@BoxWithConstraints.maxHeight - relojLleno - hueco - 40.dp) { q -> capas.abrir { FichaCue(sesion, e, q, conectado) } }
+                        else ListaDeCanciones(e, lista, if (bajo) 10.dp else 20.dp) { x -> capas.abrir(680.dp, suelta = true) { CuesDeCancion(servidor, sesion, e, x) } }
                     }
                     if (c != null && f > .02f) ListaDeCues(servidor, sesion, e, c, avance, conectado, Modifier.offset(y = yLista).fillMaxWidth().height(altoLista).alpha(f))
                 }
@@ -215,57 +206,64 @@ private fun ListaDeCues(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancio
         val i = cues.indexOfFirst { it.id == actual }
         if (i >= 0) estado.animateScrollToItem(maxOf(0, i - 1))
     }
-    Column(modifier.vidrio().padding(12.dp, 10.dp)) {
+    Column(modifier.vidrio().padding(start = 12.dp, end = 12.dp, top = 10.dp)) {
         if (cues.isEmpty()) Texto("Esta canción no tiene cues.", 17, color = Tono.suave, modifier = Modifier.padding(12.dp))
-        else Texto("Mantén presionado Lanzar para hacerlo a mano", 14, color = Tono.suave, modifier = Modifier.padding(12.dp, 2.dp, 12.dp, 8.dp))
-        LazyColumn(Modifier.fillMaxSize().desvanecido(estado), estado, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(cues, { it.id }) { q ->
-                val es = q.id == actual
-                val nombre = q.nombre.ifEmpty { "Cue" }
-                Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).llenado(es, if (bloqueado) Tono.ambar else Tono.verde, avance).padding(14.dp, 7.dp, 8.dp, 7.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    val a = Modifier.alpha(if (q.activo) 1f else .5f)
-                    Texto("+" + q.desfase.drop(3), 17, FontWeight.SemiBold, if (es) Tono.texto else Tono.suave, a.width(112.dp), mono = true)
-                    Column(a.weight(1f)) { Texto(if (q.activo) nombre else "$nombre (desactivado)", 20, FontWeight.Bold); Acciones(e, q, if (es) Color(0xFFD9EEE2) else Tono.suave, 15) }
-                    BotonSostenido("Lanzar", Modifier.width(120.dp), conectado, 50.dp, "Mantener para lanzar $nombre") { sesion.pedir(Orden.Lanzar(q.id)) }
-                }
-            }
+        else Texto("Mantén presionado Lanzar para hacerlo a mano", 14, color = Tono.suave, modifier = Modifier.padding(12.dp, 2.dp))
+        LazyColumn(Modifier.fillMaxSize().desvanecido(8.dp, 12.dp), estado, PaddingValues(top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(cues, { it.id }) { q -> RenglonCue(sesion, e, q, q.id == actual, bloqueado, avance, conectado) }
         }
     }
 }
 
 @Composable
-private fun AhoraYSigue(servidor: Servidor, e: Estado, avance: Animatable<Float, *>, bajo: Boolean) {
-    val cueId by servidor.ver { it.cue }
-    val bloqueado by servidor.ver { it.cueBloqueado }
-    val sigueId by servidor.ver { it.siguiente?.id }
-    val falta by servidor.ver { r -> r.siguiente?.let { ceil(it.falta).toInt() } }
-    val grande = if (bajo) 24 else 34
-    Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.Top) {
-        @Composable fun Lado(titulo: String, q: Cue?, m: Modifier) = Column(m) {
-            Texto(titulo, 16, color = Tono.suave)
-            Texto(q?.let { it.nombre.ifEmpty { "Cue" } } ?: "Nada", grande, FontWeight.Bold, if (q == null) Tono.suave else Tono.texto)
-            if (!bajo) Texto(q?.targets?.joinToString(", ") { it.frase() } ?: "", 16, color = Tono.suave)
-        }
-        val q = cueId?.let(e.show::cue)
-        Column(Modifier.weight(1f)) {
-            Lado(if (q != null && bloqueado) "Ahora, no se lanzó: estaba bloqueado" else "Ahora", q, Modifier.fillMaxWidth())
-            Espacio(8.dp)
-            Barra({ if (q == null) 0f else avance.value }, if (bloqueado) Tono.ambar else Tono.verde, 8.dp)
-        }
-        Lado("Sigue", sigueId?.let(e.show::cue), Modifier.weight(1f))
-        Row(Modifier.width(if (bajo) 110.dp else 170.dp), Arrangement.End, Alignment.Bottom) {
-            val f = falta ?: return@Row
-            Texto(if (f >= 60) "${f / 60}:${"%02d".format(f % 60)}" else "$f", if (bajo) 44 else 72, FontWeight.Bold, Tono.verdeClaro)
-            if (f < 60) Texto(" s", 22, color = Tono.suave, modifier = Modifier.padding(bottom = if (bajo) 6.dp else 12.dp))
-        }
+private fun RenglonCue(sesion: Sesion, e: Estado, q: Cue, es: Boolean, bloqueado: Boolean, avance: Animatable<Float, *>?, conectado: Boolean) {
+    val nombre = q.nombre.ifEmpty { "Cue" }
+    Row(Modifier.fillMaxWidth().heightIn(min = 64.dp).then(if (avance != null) Modifier.llenado(es, if (bloqueado) Tono.ambar else Tono.verde, avance) else Modifier).padding(14.dp, 7.dp, 8.dp, 7.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        val a = Modifier.alpha(if (q.activo) 1f else .5f)
+        Texto("+" + q.desfase.drop(3), 17, FontWeight.SemiBold, if (es) Tono.texto else Tono.suave, a.width(112.dp), mono = true)
+        Column(a.weight(1f)) { Texto(if (q.activo) nombre else "$nombre (desactivado)", 20, FontWeight.Bold); Acciones(e, q, if (es) Color(0xFFD9EEE2) else Tono.suave, 15) }
+        BotonSostenido("Lanzar", Modifier.width(120.dp), conectado && !q.pendiente, 50.dp, "Mantener para lanzar $nombre") { sesion.pedir(Orden.Lanzar(q.id)) }
     }
 }
 
-private class Ficha(val q: Cue, val seg: Double, val nombre: String, val carril: Int?, val x: Dp, val ancho: Dp)
+/** Los cues de una canción que no está sonando. Si empieza a sonar algo, la ventana se cierra sola: manda el show. */
+@Composable
+private fun CuesDeCancion(servidor: Servidor, sesion: Sesion, antes: Estado, elegida: Cancion) {
+    val capas = LocalCapas.current
+    val suena by servidor.ver { it.cancion != null }
+    LaunchedEffect(suena) { if (suena) capas.cerrar() }
+    val e by servidor.estado.collectAsState(antes)
+    val c = e.show.canciones.find { it.id == elegida.id } ?: elegida
+    val cues = c.cues.sortedBy { Tc.leer(it.desfase).segundos(30) }
+    val alto = LocalConfiguration.current.screenHeightDp.dp * .6f
+    Titulo(c.nombre)
+    Espacio(4.dp)
+    Texto("No está sonando. Empieza en ${c.inicio}", 15, color = Tono.ambar)
+    if (cues.isEmpty()) Texto("Esta canción no tiene cues.", 17, color = Tono.suave, modifier = Modifier.padding(vertical = 16.dp))
+    else {
+        Texto("Mantén presionado Lanzar para hacerlo a mano", 14, color = Tono.suave)
+        LazyColumn(Modifier.heightIn(max = alto).fillMaxWidth().desvanecido(12.dp).rebote(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(cues, { it.id }) { q -> RenglonCue(sesion, e, q, false, false, null, e.enlace == Enlace.Conectado) }
+        }
+    }
+    Boton("Cerrar", Modifier.fillMaxWidth()) { capas.cerrar() }
+}
+
+/** Esconde las barras de Android mientras esta pantalla está abierta. */
+@Composable
+fun PantallaCompleta() {
+    val actividad = LocalContext.current as Activity
+    DisposableEffect(Unit) {
+        val barras = WindowCompat.getInsetsController(actividad.window, actividad.window.decorView)
+        barras.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        barras.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose { barras.show(WindowInsetsCompat.Type.systemBars()) }
+    }
+}
 
 /** viva: la canción suena y se ve por dónde va. f: cuánto está encogida. lleno: su alto cuando no lo está. */
 @Composable
-private fun LineaDeTiempo(servidor: Servidor, e: Estado, c: Cancion, viva: Boolean, f: Float, lleno: Dp, alTocar: (Cue) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+fun LineaDeTiempo(servidor: Servidor, e: Estado, c: Cancion, viva: Boolean, f: Float, lleno: Dp, alTocar: (Cue) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val reloj = servidor.reloj.collectAsState()
     val inicio = Tc.leer(c.inicio)
     val fps by servidor.ver { it.fps }
@@ -302,7 +300,7 @@ private fun LineaDeTiempo(servidor: Servidor, e: Estado, c: Cancion, viva: Boole
     }
     val arriba = (altoFicha + 4.dp) * ((fichas.mapNotNull { it.carril }.maxOrNull() ?: 0) + 1) * (1f - f)
     val tonoCancion = color(c.color)
-    fun tono(q: Cue, seg: Double) = when { !q.activo -> Color(0xFF3A4540); q.id == actual -> Tono.verde; q.id == sigue -> Tono.texto; q.id in e.fallas -> Color(0xFF9C4048); seg < va() -> Color(0xFF2E6B4B); else -> Color(0xFF55665D) }
+    fun tono(q: Cue, seg: Double) = when { !q.activo -> Color(0xFF3A4540); q.pendiente -> Color(0xFF8A6A2C); q.id == actual -> Tono.verde; q.id == sigue -> Tono.texto; q.id in e.fallas -> Color(0xFF9C4048); seg < va() -> Color(0xFF2E6B4B); else -> Color(0xFF55665D) }
 
     Box(Modifier.fillMaxSize().drawBehind {
         val y = arriba.toPx() + 8.dp.toPx(); val h = size.height - y - pie.toPx() - 8.dp.toPx(); val r = CornerRadius(8.dp.toPx())
@@ -359,11 +357,10 @@ private fun FichaCue(sesion: Sesion, e: Estado, q: Cue, conectado: Boolean) {
 
 /** Sin nada sonando se ve el orden del show. Al tocar una canción se revisan sus cues. */
 @Composable
-private fun ListaDeCanciones(e: Estado, lista: List<Cancion>, alElegir: (Cancion) -> Unit) = Column(Modifier.fillMaxSize()) {
+private fun ListaDeCanciones(e: Estado, lista: List<Cancion>, margen: Dp, alElegir: (Cancion) -> Unit) = Column(Modifier.fillMaxSize()) {
     Texto(if (lista.isEmpty()) "Esta escena no tiene canciones activas." else "${e.show.escena.nombre}. Toca una canción para ver sus cues", 16, color = Tono.suave)
-    Espacio(12.dp)
     val estado = rememberLazyGridState()
-    LazyVerticalGrid(GridCells.Adaptive(270.dp), Modifier.fillMaxSize().desvanecido(estado).rebote(), estado, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyVerticalGrid(GridCells.Adaptive(270.dp), Modifier.hastaElBorde(margen).fillMaxSize().desvanecido(12.dp, margen).rebote(), estado, PaddingValues(top = 12.dp, bottom = margen), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items(lista, { it.id }) { c ->
             Row(Modifier.fillMaxWidth().toque("Ver cues de ${c.nombre}") { alElegir(c) }.vidrioFino().luz(color(c.color), Radio.boton, 110.dp).padding(22.dp, 16.dp, 18.dp, 16.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {

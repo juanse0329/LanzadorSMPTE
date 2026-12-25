@@ -45,7 +45,7 @@ class Motor(private val lanzar: (Cancion, List<Cue>) -> Unit, private val anotar
     fun poner(canciones: List<Cancion>) {
         tramos = canciones.filter { it.activa }.map { c ->
             Tramo(c, Tc.leer(c.inicio), c.duracion?.takeIf { it.isNotBlank() }?.let(Tc::leer),
-                c.cues.filter { it.activo }.map { Marca(it, Tc.leer(it.desfase)) }.sortedBy { it.desfase.segundos(30) })
+                c.cues.filter { it.activo && !it.pendiente }.map { Marca(it, Tc.leer(it.desfase)) }.sortedBy { it.desfase.segundos(30) })
         }.sortedBy { it.inicio.segundos(30) }
         // editar en vivo nunca dispara nada por sí solo
         val u = ultimo ?: return

@@ -1,12 +1,10 @@
 package cueline.tablet
 
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import android.graphics.RuntimeShader
 import android.os.Build
@@ -79,7 +77,7 @@ float3 fondo(float2 p, float detalle) {
 """
 private const val ESCENA = FONDO + "half4 main(float2 p) { return half4(half3(fondo(p, 1.0)), 1.0); }"
 private const val VIDRIO = FONDO + """
-uniform float2 tam; uniform float2 pos; uniform float radio; uniform float velo;
+uniform float2 tam; uniform float2 pos; uniform float radio; uniform float velo; uniform float nitido; uniform float brillo;
 half4 main(float2 q) {
     float2 m = tam * 0.5; float2 h = q - m; float2 g = abs(h) - m + radio;
     float d = min(max(g.x, g.y), 0.0) + length(max(g, float2(0.0))) - radio;
@@ -88,7 +86,7 @@ half4 main(float2 q) {
     // el desvío (9) es menor que un tercio de la franja (30): así cada punto del fondo se ve una sola vez
     float t = clamp(1.0 + d / (30.0 * den), 0.0, 1.0);
     float lente = t * t * t;
-    float3 c = fondo(pos + q - n * lente * 9.0 * den, lente);
+    float3 c = fondo(pos + q - n * lente * 9.0 * den, lente * nitido) * brillo;
     c = c * 1.12 + velo * float3(0.92, 1.0, 0.96) * (1.0 - 0.45 * clamp(q.y / tam.y, 0.0, 1.0));
     float luz = dot(n, float2(-0.45, -0.893));
     float filo = smoothstep(-1.5 * den, -0.3 * den, d);
@@ -126,8 +124,8 @@ private fun DrawScope.fondoSimple(a: Ambiente) {
     drawPath(onda, Tono.verde.copy(alpha = .4f * a.onda), style = Stroke(4.dp.toPx(), join = StrokeJoin.Round))
 }
 
-/** Convierte un contenedor en una placa de vidrio. */
-fun Modifier.vidrio(radio: Dp = Radio.panel, velo: Float = 0.045f): Modifier = composed {
+/** Convierte un contenedor en una placa de vidrio. encima: es una ventana, y lo que tiene detrás ya está difuminado y oscuro. */
+fun Modifier.vidrio(radio: Dp = Radio.panel, velo: Float = 0.045f, encima: Boolean = false): Modifier = composed {
     val a = LocalAmbiente.current
     var pos by remember { mutableStateOf(Offset.Zero) }
     val sombra = remember { if (Build.VERSION.SDK_INT >= 33) RuntimeShader(VIDRIO) else null }
@@ -139,6 +137,8 @@ fun Modifier.vidrio(radio: Dp = Radio.panel, velo: Float = 0.045f): Modifier = c
             sombra.setFloatUniform("pos", pos.x, pos.y)
             sombra.setFloatUniform("radio", radio.toPx())
             sombra.setFloatUniform("velo", velo)
+            sombra.setFloatUniform("nitido", if (encima) 0f else 1f)
+            sombra.setFloatUniform("brillo", if (encima) .62f else 1f)
             drawRoundRect(ShaderBrush(sombra), cornerRadius = r)
         } else {
             drawRoundRect(Color(0xE6172420), cornerRadius = r)
@@ -163,14 +163,20 @@ fun Modifier.luz(color: Color, radio: Dp = Radio.panel, ancho: Dp = 130.dp): Mod
     drawRoundRect(Brush.horizontalGradient(0f to color.copy(alpha = .62f), .12f to color.copy(alpha = .40f), .4f to color.copy(alpha = .14f), 1f to color.copy(alpha = 0f), startX = 0f, endX = w), cornerRadius = r)
 }
 
-/** Lo que se desliza se desvanece en los bordes, en vez de cortarse. Solo donde hay más por ver. */
-fun Modifier.desvanecido(estado: ScrollableState, alto: Dp = 44.dp): Modifier = composed {
-    val arriba by animateFloatAsState(if (estado.canScrollBackward) 1f else 0f, tween(180), label = "arriba")
-    val abajo by animateFloatAsState(if (estado.canScrollForward) 1f else 0f, tween(180), label = "abajo")
+/**
+ * Lo que se desliza se desvanece al salir de su zona, no dentro de ella: arriba y abajo son los espacios libres
+ * que rodean la lista, y la lista debe traer ese mismo espacio como margen de su contenido.
+ */
+fun Modifier.desvanecido(arriba: Dp, abajo: Dp = arriba): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
         drawContent()
-        val h = alto.toPx().coerceAtMost(size.height / 3)
-        if (arriba > 0f) drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 1f - arriba), .45f to Color.Black.copy(alpha = 1f - .6f * arriba), 1f to Color.Black, startY = 0f, endY = h), size = Size(size.width, h), blendMode = BlendMode.DstIn)
-        if (abajo > 0f) drawRect(Brush.verticalGradient(0f to Color.Black, .55f to Color.Black.copy(alpha = 1f - .6f * abajo), 1f to Color.Black.copy(alpha = 1f - abajo), startY = size.height - h, endY = size.height), Offset(0f, size.height - h), Size(size.width, h), blendMode = BlendMode.DstIn)
+        val a = arriba.toPx(); val b = abajo.toPx()
+        if (a > 0f) drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), 0f, a), size = Size(size.width, a), blendMode = BlendMode.DstIn)
+        if (b > 0f) drawRect(Brush.verticalGradient(listOf(Color.Black, Color.Transparent), size.height - b, size.height), Offset(0f, size.height - b), Size(size.width, b), blendMode = BlendMode.DstIn)
     }
+
+/** Ocupa también el margen que su contenedor deja debajo. */
+fun Modifier.hastaElBorde(abajo: Dp): Modifier = layout { m, c ->
+    val p = m.measure(if (c.hasBoundedHeight) c.copy(maxHeight = c.maxHeight + abajo.roundToPx(), minHeight = 0) else c)
+    layout(p.width, (p.height - abajo.roundToPx()).coerceAtLeast(0)) { p.place(0, 0) }
 }

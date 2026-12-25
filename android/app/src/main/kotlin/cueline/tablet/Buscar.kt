@@ -45,11 +45,11 @@ fun Buscar(alEntrar: (Equipo) -> Unit) {
     val guardado = remember { ctx.getSharedPreferences("equipos", Context.MODE_PRIVATE) }
     var vuelta by remember { mutableIntStateOf(0) }
     var vistos by remember { mutableIntStateOf(0) }
-    LaunchedEffect(vuelta) { vistos = 0; Demo.equipos.forEach { _ -> delay(1100); vistos++ } }
+    LaunchedEffect(vuelta) { vistos = 0; Demo.equipos.forEach { _ -> delay(700); vistos++ } }
 
     // el PIN solo se pide la primera vez que esta tablet entra a cada computador
     fun tocar(e: Equipo) {
-        if (guardado.getBoolean(e.ip, false)) alEntrar(e)
+        if (e == Demo.demo || guardado.getBoolean(e.ip, false)) alEntrar(e)
         else capas.abrir { PedirPin(e) { guardado.edit().putBoolean(e.ip, true).apply(); capas.cerrar(); alEntrar(e) } }
     }
 
@@ -60,10 +60,10 @@ fun Buscar(alEntrar: (Equipo) -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val buscando = vistos < Demo.equipos.size
                 if (buscando) Latido()
-                Texto(if (buscando) "Buscando CueLine en la red" else "Elige un computador", 20, FontWeight.SemiBold)
+                Texto(if (buscando) "Buscando CueLine en la red" else "Elige un servidor", 20, FontWeight.SemiBold)
             }
             Espacio(6.dp)
-            Texto("Modo demo: estos equipos son inventados y no se usa la red", 15, color = Tono.ambar, lineas = 2, centro = true)
+            Texto("Versión de prueba: los equipos son inventados y no se usa la red", 15, color = Tono.ambar, lineas = 2, centro = true)
             Espacio(20.dp)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Demo.equipos.take(vistos).forEach { e ->
@@ -71,8 +71,11 @@ fun Buscar(alEntrar: (Equipo) -> Unit) {
                         Column(Modifier.weight(1f)) {
                             Texto(e.nombre, 21, FontWeight.Bold)
                             Espacio(4.dp)
-                            Texto("IP ${e.ip}, puerto ${e.puerto}", 15, color = Tono.suave)
-                            Texto("CueLine ${e.version}", 15, color = Tono.suave)
+                            if (e == Demo.demo) Texto("En esta tablet, para practicar sin computador", 15, color = Tono.suave, lineas = 2)
+                            else {
+                                Texto("IP ${e.ip}, puerto ${e.puerto}", 15, color = Tono.suave)
+                                Texto("CueLine ${e.version}", 15, color = Tono.suave)
+                            }
                         }
                         Icono(Trazo.derecha, 26.dp, Tono.verde)
                     }

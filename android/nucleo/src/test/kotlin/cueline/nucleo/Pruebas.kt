@@ -102,7 +102,6 @@ class Pruebas {
         val a = e.show.canciones.first { it.id == "a" }
         assertIs<Respuesta.No>(o(Orden.GuardarCancion(Cancion(nombre = "Otra", inicio = a.inicio))))
         assertIs<Respuesta.No>(o(Orden.GuardarCue("a", Cue(desfase = "00:05:00:00", targets = a.cues[0].targets))))
-        assertIs<Respuesta.No>(o(Orden.GuardarCue("a", Cue(desfase = "00:00:05:00"))))
         bien(Orden.GuardarCue("b", a.cues[0])); assertNull(e.show.canciones.first { it.id == "a" }.cues.find { it.id == "a1" })
         assertNotNull(e.show.canciones.first { it.id == "b" }.cues.find { it.id == "a1" })
     }
@@ -132,5 +131,14 @@ class Pruebas {
         bien(Orden.Importar(listOf(Cancion("n", "Nueva", inicio = "05:00:00:00", cues = listOf(q)), Cancion("m", "Repetida", inicio = "01:00:00:00", cues = listOf(q))), listOf(Escena("z", "Gira"))))
         assertEquals(4, e.show.canciones.size); assertTrue(e.show.escenas.any { it.nombre == "Gira" })
         assertEquals(setOf("c2"), e.fallas.keys); assertTrue(e.show.sinGuardar)
+    }
+
+    @Test fun grabarSinAcciones() {
+        bien(Orden.Automatico(true)); s.consola(true); pasar(8.0)
+        bien(Orden.GuardarCue("a", Cue("g", "Cue 1", "00:00:05:00")))
+        assertTrue(e.show.cue("g")!!.pendiente); assertEquals("a1", r.cue); assertEquals("a2", r.siguiente?.id)
+        val antes = e.ultimo; pasar(1.0); assertEquals(antes, e.ultimo)
+        assertIs<Respuesta.No>(o(Orden.Lanzar("g"))); assertFalse("g" in e.fallas)
+        bien(Orden.BorrarCue("g")); assertFalse(e.show.sinGuardar)
     }
 }

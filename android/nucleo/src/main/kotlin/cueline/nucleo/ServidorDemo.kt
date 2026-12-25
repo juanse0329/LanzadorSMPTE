@@ -117,6 +117,7 @@ class ServidorDemo(
             is Orden.Lanzar -> {
                 val c = s.canciones.firstOrNull { c -> c.cues.any { it.id == o.cue } } ?: throw Falla("Ese cue ya no existe.")
                 val q = c.cues.first { it.id == o.cue }
+                if (q.pendiente) throw Falla("Ese cue todavía no tiene acciones.")
                 ejecutar(Motor.nombre(c, q), q.targets, "manual")
             }
             is Orden.Probar -> ejecutar("Prueba", listOf(o.destino), "manual")

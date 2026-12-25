@@ -1,5 +1,6 @@
 package cueline.tablet
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,18 +33,17 @@ val SECCIONES = listOf("Entrada", "Simulador", "Arena", "Registro")
 fun Seccion(cual: String, servidor: Servidor, sesion: Sesion, e: Estado) {
     if (cual == "Registro") return Registro(servidor, e)
     val rollo = rememberScrollState()
-    Column(Modifier.fillMaxSize().vidrio().desvanecido(rollo).rebote().verticalScroll(rollo).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(Modifier.fillMaxSize().vidrio().desvanecido(22.dp).rebote().verticalScroll(rollo).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (cual) { "Entrada" -> Entrada(servidor, sesion, e); "Simulador" -> Simulador(sesion, e); else -> Arena(sesion, e) }
     }
 }
 
 @Composable
-private fun Registro(servidor: Servidor, e: Estado) = Column(Modifier.fillMaxSize().vidrio().padding(20.dp, 16.dp)) {
+private fun Registro(servidor: Servidor, e: Estado) = Column(Modifier.fillMaxSize().vidrio().padding(20.dp, 0.dp, 20.dp, 16.dp)) {
     val lista = rememberLazyListState()
-    LazyColumn(Modifier.weight(1f).fillMaxWidth().desvanecido(lista).rebote(), lista, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    LazyColumn(Modifier.weight(1f).fillMaxWidth().desvanecido(16.dp, 12.dp).rebote(), lista, PaddingValues(top = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(e.notas, { it.numero }) { n -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Texto(n.hora, 13, FontWeight.SemiBold, Tono.suave, mono = true); Texto(n.texto, 15, color = tonoDe(n.nivel), lineas = 4) } }
     }
-    Espacio(12.dp)
     BotonExportar(servidor.equipo.nombre)
 }
 

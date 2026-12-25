@@ -34,10 +34,17 @@ class Recorrido {
         val ctx = inst.targetContext
         ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
         Thread.sleep(2600); foto("01-entrada"); Thread.sleep(900); foto("01b-entrada")
+        // las flechas mueven el cursor dentro del campo
+        nombre("Entrar a Demo"); Thread.sleep(3000); tocar(texto("Escribir la IP"))
+        val ip = hallar(By.desc("Dirección IP"), "campo IP").visibleBounds; d.click(ip.right - 20, ip.centerY()); Thread.sleep(800)
+        d.executeShellCommand("input text 25"); d.executeShellCommand("input keyevent 21"); d.executeShellCommand("input text 7"); Thread.sleep(800); foto("30-flechas")
+        hallar(By.text("192.168.1.275"), "IP escrita con flechas"); tocar(texto("Cancelar")); Thread.sleep(800)
         tocar(nombre("Entrar a PC-VIDEO").also { Thread.sleep(6000) }); foto("02-pin")
         tocar(hallar(By.desc("PIN"), "campo PIN")); d.executeShellCommand("input text 1234"); Thread.sleep(600)
         tocar(texto("Entrar"))
         texto("Bloqueado"); foto("03-panel")
+        // el botón lleva el nombre del servidor y permite cambiarlo; Demo es uno más y no pide PIN
+        tocar(texto("PC-VIDEO")); tocar(texto("Cambiar de servidor")); tocar(nombre("Entrar a Demo")); texto("Demo"); texto("Bloqueado")
 
         // llega SMPTE de la consola con el automático encendido
         tocar(texto("Bloqueado")); texto("Automático")
@@ -96,8 +103,18 @@ class Recorrido {
 
         // entre canciones, y en una tablet pequeña
         tocar(nombre("En vivo")); texto("Esperando SMPTE"); foto("16-en-vivo-sin-cancion")
-        tocar(nombre("Ver cues de Canción demo 2")); nombre("Mantener para lanzar Destello"); Thread.sleep(1500); foto("27-revisar-cancion")
-        tocar(texto("Ver línea")); Thread.sleep(1200); foto("28-revisar-linea"); tocar(texto("Canciones")); nombre("Ver cues de Canción demo 1"); tocar(texto("Salir"))
+        tocar(nombre("Ver cues de Canción demo 2")); nombre("Mantener para lanzar Destello"); Thread.sleep(1200); foto("27-cues-en-ventana")
+        tocar(texto("Cerrar")); nombre("Ver cues de Canción demo 1"); tocar(texto("Salir"))
+
+        // modo grabación, con el simulador
+        tocar(nombre("Más de Canción demo 2")); tocar(texto("Grabar cues…")); texto("Esperando SMPTE"); foto("31-grabar")
+        tocar(texto("Reproducir con simulador")); texto("También con la barra espaciadora"); Thread.sleep(3000)
+        tocar(nombre("Marcar cue")); nombre("Ajustar Cue 1"); Thread.sleep(2500); d.pressKeyCode(android.view.KeyEvent.KEYCODE_SPACE); nombre("Ajustar Cue 2")
+        Thread.sleep(2500); tocar(nombre("Marcar cue")); nombre("Ajustar Cue 3"); foto("32-grabando")
+        tocar(texto("Deshacer la última marca")); if (d.wait(Until.gone(By.desc("Ajustar Cue 3")), 8000) != true) throw AssertionError("No deshizo")
+        tocar(texto("Cortar simulador")); tocar(nombre("Ajustar Cue 1")); tocar(texto("+1 cuadro")); Thread.sleep(600); foto("33-ajustar"); tocar(texto("Ponerle acciones…"))
+        texto("Editar cue"); Thread.sleep(900); foto("34-acciones"); tocar(texto("Cancelar")); Thread.sleep(600); tocar(texto("Listo"))
+        hallar(By.textContains("por completar"), "cues por completar"); Thread.sleep(500); foto("35-por-completar")
         d.executeShellCommand("wm size 960x600"); Thread.sleep(2500)
         tocar(texto("Demo")); tocar(texto("Que llegue SMPTE de la consola")); hallar(By.textStartsWith("Sigue en"), "próximo cue"); Thread.sleep(6000); foto("17-pequena")
         tocar(nombre("En vivo")); Thread.sleep(3000); foto("18-pequena-en-vivo"); tocar(texto("Ver cues")); Thread.sleep(1500); foto("29-pequena-lista")

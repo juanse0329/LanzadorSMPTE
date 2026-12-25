@@ -2,9 +2,12 @@ package cueline.nucleo
 
 /** Datos inventados del modo demo. */
 object Demo {
+    /** El modo demo se ve como un servidor más. En la versión final será el único inventado. */
+    val demo = Equipo("Demo", "", 0, "", true)
     val equipos = listOf(
         Equipo("PC-VIDEO", "192.168.1.20", 5210, "1.0 (demo)", true),
         Equipo("PC-RESPALDO", "192.168.1.21", 5210, "1.0 (demo)", true),
+        demo,
     )
     const val PIN = "1234"
     val soundgrid = Conexion("ASIO", "SoundGrid (demo)", 1)

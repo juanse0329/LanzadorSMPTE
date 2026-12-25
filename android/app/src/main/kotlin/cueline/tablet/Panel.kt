@@ -1,5 +1,6 @@
 package cueline.tablet
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
 import androidx.compose.animation.togetherWith
@@ -117,11 +118,14 @@ fun Panel(servidor: ServidorDemo, sesion: Sesion, alSalir: () -> Unit, alReinici
     var enVivo by remember { mutableStateOf(false) }
     val avance = avanceDelCue(servidor)
 
+    var grabando by remember { mutableStateOf<String?>(null) }
+    e.show.canciones.find { it.id == grabando }?.let { c -> Grabar(servidor, sesion, e, c) { grabando = null }; return }
     if (enVivo) { EnVivo(servidor, sesion, e, avance) { enVivo = false }; return }
     BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
         val angosto = maxWidth < 900.dp
         val bajo = maxHeight < 560.dp
-        Column(Modifier.fillMaxSize().padding(if (bajo) 12.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(if (bajo) 10.dp else 18.dp)) {
+        val margen = if (bajo) 12.dp else 24.dp
+        Column(Modifier.fillMaxSize().padding(margen), verticalArrangement = Arrangement.spacedBy(if (bajo) 10.dp else 18.dp)) {
             Cabecera(servidor, sesion, e, if (bajo) 60.dp else 84.dp, angosto) { enVivo = true }
             if (e.enlace == Enlace.Perdido) AvisoEnlace(servidor.equipo.nombre)
             val quieto = e.enlace == Enlace.Perdido
@@ -129,14 +133,14 @@ fun Panel(servidor: ServidorDemo, sesion: Sesion, alSalir: () -> Unit, alReinici
                 var pestana by remember { mutableIntStateOf(0) }
                 val nombres = if (angosto) listOf("Canciones") + SECCIONES else SECCIONES
                 Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                    if (!angosto) Column(Modifier.weight(1f)) { Canciones(servidor, sesion, e, avance, alSalir, alReiniciar) }
+                    if (!angosto) Column(Modifier.weight(1f)) { Canciones(servidor, sesion, e, avance, margen, { grabando = it }, alSalir, alReiniciar) }
                     Column(if (angosto) Modifier.weight(1f) else Modifier.width(372.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Pestanas(nombres, pestana.coerceIn(nombres.indices)) { pestana = it }
                         val cual = nombres[pestana.coerceIn(nombres.indices)]
                         AnimatedContent(cual, Modifier.weight(1f), {
                             val lado = if (nombres.indexOf(targetState) > nombres.indexOf(initialState)) 1 else -1
                             (fadeIn(tween(200, 60)) + slideInHorizontally(tween(260)) { lado * it / 10 }) togetherWith fadeOut(tween(110)) using null
-                        }, label = "sección") { que -> if (que == "Canciones") Column { Canciones(servidor, sesion, e, avance, alSalir, alReiniciar) } else Seccion(que, servidor, sesion, e) }
+                        }, label = "sección") { que -> if (que == "Canciones") Column { Canciones(servidor, sesion, e, avance, margen, { grabando = it }, alSalir, alReiniciar) } else Seccion(que, servidor, sesion, e) }
                     }
                 }
                 // sin conexión se puede mirar, pero no tocar
@@ -219,7 +223,7 @@ private fun Cabecera(servidor: Servidor, sesion: Sesion, e: Estado, alto: Dp, an
 
 // ---------- canciones y cues ----------
 @Composable
-private fun Canciones(servidor: ServidorDemo, sesion: Sesion, e: Estado, avance: Animatable<Float, *>, alSalir: () -> Unit, alReiniciar: () -> Unit) {
+private fun Canciones(servidor: ServidorDemo, sesion: Sesion, e: Estado, avance: Animatable<Float, *>, margen: Dp, alGrabar: (String) -> Unit, alSalir: () -> Unit, alReiniciar: () -> Unit) {
     val foco by servidor.ver { it.cancion }
     val aMano = remember { mutableStateMapOf<String, Boolean>() }        // lo que se abre o cierra mientras suena una canción
     val plegadas = remember { mutableStateMapOf<String, Boolean>() }     // lo que se dejó plegado en la vista general
@@ -228,12 +232,11 @@ private fun Canciones(servidor: ServidorDemo, sesion: Sesion, e: Estado, avance:
     LaunchedEffect(foco) { aMano.clear(); val i = canciones.indexOfFirst { it.id == foco }; lista.animateScrollToItem(maxOf(0, i)) }
 
     BarraEscena(servidor, sesion, e, alSalir, alReiniciar)
-    Espacio(12.dp)
-    if (canciones.isEmpty()) Texto("Todavía no hay canciones. Agrega una con su hora SMPTE y después ponle cues, o importa un show guardado.", 17, color = Tono.suave, lineas = 5)
-    LazyColumn(Modifier.fillMaxSize().desvanecido(lista).rebote(), lista, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (canciones.isEmpty()) Texto("Todavía no hay canciones. Agrega una con su hora SMPTE y después ponle cues, o importa un show guardado.", 17, color = Tono.suave, lineas = 5, modifier = Modifier.padding(top = 14.dp))
+    LazyColumn(Modifier.hastaElBorde(margen).fillMaxSize().desvanecido(14.dp, margen).rebote(), lista, PaddingValues(top = 14.dp, bottom = margen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items(canciones, { it.id }) { c ->
             val abierta = if (foco == null) plegadas[c.id] != true else aMano[c.id] ?: (c.id == foco)
-            TarjetaCancion(servidor, sesion, e, c, c.id == foco, abierta, avance) { if (foco == null) plegadas[c.id] = abierta else aMano[c.id] = !abierta }
+            TarjetaCancion(servidor, sesion, e, c, c.id == foco, abierta, avance, alGrabar) { if (foco == null) plegadas[c.id] = abierta else aMano[c.id] = !abierta }
         }
     }
 }
@@ -255,7 +258,7 @@ private fun BarraEscena(servidor: ServidorDemo, sesion: Sesion, e: Estado, alSal
         }
         if (e.show.sinGuardar) Boton("Guardar", estilo = Estilo.Aviso) { sesion.pedir(Orden.GuardarEscena) } else Texto("Guardado", 15, color = Tono.suave)
         Box(Modifier.weight(1f))
-        Boton("Demo") { menuDemo(capas, servidor, alSalir, alReiniciar) }
+        Boton(servidor.equipo.nombre) { menuDemo(capas, servidor, alSalir, alReiniciar) }
         Boton("+ Canción", estilo = Estilo.Marcado) { capas.abrir(560.dp) { EditorCancion(servidor, sesion, null) } }
     }
 }
@@ -264,8 +267,8 @@ private fun menuDemo(capas: Capas, s: ServidorDemo, alSalir: () -> Unit, alReini
     if (s.consolaEnviando) Opcion("Cortar el SMPTE de la consola", "Como si dejara de llegar por SoundGrid") { s.consola(false) }
     else Opcion("Que llegue SMPTE de la consola", "Finge la señal por SoundGrid, 5 segundos antes de la canción 1") { s.consola(true) },
     Opcion("Perder la conexión 6 segundos", "Para ver qué hace la tablet si se cae el wifi") { s.perderConexion() },
+    Opcion("Cambiar de servidor", "Vuelve a la lista de equipos", hacer = alSalir),
     Opcion("Empezar la demo de nuevo", "Borra los cambios", peligro = true, hacer = alReiniciar),
-    Opcion("Cambiar de computador", hacer = alSalir),
 ))
 
 private fun menuEscenas(capas: Capas, servidor: Servidor, sesion: Sesion, e: Estado, alImportar: () -> Unit) {
@@ -296,7 +299,7 @@ private fun menuEscenas(capas: Capas, servidor: Servidor, sesion: Sesion, e: Est
 }
 
 @Composable
-private fun TarjetaCancion(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, suena: Boolean, abierta: Boolean, avance: Animatable<Float, *>, alPlegar: () -> Unit) {
+private fun TarjetaCancion(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, suena: Boolean, abierta: Boolean, avance: Animatable<Float, *>, alGrabar: (String) -> Unit, alPlegar: () -> Unit) {
     val capas = LocalCapas.current
     val cueActual by servidor.ver { it.cue }
     val bloqueado by servidor.ver { it.cueBloqueado }
@@ -307,7 +310,8 @@ private fun TarjetaCancion(servidor: Servidor, sesion: Sesion, e: Estado, c: Can
                 Column(Modifier.weight(1f).padding(start = 12.dp)) {
                     Texto(c.nombre, 19, FontWeight.Bold)
                     val n = cuenta(c.cues.size, "cue", "cues")
-                    if (malos > 0) Texto("$n, $malos por revisar", 15, color = Tono.falla) else Texto(if (suena) "Sonando, $n" else n, 15, color = if (suena) Tono.verdeClaro else Tono.suave)
+                    val faltan = c.cues.count { it.pendiente }
+                    if (malos > 0) Texto("$n, $malos por revisar", 15, color = Tono.falla) else if (faltan > 0) Texto("$n, $faltan por completar", 15, color = Tono.ambar) else Texto(if (suena) "Sonando, $n" else n, 15, color = if (suena) Tono.verdeClaro else Tono.suave)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Texto(c.inicio, 15, FontWeight.SemiBold, mono = true)
@@ -316,6 +320,7 @@ private fun TarjetaCancion(servidor: Servidor, sesion: Sesion, e: Estado, c: Can
             }
             if (abierta) Boton("Agregar cue") { capas.abrir(1080.dp, true) { EditorCue(servidor, sesion, c.id, null) } }
             BotonIcono(Trazo.puntos, "Más de ${c.nombre}") { capas.elegir(c.nombre, listOf(
+                Opcion("Grabar cues…", "Márcalos con un botón mientras suena la canción") { alGrabar(c.id) },
                 Opcion("Editar canción…") { capas.abrir(560.dp) { EditorCancion(servidor, sesion, c) } },
                 Opcion("Duplicar", "La copia queda desactivada, porque tiene la misma hora") { sesion.pedir(Orden.DuplicarCancion(c.id)) },
                 Opcion(if (c.activa) "Desactivar" else "Activar") { sesion.pedir(Orden.GuardarCancion(c.copy(activa = !c.activa))) },
@@ -337,7 +342,7 @@ private fun FilaCue(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, q
             Texto(if (q.activo) nombre else "$nombre (desactivado)", 17, FontWeight.SemiBold)
             Acciones(e, q, if (actual) Color(0xFFD9EEE2) else Tono.suave)
         }
-        Boton("Lanzar") { sesion.pedir(Orden.Lanzar(q.id)) }
+        Boton("Lanzar", activo = !q.pendiente) { sesion.pedir(Orden.Lanzar(q.id)) }
         BotonIcono(Trazo.puntos, "Más de $nombre") { capas.elegir(nombre, listOf(
             Opcion("Editar…") { capas.abrir(1080.dp, true) { EditorCue(servidor, sesion, c.id, q) } },
             Opcion(if (q.activo) "Desactivar" else "Activar", if (q.activo) "Se queda en la lista, pero no se lanza" else "") { sesion.pedir(Orden.AlternarCue(q.id)) },
@@ -357,6 +362,7 @@ fun Modifier.llenado(actual: Boolean, tono: Color, avance: Animatable<Float, *>)
 /** Lo que hace un cue, un renglón por acción. */
 @Composable
 fun Acciones(e: Estado, q: Cue, tono: Color, tam: Int = 14) {
+    if (q.pendiente) return Texto("Sin acciones, por completar", tam, color = Tono.ambar)
     val fallas = e.fallas[q.id]
     q.targets.take(3).forEachIndexed { i, d -> val f = fallas?.getOrNull(i); Texto(d.frase() + (f?.let { ". ${it.replaceFirstChar(Char::uppercase)}" } ?: ""), tam, color = if (f != null) Tono.falla else tono, lineas = 2) }
     if (q.targets.size > 3) Texto("y ${q.targets.size - 3} más", tam, color = Tono.suave)
