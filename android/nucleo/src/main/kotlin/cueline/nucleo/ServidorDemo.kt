@@ -139,6 +139,20 @@ class ServidorDemo(
                 canciones { cs -> cs.map { c -> c.copy(cues = c.cues.map { if (it.id == o.id) it.copy(activo = !it.activo) else it }) } }
                 anotar(Nivel.Info, "Cue «${q.nombre.ifEmpty { "Cue" }}» ${if (q.activo) "desactivado" else "activado"}")
             }
+            is Orden.Importar -> {
+                (o.canciones + o.escenas.flatMap { it.canciones }).forEach { it.revisar() }
+                val horas = s.canciones.map { Tc.leer(it.inicio) }.toMutableSet()
+                val nuevas = o.canciones.filter { horas.add(Tc.leer(it.inicio)) }.map { it.copy(id = nuevoId(), cues = renombrar(it.cues)) }
+                val escenas = o.escenas.filter { x -> s.escenas.none { it.id == x.id || it.nombre == x.nombre } }
+                // en la demo no hay Arena: lo que nombra el show importado se da por existente
+                val hay = e.elementos.map { Triple(it.kind, it.name, it.parent) }.toMutableSet()
+                val otros = (nuevas + escenas.flatMap { it.canciones }).flatMap { it.cues }.flatMap { it.targets }
+                    .filter { it.kind != "app" && it.kind != "composition" && hay.add(Triple(it.kind, it.name, it.parent)) }
+                    .map { Elemento(it.kind, it.id, it.name, "Del show importado", it.parent) }
+                _estado.value = e.copy(elementos = e.elementos + otros)
+                aplicar(s.copy(canciones = s.canciones + nuevas, escenas = s.escenas + escenas))
+                anotar(Nivel.Bien, "Canciones importadas: ${nuevas.size}. Omitidas por tener la misma hora: ${o.canciones.size - nuevas.size}")
+            }
             Orden.GuardarEscena -> {
                 aplicar(s.copy(escenas = s.escenas.map { if (it.id == s.escenaActual) it.copy(canciones = s.canciones) else it }))
                 anotar(Nivel.Bien, "Escena guardada: ${s.escena.nombre}")

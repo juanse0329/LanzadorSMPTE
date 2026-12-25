@@ -126,4 +126,11 @@ class Pruebas {
         t += 20; s.avanzar(); pasar(1.0)
         assertFalse(r.sinSenal); assertEquals("a", r.cancion)
     }
+
+    @Test fun importar() {
+        val q = Cue("x", "Uno", targets = listOf(Destino(name = "Video ajeno", id = 77)))
+        bien(Orden.Importar(listOf(Cancion("n", "Nueva", inicio = "05:00:00:00", cues = listOf(q)), Cancion("m", "Repetida", inicio = "01:00:00:00", cues = listOf(q))), listOf(Escena("z", "Gira"))))
+        assertEquals(4, e.show.canciones.size); assertTrue(e.show.escenas.any { it.nombre == "Gira" })
+        assertEquals(setOf("c2"), e.fallas.keys); assertTrue(e.show.sinGuardar)
+    }
 }

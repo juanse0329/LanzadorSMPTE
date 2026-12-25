@@ -51,6 +51,8 @@ sealed interface Orden {
     data class BorrarCue(val id: String) : Orden
     data class DuplicarCue(val id: String) : Orden
     data class AlternarCue(val id: String) : Orden
+    /** Agrega las canciones y escenas de un show guardado. Omite las que caen a una hora ya ocupada. */
+    data class Importar(val canciones: List<Cancion>, val escenas: List<Escena>) : Orden
     data object GuardarEscena : Orden
     data object DescartarCambios : Orden
     data class CrearEscena(val nombre: String, val copia: Boolean) : Orden

@@ -1,4 +1,4 @@
-plugins { kotlin("jvm") version "2.1.0" }
+plugins { kotlin("jvm") }
 kotlin { jvmToolchain(17) }
 dependencies {
     api("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.9.0")

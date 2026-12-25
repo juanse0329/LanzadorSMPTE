@@ -1,0 +1,78 @@
+package cueline.tablet
+
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import androidx.test.uiautomator.Until
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.regex.Pattern
+
+/** Abre la app de verdad en un emulador, la recorre como una persona y guarda fotos. */
+@RunWith(AndroidJUnit4::class)
+class Recorrido {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val d = UiDevice.getInstance(inst)
+    private val carpeta = File(inst.targetContext.getExternalFilesDir(null), "fotos").apply { mkdirs() }
+
+    private fun foto(n: String) = File(carpeta, "$n.jpg").outputStream().use { inst.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.JPEG, 82, it) }
+    private fun hallar(s: BySelector, que: String): UiObject2 = d.wait(Until.findObject(s), 15000) ?: run { foto("error"); throw AssertionError("No apareció: $que") }
+    private fun texto(t: String) = hallar(By.text(t), t)
+    private fun nombre(t: String) = hallar(By.desc(t), t)
+    private fun tocar(o: UiObject2) { val c = o.visibleCenter; d.click(c.x, c.y); Thread.sleep(500) }
+    private fun falta(t: String) { if (d.wait(Until.gone(By.text(t)), 8000) != true) { foto("error"); throw AssertionError("Sigue: $t") } }
+
+    @Test fun recorrido() {
+        Configurator.getInstance().waitForIdleTimeout = 0
+        val ctx = inst.targetContext
+        ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        Thread.sleep(3500); foto("01-entrada")
+        tocar(nombre("Entrar a PC-VIDEO").also { Thread.sleep(6000) }); foto("02-pin")
+        tocar(hallar(By.desc("PIN"), "campo PIN")); d.executeShellCommand("input text 1234"); Thread.sleep(600)
+        tocar(texto("Entrar"))
+        texto("Bloqueado"); foto("03-panel")
+
+        // llega SMPTE de la consola con el automático encendido
+        tocar(texto("Bloqueado")); texto("Automático")
+        tocar(texto("Demo")); foto("04-demo"); tocar(texto("Que llegue SMPTE de la consola"))
+        hallar(By.text(Pattern.compile("Sonando, 4 cues")), "canción sonando"); Thread.sleep(1500); foto("05-sonando")
+
+        // cambiar de tarjeta con señal pide confirmar
+        tocar(hallar(By.desc(Pattern.compile("Tarjeta: .*")), "tarjeta")); tocar(texto("CABLE Output (demo)"))
+        texto("¿Cambiar de tarjeta?"); foto("06-confirmar"); tocar(texto("Cancelar"))
+
+        tocar(nombre("En vivo")); texto("Salir"); Thread.sleep(8000); foto("07-en-vivo")
+        tocar(nombre("Cue Coro")); foto("08-cue-en-vivo"); tocar(texto("Cerrar"))
+        tocar(texto("Salir"))
+
+        tocar(texto("Demo")); tocar(texto("Perder la conexión 6 segundos"))
+        hallar(By.textStartsWith("Sin conexión con"), "aviso de conexión"); foto("09-sin-conexion")
+        if (d.wait(Until.gone(By.textStartsWith("Sin conexión con")), 15000) != true) throw AssertionError("No reconectó")
+
+        // editar un cue
+        tocar(texto("Demo")); tocar(texto("Cortar el SMPTE de la consola"))
+        tocar(nombre("Más de Coro")); tocar(texto("Editar…"))
+        tocar(hallar(By.descStartsWith("Editar Video «Luces rojas»: Transform"), "acción")); Thread.sleep(600); foto("10-editar-cue")
+        tocar(texto("Guardar cue")); falta("Guardar cue")
+
+        tocar(texto("+ Canción")); foto("11-cancion"); tocar(texto("Cancelar"))
+        tocar(texto("Simulador")); Thread.sleep(400); foto("12-simulador")
+        tocar(texto("Arena")); foto("13-arena")
+        tocar(texto("Registro")); foto("14-registro")
+        tocar(nombre("Escena Show demo")); foto("15-escenas"); tocar(texto("Cerrar"))
+    }
+
+    @Test fun importar() {
+        val o = Archivo.leer(inst.context.assets.open("demo.json").use { it.readBytes().decodeToString() })
+        check(o.canciones.size == 3 && o.escenas.map { it.nombre } == listOf("Otro show")) { "$o" }
+        val x = o.canciones[0].cues[1].targets[1]
+        check(x.accion == "poner" && x.numero == 1.5 && x.volver && x.control == "Transform, Scale" && o.canciones[1].duracion == null) { "$x" }
+    }
+}

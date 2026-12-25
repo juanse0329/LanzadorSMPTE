@@ -1,0 +1,8 @@
+<resources>
+    <color name="fondo">#000000</color>
+    <style name="CueLine" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/fondo</item>
+        <item name="android:colorAccent">#5CEB9A</item>
+    </style>
+    <color name="icono_fondo">#0E1311</color>
+</resources>
