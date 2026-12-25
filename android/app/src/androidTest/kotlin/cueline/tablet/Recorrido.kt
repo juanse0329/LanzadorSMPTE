@@ -78,7 +78,7 @@ class Recorrido {
         // entre canciones, y en una tablet pequeña
         tocar(nombre("En vivo")); texto("Esperando SMPTE"); foto("16-en-vivo-sin-cancion"); tocar(texto("Salir"))
         d.executeShellCommand("wm size 960x600"); Thread.sleep(2500)
-        tocar(texto("Demo")); tocar(texto("Que llegue SMPTE de la consola")); hallar(By.text("Sonando, 4 cues"), "canción sonando"); foto("17-pequena")
+        tocar(texto("Demo")); tocar(texto("Que llegue SMPTE de la consola")); hallar(By.textStartsWith("Sigue en"), "próximo cue"); Thread.sleep(6000); foto("17-pequena")
         tocar(nombre("En vivo")); Thread.sleep(3000); foto("18-pequena-en-vivo")
         d.executeShellCommand("wm size 1280x800")
     }
