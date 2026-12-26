@@ -88,6 +88,9 @@ class Recorrido {
         toqueCongelado(punto.x, punto.y); nombre("Mantén presionado para lanzar")
         d.swipe(punto.x, punto.y, punto.x, punto.y, 400)
         seFue(By.desc("Mantén presionado para lanzar"), "No lanzó al mantenerlo")
+        // la canción dura 80 segundos: se empieza de nuevo para que no se acabe antes de revisar la lista
+        tocar(texto("Salir")); tocar(texto("Demo")); tocar(texto("Cortar el SMPTE de la consola")); tocar(texto("Demo")); tocar(texto("Que llegue SMPTE de la consola"))
+        tocar(nombre("En vivo")); nombre("Cue Coro"); Thread.sleep(3000)
         // deslizar encoge la línea de tiempo y muestra los cues; al revés, vuelve
         d.swipe(640, 640, 640, 250, 40); nombre("Mantener para lanzar Coro"); Thread.sleep(1500); foto("19-en-vivo-lista")
         val uno = nombre("Mantener para lanzar Final").visibleCenter; d.swipe(uno.x, uno.y, uno.x, uno.y, 400); Thread.sleep(800)

@@ -71,6 +71,18 @@ jobs:
         run: |
           # datos ficticios: se pueden revisar sin descargar nada
           for f in fotos/*.jpg CueLine-tablet-demo.apk; do [ -f "$f" ] && base64 -w 6000 "$f" | sed "s#^#IMG|$(basename "$f")|#"; done; true
+  guardar-firma:
+    # La copia de la firma no depende del recorrido. No reemplaza una que ya exista.
+    needs: tablet
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: CueLine-tablet-demo, path: publicar }
+      - run: |
+          if [ -f publicar/firma.cifrada ]; then gh release upload tablet publicar/firma.cifrada; echo "Copia permanente de la firma guardada"; else echo "Nada que guardar"; fi
   publicar:
     # Solo si pasó todo y la versión cambió. Va como versión previa: el programa de Windows no la ve.
     needs: tablet
@@ -81,7 +93,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: CueLine-tablet-demo, path: publicar }
       - run: |
-          if [ -f publicar/firma.cifrada ]; then gh release upload tablet publicar/firma.cifrada && echo "Copia permanente de la firma guardada"; fi
           v=$(jq -r .version publicar/tablet.json)
           curl -sfL "https://github.com/$GH_REPO/releases/download/tablet/tablet.json" -o antes.json || echo '{}' > antes.json
           if [ "$(jq -r .version antes.json)" = "$v" ]; then echo "$v ya está publicada"; exit 0; fi
