@@ -72,12 +72,20 @@ Todo simulado. El recorrido en el emulador incluye lista de cues en vivo, revisa
 Todo simulado: 15 pruebas del núcleo y recorrido en emulador, con grabación de cues por botón y por barra espaciadora.
 - [x] En la tablet del Product Owner: "todo funcionando" (2026-12-25).
 
+## Tablet, demo 0.4.1 (rama `android-tablet`)
+Todo simulado, en emulador: 16 pruebas del núcleo, el recorrido completo y las actualizaciones.
+- Encuentra sola una versión nueva, no instala una descarga dañada y entrega la buena al instalador de Android. La búsqueda en GitHub también responde.
+- Hasta la 0.3 cada compilación tenía una firma distinta: para pasar a la 0.4 hay que desinstalar la anterior una vez.
+- La firma vive en la memoria temporal de GitHub, que la borra tras 7 días sin compilar. Falta guardarla en un lugar permanente.
+- [ ] En la tablet del Product Owner: instalar, y después actualizar desde la app.
+
 ## CueLine Beta 0.7.2 (rama `renovacion-pc`)
 Audio y Arena simulados, en Windows sin tarjeta de video real.
-- 168 de 168 pruebas del núcleo: las 158 anteriores más grabación, cues por completar y exportar el registro.
+- 178 de 178 pruebas del núcleo: las 158 anteriores más grabación, cues por completar y exportar el registro.
 - Se instala junto a la 0.6.1: cada una abre con lo suyo y el show publicado queda igual.
 - Con mouse y teclado reales: un toque corto no lanza, sostenido sí; Esc cierra solo la ventana; la barra espaciadora marca.
 - Recorrido con imágenes de todas las pantallas, con y sin efectos. El llenado sigue empezando una sola vez.
 - El simulador reemplaza a una tarjeta y al cortarlo vuelve.
+- Una beta instalada se actualiza desde la app, con la versión nueva en una carpeta y también por internet desde GitHub.
 - Sin probar: consumo de la tarjeta de video junto a Arena, pantalla completa con varias pantallas, y rebote de listas a la vista.
 - [ ] En el equipo del Product Owner.
