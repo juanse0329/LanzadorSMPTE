@@ -28,6 +28,13 @@ class Pruebas {
         assertFailsWith<Falla> { Tc.leer("hola") }
     }
 
+    @Test fun coloresDeLaCuenta() {
+        assertEquals("#F79CCC", colorDeCuenta("#F472B6"))
+        for (x in listOf("#E5484D", "#FF0000", "#F2B84B", "#FACC15", "nada")) assertEquals(BLANCO, colorDeCuenta(x), x)
+        for (x in listOf("#0000FF", "#4DB6E5", "#5CEB9A", "#000000")) assertTrue(colorDeCuenta(x) != BLANCO, x)
+        assertEquals("#B3B3FF", colorDeCuenta("#0000FF"))
+    }
+
     @Test fun abreBloqueadoYNoLanza() {
         assertFalse(r.automatico)
         s.consola(true); pasar(8.0)

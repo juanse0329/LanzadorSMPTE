@@ -82,6 +82,7 @@ import cueline.nucleo.Estado
 import cueline.nucleo.Orden
 import cueline.nucleo.Servidor
 import cueline.nucleo.Tc
+import cueline.nucleo.colorDeCuenta
 import kotlin.math.ceil
 import kotlin.math.max
 
@@ -115,7 +116,8 @@ fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Flo
         val anchoArmar = if (maxWidth < 1100.dp) 190.dp else 220.dp
         Column(Modifier.fillMaxSize().padding(if (bajo) 12.dp else 28.dp, if (bajo) 10.dp else 24.dp), Arrangement.spacedBy(hueco)) {
             Row(Modifier.fillMaxWidth().height(altoBarra), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(start = 4.dp)) {
+                if (c != null) MarcaCancion(color(c.color), if (bajo) 40.dp else 54.dp, Modifier.padding(start = 4.dp, end = 4.dp))
+                Column(Modifier.weight(1f).padding(start = if (c == null) 4.dp else 0.dp)) {
                     val pausa by servidor.ver { it.enPausa }
                     Texto(c?.nombre ?: if (pausa) "Esperando SMPTE" else "Fuera de las canciones", if (bajo) 22 else 29, FontWeight.Bold)
                     val hora by servidor.ver { it.hora }
@@ -149,7 +151,7 @@ fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Flo
                     }
                 }
                 Box(Modifier.fillMaxSize().nestedScroll(union).draggable(rememberDraggableState { mover(it) }, Orientation.Vertical, enabled = hayCancion, onDragStopped = { asentar(it) })) {
-                    RelojVivo(servidor, e, avance, bajo, letra, f, c?.let { color(it.color) }, Modifier.fillMaxWidth().height(altoReloj))
+                    RelojVivo(servidor, e, avance, bajo, letra, f, c?.let { color(it.color) }, c?.let { color(colorDeCuenta(it.color)) } ?: Tono.verdeClaro, Modifier.fillMaxWidth().height(altoReloj))
                     Box(Modifier.offset(y = yLinea).fillMaxWidth().height((yLista - hueco - yLinea).coerceAtLeast(0.dp)).vidrio().padding(if (bajo) 16.dp else 28.dp, lerp(if (bajo) 10.dp else 20.dp, 10.dp, f))) {
                         if (c != null) LineaDeTiempo(servidor, e, c, true, f, this@BoxWithConstraints.maxHeight - relojLleno - hueco - 40.dp) { q -> capas.abrir { FichaCue(sesion, e, q, conectado) } }
                         else ListaDeCanciones(e, lista, if (bajo) 10.dp else 20.dp) { x -> capas.abrir(680.dp, suelta = true) { CuesDeCancion(servidor, sesion, e, x) } }
@@ -163,7 +165,7 @@ fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Flo
 
 /** El reloj es uno solo y se encoge; lo demás cambia de lugar con un fundido. */
 @Composable
-private fun RelojVivo(servidor: Servidor, e: Estado, avance: Animatable<Float, *>, bajo: Boolean, letra: Dp, f: Float, tono: Color?, modifier: Modifier) = Box(modifier.vidrio().then(if (tono != null) Modifier.luz(tono, ancho = 220.dp) else Modifier)) {
+private fun RelojVivo(servidor: Servidor, e: Estado, avance: Animatable<Float, *>, bajo: Boolean, letra: Dp, f: Float, tono: Color?, cuenta: Color, modifier: Modifier) = Box(modifier.vidrio().then(if (tono != null) Modifier.luz(tono, ancho = 360.dp) else Modifier)) {
     val lado = if (bajo) 16.dp else 28.dp
     val chica = if (bajo) 30.dp else 44.dp
     val den = LocalDensity.current
@@ -178,7 +180,7 @@ private fun RelojVivo(servidor: Servidor, e: Estado, avance: Animatable<Float, *
             Senal(servidor, e, 18)
             e.ultimo?.takeIf { !it.bien }?.let { Texto("Falló: ${it.nombre}", 16, FontWeight.SemiBold, Tono.falla) }
         }
-        Box(Modifier.align(Alignment.BottomStart).padding(lado, if (bajo) 8.dp else 18.dp).alpha(grande)) { AhoraYSigue(servidor, e, avance, bajo) }
+        Box(Modifier.align(Alignment.BottomStart).padding(lado, if (bajo) 8.dp else 18.dp).alpha(grande)) { AhoraYSigue(servidor, e, avance, bajo, cuenta) }
     }
     if (compacta > 0f) Row(Modifier.align(Alignment.CenterEnd).padding(start = lado + chica * 7.3f, end = lado).fillMaxWidth().alpha(compacta), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
         val cueId by servidor.ver { it.cue }
@@ -187,7 +189,7 @@ private fun RelojVivo(servidor: Servidor, e: Estado, avance: Animatable<Float, *
         val sin by servidor.ver { it.sinSenal }
         @Composable fun Lado(t: String, id: String?) = Column(Modifier.weight(1f)) { Texto(t, 14, color = Tono.suave); Texto(id?.let(e.show::cue)?.let { it.nombre.ifEmpty { "Cue" } } ?: "Nada", if (bajo) 18 else 22, FontWeight.Bold) }
         if (sin) Box(Modifier.weight(1f)) { Senal(servidor, e, 17) }
-        else { Lado("Ahora", cueId); Lado("Sigue", sigueId); Texto(cuentaAtras ?: "", if (bajo) 22 else 30, FontWeight.Bold, Tono.verdeClaro) }
+        else { Lado("Ahora", cueId); Lado("Sigue", sigueId); Texto(cuentaAtras ?: "", if (bajo) 22 else 30, FontWeight.Bold, cuenta) }
     }
 }
 
@@ -262,7 +264,7 @@ fun PantallaCompleta() {
 }
 
 @Composable
-private fun AhoraYSigue(servidor: Servidor, e: Estado, avance: Animatable<Float, *>, bajo: Boolean) {
+private fun AhoraYSigue(servidor: Servidor, e: Estado, avance: Animatable<Float, *>, bajo: Boolean, cuenta: Color) {
     val cueId by servidor.ver { it.cue }
     val bloqueado by servidor.ver { it.cueBloqueado }
     val sigueId by servidor.ver { it.siguiente?.id }
@@ -283,7 +285,7 @@ private fun AhoraYSigue(servidor: Servidor, e: Estado, avance: Animatable<Float,
         Lado("Sigue", sigueId?.let(e.show::cue), Modifier.weight(1f))
         Row(Modifier.width(if (bajo) 110.dp else 170.dp), Arrangement.End, Alignment.Bottom) {
             val f = falta ?: return@Row
-            Texto(if (f >= 60) "${f / 60}:${"%02d".format(f % 60)}" else "$f", if (bajo) 44 else 72, FontWeight.Bold, Tono.verdeClaro)
+            Texto(if (f >= 60) "${f / 60}:${"%02d".format(f % 60)}" else "$f", if (bajo) 44 else 72, FontWeight.Bold, cuenta)
             if (f < 60) Texto(" s", 22, color = Tono.suave, modifier = Modifier.padding(bottom = if (bajo) 6.dp else 12.dp))
         }
     }

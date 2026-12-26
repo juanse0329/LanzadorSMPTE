@@ -77,6 +77,7 @@ import cueline.nucleo.Reloj
 import cueline.nucleo.Servidor
 import cueline.nucleo.ServidorDemo
 import cueline.nucleo.Tc
+import cueline.nucleo.colorDeCuenta
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.ceil
@@ -213,7 +214,12 @@ private fun Cabecera(servidor: Servidor, sesion: Sesion, e: Estado, alto: Dp, an
         val estado by servidor.ver { if (it.cancion != null) "Sonando" else if (it.enPausa) "Reloj detenido" else "Fuera de las canciones" }
         val u = e.ultimo
         if (u?.bien == false) Texto("Falló: ${u.nombre}, ${u.hora}", 15, FontWeight.SemiBold, Tono.falla)
-        else Texto(siguiente?.let { "Sigue en ${it.second}" } ?: estado, 15, color = Tono.suave)
+        else siguiente.let { s ->
+            val id by servidor.ver { it.cancion }
+            val suena = e.show.canciones.find { it.id == id }
+            if (s == null) Texto(estado, 15, color = Tono.suave)
+            else Row { Texto("Sigue en ", 15, color = Tono.suave); Texto(s.second, 15, FontWeight.Bold, suena?.let { color(colorDeCuenta(it.color)) } ?: Tono.suave) }
+        }
         Texto(siguiente?.first ?: "", 22, FontWeight.SemiBold)
     }
     Row(Modifier.height(alto).toque("En vivo", true, alEnVivo).vidrioFino(radio = 12.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icono(Trazo.expandir, color = Tono.verde); if (!angosto) Texto("En vivo", 18, FontWeight.SemiBold) }
@@ -259,7 +265,7 @@ private fun BarraEscena(servidor: ServidorDemo, sesion: Sesion, e: Estado, alSal
         if (e.show.sinGuardar) Boton("Guardar", estilo = Estilo.Aviso) { sesion.pedir(Orden.GuardarEscena) } else Texto("Guardado", 15, color = Tono.suave)
         Box(Modifier.weight(1f))
         Boton(servidor.equipo.nombre) { menuDemo(capas, servidor, alSalir, alReiniciar) }
-        Boton("+ Canción", estilo = Estilo.Marcado) { capas.abrir(560.dp) { EditorCancion(servidor, sesion, null) } }
+        Boton("+ Canción") { capas.abrir(560.dp) { EditorCancion(servidor, sesion, null) } }
     }
 }
 
@@ -298,20 +304,32 @@ private fun menuEscenas(capas: Capas, servidor: Servidor, sesion: Sesion, e: Est
     })
 }
 
+/** El color de la canción, sólido, junto a su nombre. */
+@Composable
+fun MarcaCancion(color: Color, alto: Dp, modifier: Modifier = Modifier) = Box(modifier.size(6.dp, alto).drawBehind { drawRoundRect(color, cornerRadius = CornerRadius(3.dp.toPx())) })
+
+/** El verde lleno queda para lo que está activo: Automático y la canción que suena. */
+@Composable
+private fun Sonando() = Box(Modifier.drawBehind { drawRoundRect(Tono.verde, cornerRadius = CornerRadius(7.dp.toPx())) }.padding(10.dp, 3.dp)) { Texto("Sonando", 14, FontWeight.Bold, Tono.tinta) }
+
 @Composable
 private fun TarjetaCancion(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, suena: Boolean, abierta: Boolean, avance: Animatable<Float, *>, alGrabar: (String) -> Unit, alPlegar: () -> Unit) {
     val capas = LocalCapas.current
     val cueActual by servidor.ver { it.cue }
     val bloqueado by servidor.ver { it.cueBloqueado }
     val malos = c.cues.count { it.id in e.fallas }
-    Column(Modifier.fillMaxWidth().vidrio().luz(color(c.color)).alpha(if (c.activa) 1f else .55f).padding(12.dp, 10.dp)) {
+    Column(Modifier.fillMaxWidth().vidrio().luz(color(c.color), ancho = 220.dp).alpha(if (c.activa) 1f else .55f).padding(12.dp, 10.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Row(Modifier.weight(1f).toque(if (abierta) "Plegar ${c.nombre}" else "Desplegar ${c.nombre}", alTocar = alPlegar), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                    Texto(c.nombre, 19, FontWeight.Bold)
+                MarcaCancion(color(c.color), 40.dp, Modifier.padding(start = 10.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Texto(c.nombre, 19, FontWeight.Bold, modifier = Modifier.weight(1f, false))
+                        if (suena) Sonando()
+                    }
                     val n = cuenta(c.cues.size, "cue", "cues")
                     val faltan = c.cues.count { it.pendiente }
-                    if (malos > 0) Texto("$n, $malos por revisar", 15, color = Tono.falla) else if (faltan > 0) Texto("$n, $faltan por completar", 15, color = Tono.ambar) else Texto(if (suena) "Sonando, $n" else n, 15, color = if (suena) Tono.verdeClaro else Tono.suave)
+                    if (malos > 0) Texto("$n, $malos por revisar", 15, color = Tono.falla) else if (faltan > 0) Texto("$n, $faltan por completar", 15, color = Tono.ambar) else Texto(n, 15, color = Tono.suave)
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     Texto(c.inicio, 15, FontWeight.SemiBold, mono = true)
