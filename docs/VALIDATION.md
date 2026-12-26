@@ -91,7 +91,7 @@ Audio y Arena simulados, en Windows sin tarjeta de video real.
 - [ ] En el equipo del Product Owner.
 
 ## Primer show real con la beta (0.7.0, 2026-12-26)
-SoundGrid con LV1 Classic, canal 1, 48 kHz, Arena en el mismo PC. Casi todo en BLOQUEADO y de fondo; el Product Owner lanzó a mano. Datos de su registro y de su reporte.
+SoundGrid con LV1 Classic, canal 1, 48 kHz, Arena en el mismo PC. Casi todo en BLOQUEADO y de fondo. Datos de su registro y de su reporte.
 - [x] Lee SMPTE de SoundGrid al mismo tiempo que Arena: 26 tramos, 59 minutos de señal en total, el más largo de unos 4 minutos.
 - [x] Reconoció todas las canciones (reporte del Product Owner).
 - [ ] **27 saltos de 1 o 2 cuadros con la señal en marcha**, uno cada 2 minutos en promedio. Causa sin confirmar.
