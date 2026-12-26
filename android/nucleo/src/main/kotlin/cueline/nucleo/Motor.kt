@@ -114,7 +114,8 @@ class Motor(private val lanzar: (Cancion, List<Cue>) -> Unit, private val anotar
         val paso = t - (previo ?: Double.NEGATIVE_INFINITY)
         if (seguidos > 0 && paso > 0 && paso <= 4.5 / fps) {
             seguidos++
-            if (paso > 1.5 / fps && !(tc.f == 2 && tc.s == 0)) salto(tc)
+            // antes de tener señal estable es el arranque de la canción, no un salto
+            if (paso > 1.5 / fps && !(tc.f == 2 && tc.s == 0) && !sinSenal) salto(tc)
         } else {
             if (seguidos > 0 && !sinSenal) salto(tc)
             seguidos = 1

@@ -1,5 +1,12 @@
 package cueline.tablet
 
+import android.os.Handler
+import android.os.Looper
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.key
@@ -20,7 +27,6 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -302,6 +308,9 @@ fun Barra(fraccion: () -> Float, color: Color = Tono.verde, alto: Dp = 14.dp) = 
     drawRoundRect(Tono.hueco, cornerRadius = r); drawRoundRect(color, size = Size(size.width * fraccion().coerceIn(0f, 1f), size.height), cornerRadius = r)
 })
 
+/** Si la pantalla se congeló, primero se atiende lo que hizo el dedo mientras tanto: soltar a tiempo siempre gana. */
+private suspend fun alDia() = repeat(2) { suspendCancellableCoroutine<Unit> { c -> Handler(Looper.getMainLooper()).post { if (c.isActive) c.resume(Unit) } } }
+
 /** Hay que mantenerlo presionado: un toque accidental no lanza nada. */
 @Composable
 fun BotonSostenido(texto: String, modifier: Modifier = Modifier, activo: Boolean = true, alto: Dp = 60.dp, nombre: String = texto, alCumplir: () -> Unit) {
@@ -310,10 +319,12 @@ fun BotonSostenido(texto: String, modifier: Modifier = Modifier, activo: Boolean
     val cumplir by rememberUpdatedState(alCumplir)
     Box(modifier.height(alto).alpha(if (activo) 1f else .45f).semantics { role = Role.Button; contentDescription = nombre; onClick { if (activo) cumplir(); activo } }
         .pointerInput(activo) {
-            if (activo) detectTapGestures(onPress = {
-                val va = ambito.launch { lleno.animateTo(1f, tween(650, easing = LinearEasing)); cumplir(); lleno.snapTo(0f) }
-                tryAwaitRelease()
-                if (va.isActive) { va.cancel(); ambito.launch { lleno.animateTo(0f, tween(150)) } }
-            })
+            if (activo) awaitEachGesture {
+                awaitFirstDown().consume()
+                var sostiene = true
+                val va = ambito.launch { lleno.animateTo(1f, tween(650, easing = LinearEasing)); alDia(); if (sostiene) { cumplir(); lleno.snapTo(0f) } }
+                try { waitForUpOrCancellation()?.consume() }
+                finally { sostiene = false; if (va.isActive) { va.cancel(); ambito.launch { lleno.animateTo(0f, tween(150)) } } }
+            }
         }.clip(RoundedCornerShape(Radio.boton)).background(Color(0x4D5CEB9A)).drawBehind { drawRect(Tono.verde.copy(alpha = .75f), size = Size(size.width * lleno.value, size.height)) }, Alignment.Center) { Texto(texto, if (alto < 60.dp) 15 else 17, FontWeight.Bold) }
 }

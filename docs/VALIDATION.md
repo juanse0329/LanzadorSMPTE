@@ -78,3 +78,9 @@ Todo simulado, en emulador: 16 pruebas del núcleo, el recorrido completo y las 
 - Hasta la 0.3 cada compilación tenía una firma distinta: para pasar a la 0.4 hay que desinstalar la anterior una vez.
 - La firma vive en la memoria temporal de GitHub, que la borra tras 7 días sin compilar. Falta guardarla en un lugar permanente.
 - [ ] En la tablet del Product Owner: instalar, y después actualizar desde la app.
+
+## Tablet, demo 0.4.2 (rama `android-tablet`)
+Todo simulado, en emulador: 17 pruebas del núcleo y el recorrido completo.
+- Un toque corto no lanza aunque la pantalla se congele segundo y medio; un cue sin acciones no se puede lanzar desde la línea.
+- La copia permanente de la firma no se ha ejercitado en GitHub: falta el secreto `CLAVE_FIRMA`. El cifrado se ensayó aparte con una firma inventada.
+- [ ] En la tablet del Product Owner.

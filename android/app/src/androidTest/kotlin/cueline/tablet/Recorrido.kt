@@ -2,6 +2,11 @@ package cueline.tablet
 
 import android.content.Intent
 import android.graphics.Bitmap
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -38,6 +43,15 @@ class Recorrido {
     private fun tocar(o: UiObject2) { val c = o.visibleCenter; d.click(c.x, c.y); Thread.sleep(500) }
     private fun falta(t: String) = seFue(By.text(t), t)
 
+    /** Un toque de un tercio de segundo mientras la pantalla se congela segundo y medio. */
+    private fun toqueCongelado(x: Int, y: Int) {
+        val t = SystemClock.uptimeMillis()
+        fun dedo(que: Int, espera: Boolean) = MotionEvent.obtain(t, SystemClock.uptimeMillis(), que, x.toFloat(), y.toFloat(), 0).let { it.source = InputDevice.SOURCE_TOUCHSCREEN; inst.uiAutomation.injectInputEvent(it, espera); it.recycle() }
+        dedo(MotionEvent.ACTION_DOWN, true); Thread.sleep(150)
+        Handler(Looper.getMainLooper()).post { Thread.sleep(1500) }
+        Thread.sleep(150); dedo(MotionEvent.ACTION_UP, false); Thread.sleep(3000)
+    }
+
     @Test fun recorrido() {
         Configurator.getInstance().waitForIdleTimeout = 0
         val ctx = inst.targetContext
@@ -71,6 +85,7 @@ class Recorrido {
         // un toque corto no lanza; mantenerlo sí
         val lanzar = nombre("Mantén presionado para lanzar"); val punto = lanzar.visibleCenter
         d.click(punto.x, punto.y); Thread.sleep(1200); nombre("Mantén presionado para lanzar")
+        toqueCongelado(punto.x, punto.y); nombre("Mantén presionado para lanzar")
         d.swipe(punto.x, punto.y, punto.x, punto.y, 400)
         seFue(By.desc("Mantén presionado para lanzar"), "No lanzó al mantenerlo")
         // deslizar encoge la línea de tiempo y muestra los cues; al revés, vuelve
@@ -124,6 +139,12 @@ class Recorrido {
         tocar(texto("Cortar simulador")); tocar(nombre("Ajustar Cue 1")); tocar(texto("+1 cuadro")); Thread.sleep(600); foto("33-ajustar"); tocar(texto("Ponerle acciones…"))
         texto("Editar cue"); Thread.sleep(900); foto("34-acciones"); tocar(texto("Cancelar")); Thread.sleep(600); tocar(texto("Listo"))
         hallar(By.textContains("por completar"), "cues por completar"); Thread.sleep(500); foto("35-por-completar")
+        // sin nada sonando, En vivo dice cuántos faltan; y en la línea, uno sin acciones no se puede lanzar
+        tocar(nombre("En vivo")); hallar(By.text("5 cues, 2 por completar"), "por completar en En vivo"); foto("38-reposo-por-completar"); tocar(texto("Salir"))
+        tocar(nombre("Más de Canción demo 2")); tocar(texto("Grabar cues…")); tocar(texto("Reproducir con simulador")); texto("Cortar simulador"); tocar(texto("Listo"))
+        tocar(nombre("En vivo")); tocar(nombre("Cue Cue 1")); texto("Sin acciones, por completar"); Thread.sleep(700); foto("39-cue-por-completar")
+        val sin = nombre("Mantén presionado para lanzar").visibleCenter; d.swipe(sin.x, sin.y, sin.x, sin.y, 400); Thread.sleep(800); nombre("Mantén presionado para lanzar")
+        tocar(texto("Cerrar")); tocar(texto("Salir")); tocar(texto("Simulador")); tocar(texto("Cortar"))
         d.executeShellCommand("wm size 960x600"); Thread.sleep(2500)
         tocar(texto("Demo")); tocar(texto("Que llegue SMPTE de la consola")); hallar(By.textStartsWith("Sigue en"), "próximo cue"); Thread.sleep(6000); foto("17-pequena")
         tocar(nombre("En vivo")); Thread.sleep(3000); foto("18-pequena-en-vivo"); tocar(texto("Ver cues")); Thread.sleep(1500); foto("29-pequena-lista")

@@ -35,6 +35,13 @@ class Pruebas {
         assertEquals("#B3B3FF", colorDeCuenta("#0000FF"))
     }
 
+    @Test fun elArranqueNoCuentaComoSalto() {
+        val m = Motor({ _, _ -> }, { _, _ -> }); var n = 0L
+        fun cuadros(cuantos: Int) = repeat(cuantos) { m.cuadro(Tc.deCuadros(n, 30), n / 30.0, 30); n++ }
+        cuadros(3); n++; cuadros(20); assertFalse(m.sinSenal); assertEquals(0, m.saltos)
+        n++; cuadros(5); assertEquals(1, m.saltos)
+    }
+
     @Test fun abreBloqueadoYNoLanza() {
         assertFalse(r.automatico)
         s.consola(true); pasar(8.0)

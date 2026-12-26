@@ -18,6 +18,24 @@ jobs:
       # la misma firma de pruebas en cada compilación, para instalar una versión encima de otra
       - uses: actions/cache@v4
         with: { path: ~/.android/debug.keystore, key: firma-demo-1 }
+      # La memoria temporal de GitHub se borra a los 7 días sin uso. Con el secreto CLAVE_FIRMA, la firma queda además
+      # cifrada en la publicación «tablet»: aquí se recupera si hace falta, y más abajo se guarda si todavía no está.
+      - name: Recuperar la firma guardada
+        env: { CLAVE_FIRMA: "${{ secrets.CLAVE_FIRMA }}" }
+        run: |
+          mkdir -p ~/.android
+          if [ -z "$CLAVE_FIRMA" ]; then echo "Sin copia permanente de la firma: falta el secreto CLAVE_FIRMA"; exit 0; fi
+          u=https://github.com/${{ github.repository }}/releases/download/tablet/firma.cifrada
+          r=$(curl -sL -o firma.guardada -w '%{http_code}' "$u")
+          if [ "$r" = 404 ]; then
+            if [ -f ~/.android/debug.keystore ]; then
+              openssl enc -aes-256-cbc -pbkdf2 -iter 600000 -salt -pass env:CLAVE_FIRMA -in ~/.android/debug.keystore -out firma.cifrada; echo "Firma cifrada para guardarla"
+            fi
+          elif [ "$r" = 200 ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 -pass env:CLAVE_FIRMA -in firma.guardada -out ~/.android/recuperada
+            keytool -list -keystore ~/.android/recuperada -storepass android > /dev/null
+            mv ~/.android/recuperada ~/.android/debug.keystore; echo "Firma recuperada de la copia permanente"
+          else echo "No se pudo mirar la copia de la firma: $r"; exit 1; fi
       - name: Probar el núcleo y crear la app
         run: |
           mkdir -p ~/.android
@@ -29,7 +47,7 @@ jobs:
           h=$("$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs CueLine-tablet-demo.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
           echo "Firma: $h"; [ -n "$h" ]
           v=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' android/app/build.gradle.kts)
-          mkdir publicar; cp CueLine-tablet-demo.apk publicar/
+          mkdir publicar; cp CueLine-tablet-demo.apk publicar/; [ ! -f firma.cifrada ] || cp firma.cifrada publicar/
           jq -n --arg v "$v" --argjson c "$GITHUB_RUN_NUMBER" --argjson b "$(stat -c %s CueLine-tablet-demo.apk)" --arg h "$(sha256sum CueLine-tablet-demo.apk | cut -d' ' -f1)" --arg f "$h" '{version:$v,codigo:$c,bytes:$b,sha256:$h,firma:$f}' | tee publicar/tablet.json
       - uses: actions/upload-artifact@v4
         with: { name: CueLine-tablet-demo, path: publicar }
@@ -63,6 +81,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: CueLine-tablet-demo, path: publicar }
       - run: |
+          if [ -f publicar/firma.cifrada ]; then gh release upload tablet publicar/firma.cifrada && echo "Copia permanente de la firma guardada"; fi
           v=$(jq -r .version publicar/tablet.json)
           curl -sfL "https://github.com/$GH_REPO/releases/download/tablet/tablet.json" -o antes.json || echo '{}' > antes.json
           if [ "$(jq -r .version antes.json)" = "$v" ]; then echo "$v ya está publicada"; exit 0; fi

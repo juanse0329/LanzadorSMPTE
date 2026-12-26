@@ -377,9 +377,10 @@ private fun FichaCue(sesion: Sesion, e: Estado, q: Cue, conectado: Boolean) {
     Titulo(q.nombre.ifEmpty { "Cue" })
     Espacio(8.dp)
     val fallas = e.fallas[q.id]
+    if (q.pendiente) Texto("Sin acciones, por completar", 16, color = Tono.ambar)
     q.targets.forEachIndexed { i, d -> val f = fallas?.getOrNull(i); Texto(d.frase() + (f?.let { ". ${it.replaceFirstChar(Char::uppercase)}" } ?: ""), 16, color = if (f != null) Tono.falla else Tono.suave, lineas = 3) }
     Espacio(20.dp)
-    BotonSostenido("Mantén presionado para lanzar", Modifier.fillMaxWidth(), conectado) { capas.cerrar(); sesion.pedir(Orden.Lanzar(q.id)) }
+    BotonSostenido("Mantén presionado para lanzar", Modifier.fillMaxWidth(), conectado && !q.pendiente) { capas.cerrar(); sesion.pedir(Orden.Lanzar(q.id)) }
     Espacio(10.dp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Boton(if (q.activo) "Desactivar" else "Activar", Modifier.weight(1f), activo = conectado) { capas.cerrar(); sesion.pedir(Orden.AlternarCue(q.id)) }
@@ -399,7 +400,9 @@ private fun ListaDeCanciones(e: Estado, lista: List<Cancion>, margen: Dp, alEleg
                     Texto(c.nombre, 20, FontWeight.Bold)
                     Texto(c.inicio, 15, FontWeight.SemiBold, Tono.suave, mono = true)
                     val malos = c.cues.count { it.id in e.fallas }
-                    Texto(cuenta(c.cues.size, "cue", "cues") + if (malos > 0) ", $malos por revisar" else "", 15, color = if (malos > 0) Tono.falla else Tono.suave)
+                    val faltan = c.cues.count { it.pendiente }
+                    Texto(cuenta(c.cues.size, "cue", "cues") + (if (malos > 0) ", $malos por revisar" else "") + if (faltan > 0) ", $faltan por completar" else "", 15,
+                        color = if (malos > 0) Tono.falla else if (faltan > 0) Tono.ambar else Tono.suave, lineas = 2)
                 }
                 Icono(Trazo.derecha, 22.dp, Tono.verde)
             }
