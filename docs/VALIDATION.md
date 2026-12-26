@@ -109,3 +109,19 @@ Hallazgos al revisar cómo se abre la tarjeta, sin corregir:
 - NAudio 2.2.1 pide al driver ASIO todos los canales de entrada y de salida, aunque CueLine usa uno de entrada. Los de salida nunca se escriben. Confirmado en su código; falta probar si causa los errores de la LV1.
 - Leer la composición de Arena detiene todo el programa unos milisegundos (hasta 21 ms en la simulación de 8 MB), también el hilo que atiende la tarjeta.
 - Un corte a mitad de cuadro puede dar una hora falsa por un instante. No lanza nada: se exigen 0,3 s de horas seguidas.
+
+## CueLine Beta 0.7.5 (rama `renovacion-pc`)
+En Windows, con una tarjeta ASIO de mentira de 128 x 128 canales en bloques de 2,7 ms (`tests/AsioFalso`) y un Arena simulado de tamaño real que avisa cambios sin parar. No es SoundGrid. Unos 50 segundos por modo:
+
+| | Modo anterior | Modo nuevo |
+|---|---|---|
+| Canales abiertos | 128 entradas y 128 salidas | 1 entrada y 0 salidas |
+| Bloques de audio perdidos | 5, en 3 ocasiones | 0 |
+| Mayor demora en contestarle a la tarjeta | 8,91 ms | 0,31 ms |
+| Saltos del SMPTE | 2, de 1 y 2 cuadros | 0 |
+
+- El modo anterior reproduce los saltos del show, y el registro los atribuye a pausas de CueLine.
+- Si se cae el lector, CueLine lo abre de nuevo; si se cae CueLine, el lector se cierra.
+- Horas falsas en 4.000 cortes de audio: de 912 a 12. Las que quedan son cortes que miden casi justo un cuadro.
+- 190 de 190 pruebas, y actualización por internet correcta.
+- [ ] Con la LV1: 20 minutos en el modo nuevo y 20 en el anterior, contando sus errores de red.

@@ -59,3 +59,7 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D054 | «En vivo» se abre en la ventana como esté. Pantalla completa solo con su botón, o con F11 estando en «En vivo» | APPROVED |
 | D055 | El reloj muestra un cuadro más que el último leído, que es el que ya suena. Los lanzamientos siguen usando la hora leída | APPROVED |
 | D056 | Cada salto pequeño dice su causa: el audio llegó tarde, se perdió dentro de CueLine o ya venía cortado. El arranque de una canción no cuenta como salto. Cambia D049: la beta ya toca el motor | APPROVED |
+| D057 | Con una tarjeta ASIO se abre solo el canal del SMPTE y ninguna salida. El modo anterior, con todos los canales, queda en Entrada para comparar | APPROVED |
+| D058 | La tarjeta ASIO se lee en un programa aparte, para que las pausas de memoria de CueLine no le hagan perder audio. Es el mismo ejecutable con `--lector`; si se cae, CueLine lo abre de nuevo, y si se cae CueLine, se cierra solo | APPROVED |
+| D059 | La salida de audio existe solo para el simulador: se abre al reproducir y se cierra al cortar. En show, CueLine solo recibe SMPTE por la tarjeta y le habla a Arena por su API; Arena recibe el SMPTE directo de SoundGrid | APPROVED |
+| D060 | Un cuadro de SMPTE que no tenga 80 bits justos se descarta: es la unión de dos pedazos | APPROVED |
