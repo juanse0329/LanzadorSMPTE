@@ -130,6 +130,37 @@ class Recorrido {
         d.executeShellCommand("wm size 1280x800")
     }
 
+    /** Una versión publicada de mentira, en una carpeta de la tablet: la encuentra sola, la descarga y se la entrega a Android. */
+    @Test fun actualizar() {
+        Configurator.getInstance().waitForIdleTimeout = 0
+        val ctx = inst.targetContext
+        val c = File(ctx.filesDir, "publicada").apply { mkdirs() }
+        val apk = File(ctx.packageCodePath).copyTo(File(c, "CueLine-tablet-demo.apk"), true)
+        fun publicar(huella: String) = File(c, "tablet.json").writeText("""{"version":"demo 9.9","codigo":999999,"bytes":${apk.length()},"sha256":"$huella"}""")
+        val huella = java.security.MessageDigest.getInstance("SHA-256").digest(apk.readBytes()).joinToString("") { "%02x".format(it) }
+        val antes = Actualizador.base
+        try {
+            Actualizador.base = "file://${c.path}"; publicar("0".repeat(64))
+            d.executeShellCommand("appops set ${ctx.packageName} REQUEST_INSTALL_PACKAGES allow")
+            ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            texto("Hay una versión nueva: demo 9.9"); Thread.sleep(3500); foto("36-version-nueva")
+            // una descarga dañada no se instala
+            tocar(texto("Actualizar")); hallar(By.textStartsWith("No se pudo descargar"), "aviso de descarga dañada")
+            publicar(huella); tocar(texto("Buscar actualizaciones")); texto("Hay una versión nueva: demo 9.9"); tocar(texto("Actualizar"))
+            hallar(By.pkg(Pattern.compile(".*packageinstaller.*")), "instalador de Android"); Thread.sleep(1500); foto("37-instalador")
+            d.pressBack()
+        } finally { Actualizador.base = antes; c.deleteRecursively() }
+    }
+
+    /** La búsqueda de verdad, en GitHub. */
+    @Test fun buscarEnInternet() {
+        Configurator.getInstance().waitForIdleTimeout = 0
+        val ctx = inst.targetContext
+        ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        nombre("Entrar a Demo"); Thread.sleep(4500); tocar(texto("Buscar actualizaciones"))
+        hallar(By.text(Pattern.compile("Tienes la última versión|Todavía no hay versiones publicadas")), "respuesta de GitHub")
+    }
+
     @Test fun importar() {
         val o = Archivo.leer(inst.context.assets.open("demo.json").use { it.readBytes().decodeToString() })
         check(o.canciones.size == 3 && o.escenas.map { it.nombre } == listOf("Otro show")) { "$o" }

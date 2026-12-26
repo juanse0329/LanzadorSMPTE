@@ -53,6 +53,8 @@ private fun App() {
     val ambito = rememberCoroutineScope()
     val ctx = LocalContext.current
     val diario = remember { Diario(ctx) }
+    val actualizador = remember { Actualizador(ctx, ambito) }
+    LaunchedEffect(Unit) { actualizador.vigilar() }
     var servidor by remember { mutableStateOf<ServidorDemo?>(null) }
     var intro by remember { mutableStateOf(true) }          // la animación sigue en pantalla
     var lista by remember { mutableStateOf(false) }         // ya terminó: aparece la app
@@ -61,7 +63,7 @@ private fun App() {
     LaunchedEffect(Unit) { snapshotFlow { aparece }.collect { ambiente.onda = it } }
 
     // el estirón de Android deformaba el reflejo de los vidrios: aquí las listas rebotan sin deformarse
-    CompositionLocalProvider(LocalCapas provides capas, LocalAmbiente provides ambiente, LocalOverscrollConfiguration provides null) {
+    CompositionLocalProvider(LocalCapas provides capas, LocalAmbiente provides ambiente, LocalActualizador provides actualizador, LocalOverscrollConfiguration provides null) {
         Box(Modifier.fillMaxSize().background(Tono.fondo)) {
             val borroso by animateDpAsState(if (capas.hay) 14.dp else 0.dp, tween(220), label = "difuminado")
             Box(Modifier.fillMaxSize().then(if (borroso > 0.5.dp && Build.VERSION.SDK_INT >= 31) Modifier.blur(borroso) else Modifier)) {

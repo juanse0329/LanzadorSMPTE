@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sin permiso de internet a propósito: el modo demo no puede tocar la red. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- solo para buscar y descargar versiones nuevas de la app: el modo demo no usa la red -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application android:label="CueLine Demo" android:icon="@mipmap/icono" android:theme="@style/CueLine" android:allowBackup="false" android:supportsRtl="false">
         <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="sensorLandscape" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden|uiMode|density|fontScale">
@@ -9,7 +11,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- solo para compartir el registro que la persona exporta -->
+        <!-- para compartir el registro que la persona exporta y entregar la versión nueva al instalador -->
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.archivos" android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/archivos" />
         </provider>

@@ -1,3 +1,4 @@
 <paths>
     <cache-path name="exportar" path="exportar/" />
+    <cache-path name="actualizar" path="actualizar/" />
 </paths>
