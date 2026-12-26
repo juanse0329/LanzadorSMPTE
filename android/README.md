@@ -10,3 +10,4 @@ App Android que mostrará y controlará CueLine. Hoy solo existe el **modo demo*
 Las pantallas solo conocerán la interfaz `Servidor`. Después de la 1.0 se agrega el que habla por la red, sin rehacerlas.
 
 Pruebas: `gradle -p android :nucleo:test`. En cada subida a la rama, GitHub también recorre la app en un emulador y deja la app en los archivos de la compilación.
+- La firma se guarda cifrada en la publicación `tablet` (`firma.cifrada`). La abre el secreto `CLAVE_FIRMA` del repositorio, que creó el Product Owner; si falta la memoria temporal de GitHub, la compilación la recupera de ahí.
