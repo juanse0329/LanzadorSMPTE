@@ -193,6 +193,7 @@ public partial class EnVivo : UserControl
     private void AlCues(object s, RoutedEventArgs e) => Plegar(!_plegada);
     private void AlArmar(object s, RoutedEventArgs e) => _c.PonerAutomatico(!_c.Monitor.Estado().Automatico);
     private void AlSalir(object s, RoutedEventArgs e) => _app.SalirDePagina();
-    private void AlPantalla(object s, RoutedEventArgs e) { _app.PantallaCompleta(!_app.EnPantallaCompleta); BotonPantalla.Content = _app.EnPantallaCompleta ? "Ventana" : "Pantalla completa"; }
+    private void AlPantalla(object s, RoutedEventArgs e) => _app.PantallaCompleta(!_app.EnPantallaCompleta);
+    public void PintarPantalla() => BotonPantalla.Content = _app.EnPantallaCompleta ? "Ventana" : "Pantalla completa";
     private void AlCancion(object s, RoutedEventArgs e) => _app.VerCues(((CancionReposo)((FrameworkElement)s).DataContext).C);
 }

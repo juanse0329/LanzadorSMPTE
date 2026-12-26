@@ -269,7 +269,7 @@ public partial class MainWindow : Window
         else if (Ventanas.Hay) e.Handled = Ventanas.Tecla(e);
         else if (_pagina is Grabar g && g.Tecla(e)) e.Handled = true;
         else if (e.Key == System.Windows.Input.Key.Escape && _pagina is not null) { SalirDePagina(); e.Handled = true; }
-        else if (e.Key == System.Windows.Input.Key.F11) { if (_pagina is null) AbrirEnVivo(); else PantallaCompleta(!EnPantallaCompleta); e.Handled = true; }
+        else if (e.Key == System.Windows.Input.Key.F11) { if (_pagina is not null) PantallaCompleta(!EnPantallaCompleta); e.Handled = true; }
         else if (e.Key == System.Windows.Input.Key.S && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
         {
             if (_c.SinGuardar) _c.GuardarEscena();
@@ -289,11 +289,11 @@ public partial class MainWindow : Window
 
     private void AlEnVivo(object s, RoutedEventArgs e) => AbrirEnVivo();
 
+    /// <summary>Se abre en la ventana como esté. Pantalla completa solo con su botón, o con F11 desde ahí.</summary>
     public void AbrirEnVivo()
     {
         _vivo ??= new EnVivo(this, _c, _escenario);
         Mostrar(_vivo);
-        PantallaCompleta(true);
     }
 
     public void AbrirGrabar(string cancion) => Mostrar(new Grabar(this, _c, _audio, cancion));
@@ -341,6 +341,7 @@ public partial class MainWindow : Window
             (WindowStyle, ResizeMode) = (estilo, tamano);
             WindowState = estado;
         }
+        _vivo?.PintarPantalla();
     }
 
     /// <summary>Un botón que se mantuvo presionado: lanza ese cue.</summary>

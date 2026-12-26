@@ -226,9 +226,26 @@ internal static class Capturas
             audio.Cortar();
             await Task.Delay(1500);
             // En vivo sin nada sonando: las canciones, y los cues de una en su ventana
+            // En vivo respeta la ventana; llenar la pantalla solo ocurre con su botón, y salir la deja como estaba
+            var antesVivo = (v.WindowState, v.WindowStyle, v.ActualWidth, v.ActualHeight);
             v.AbrirEnVivo();
-            await Task.Delay(9500);
+            await Task.Delay(700);
+            if (v.EnPantallaCompleta || antesVivo != (v.WindowState, v.WindowStyle, v.ActualWidth, v.ActualHeight)) throw new InvalidOperationException("En vivo cambió la ventana");
+            var pantalla = Buscar<System.Windows.Controls.Button>(v.Lienzo, b => b.Name == "BotonPantalla");
+            pantalla.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await Task.Delay(700);
+            if (!v.EnPantallaCompleta || (string)pantalla.Content != "Ventana") throw new InvalidOperationException("El botón no llenó la pantalla");
+            v.SalirDePagina();
+            await Task.Delay(700);
+            if (antesVivo != (v.WindowState, v.WindowStyle, v.ActualWidth, v.ActualHeight)) throw new InvalidOperationException("Al salir, la ventana no volvió a como estaba");
+            v.AbrirEnVivo();
+            await Task.Delay(700);
+            if (v.EnPantallaCompleta || (string)pantalla.Content != "Pantalla completa") throw new InvalidOperationException("En vivo recordó la pantalla completa");
+            c.Anotar(Nivel.Info, "En vivo: respeta la ventana y llena la pantalla solo con su botón");
+            await Task.Delay(8800);
             Foto(v, "vivo-reposo");
+            v.PantallaCompleta(true);
+            await Task.Delay(500);
             v.VerCues(c.Show.Canciones[0]);
             await Task.Delay(800);
             Foto(v, "vivo-cues-de-una");

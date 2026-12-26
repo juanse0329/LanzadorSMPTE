@@ -89,3 +89,13 @@ Audio y Arena simulados, en Windows sin tarjeta de video real.
 - Una beta instalada se actualiza desde la app, con la versión nueva en una carpeta y también por internet desde GitHub.
 - Sin probar: consumo de la tarjeta de video junto a Arena, pantalla completa con varias pantallas, y rebote de listas a la vista.
 - [ ] En el equipo del Product Owner.
+
+## Primer show real con la beta (0.7.0, 2026-12-26)
+SoundGrid con LV1 Classic, canal 1, 48 kHz, Arena en el mismo PC. Casi todo en BLOQUEADO y de fondo; el Product Owner lanzó a mano. Datos de su registro y de su reporte.
+- [x] Lee SMPTE de SoundGrid al mismo tiempo que Arena: 26 tramos, 59 minutos de señal en total, el más largo de unos 4 minutos.
+- [x] Reconoció todas las canciones (reporte del Product Owner).
+- [ ] **27 saltos de 1 o 2 cuadros con la señal en marcha**, uno cada 2 minutos en promedio. Causa sin confirmar.
+- [ ] **18 errores de red en la LV1 provenientes de este PC.** Sin confirmar si los causa CueLine: no hay medida sin ella.
+- [ ] En pausa, CueLine muestra 3 cuadros menos que Arena. En simulación CueLine se queda siempre 1 cuadro atrás; el resto no se ha explicado.
+- [ ] Lanzamiento automático: estuvo en AUTOMÁTICO 7 minutos y en el registro no hay ningún lanzamiento. No cuenta como prueba.
+- Otros 10 saltos ocurrieron en el primer instante de una canción, antes de tener señal estable, y 2 fueron cambios de canción.

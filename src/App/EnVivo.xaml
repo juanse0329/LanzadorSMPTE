@@ -6,7 +6,7 @@
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
         <Button x:Name="BotonCues" Content="Ver cues" Click="AlCues" VerticalAlignment="Stretch" Margin="0,0,12,0" Padding="18,0"/>
         <Button x:Name="Armar" Style="{StaticResource BotonArmar}" Click="AlArmar" Width="220" Margin="0,0,12,0"/>
-        <Button x:Name="BotonPantalla" Content="Ventana" Click="AlPantalla" VerticalAlignment="Stretch" Margin="0,0,12,0" Padding="16,0" ToolTip="Pantalla completa o en ventana (F11)"/>
+        <Button x:Name="BotonPantalla" Content="Pantalla completa" Click="AlPantalla" VerticalAlignment="Stretch" Margin="0,0,12,0" Padding="16,0" ToolTip="Pantalla completa o en ventana (F11)"/>
         <Button Content="Salir" Click="AlSalir" VerticalAlignment="Stretch" Padding="20,0" ToolTip="Volver al panel (Esc)"/>
       </StackPanel>
       <Border x:Name="Marca" Width="6" Height="54" CornerRadius="3" Margin="4,0,12,0" VerticalAlignment="Center" Visibility="Collapsed"/>
