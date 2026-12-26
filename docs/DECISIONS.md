@@ -50,3 +50,4 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D045 | Un cue grabado queda sin acciones, «por completar», y no lanza ni cuenta para el show hasta tenerlas. El programa del PC hoy exige al menos una acción: hay que admitirlo al hacer el servidor | APPROVED |
 | D046 | Tablet 0.3: al cortar el simulador se vuelve sola a la tarjeta que estaba en uso. En el PC hoy hay que elegirla de nuevo a mano | APPROVED |
 | D047 | Lo probado en la tablet, funciones y línea gráfica (D033 a D046), se llevará también a la versión de PC. No se toca el PC antes de la 1.0 | APPROVED |
+| D052 | Ajustes de la línea gráfica (2026-12-25): la cuenta regresiva lleva el color de la canción, aclarado, y queda blanca si la canción es roja, naranja o amarilla; barra sólida del color junto al nombre y luz más ancha; etiqueta verde «Sonando»; «+ Canción» y «Usar esta entrada» en vidrio. El verde lleno queda para lo activo. Precisa D033 y D040 | APPROVED |
