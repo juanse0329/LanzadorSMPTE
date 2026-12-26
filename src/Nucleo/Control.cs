@@ -13,6 +13,8 @@ public sealed record Show
     public int ArenaPuerto { get; init; } = 8080;
     public Conexion? Entrada { get; init; }
     public Conexion? Salida { get; init; }
+    /// <summary>Abre la tarjeta ASIO como hasta la 0.7.4: con todos sus canales y dentro del programa. Solo para comparar.</summary>
+    public bool TodosLosCanales { get; init; }
     public double SalidaDb { get; init; } = -12;
     public int EstableMs { get; init; } = 300;
     public double MaximoMinutos { get; init; } = 10;

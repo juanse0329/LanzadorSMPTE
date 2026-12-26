@@ -29,6 +29,7 @@ public partial class App : Application
     [STAThread]
     private static void Main()
     {
+        if (LectorTarjeta.Atender(Environment.GetCommandLineArgs())) return;
         VelopackApp.Build().Run();      // atiende al instalador; en uso normal sigue de largo
         var app = new App();
         app.InitializeComponent();
@@ -81,7 +82,20 @@ public partial class App : Application
         if (!Beta) Accesos.Corregir(t => _control.Anotar(Nivel.Info, t));
         if (e.Args.Contains("--actualizar-ya")) _ = act.BuscarEInstalar();
         if (!e.Args.Contains("--capturas") && !e.Args.Contains("--actualizar-ya")) v.ReproducirIntro();
+        if (Arg("--medir") is { } seg) _ = Medir(int.Parse(seg));
         if (Arg("--capturas") is { } destino) _ = Capturas.Hacer(v, _control, _audio, destino);
+    }
+
+    /// <summary>Para las pruebas: cuenta un rato la estabilidad de la entrada, la anota y cierra.</summary>
+    private async Task Medir(int segundos)
+    {
+        await Task.Delay(6000);
+        _control!.Monitor.ReiniciarConteo();
+        await Task.Delay(segundos * 1000);
+        var e = _control.Monitor.Estado();
+        _control.Anotar(Nivel.Info, $"MEDIDA {segundos} s: señal {!e.SinSenal}, cortes {e.Perdidas}, saltos {e.Saltos}, audio tarde {e.Tardes}, el mayor de {e.MayorTardanza:0.0} ms, Arena {_control.Arena.Conectado}");
+        await Task.Delay(300);
+        Shutdown();
     }
 
     /// <summary>La primera vez, la beta empieza con una copia de tus escenas y ajustes. El original solo se lee.</summary>

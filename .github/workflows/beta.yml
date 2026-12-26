@@ -46,6 +46,10 @@ jobs:
           "VERSION=$v" >> $env:GITHUB_ENV
           Set-Content instalador/version.txt $v -NoNewline
           Get-ChildItem instalador
+      - name: Leer una tarjeta ASIO de mentira, en los dos modos
+        shell: pwsh
+        timeout-minutes: 8
+        run: ./tests/AsioFalso/comparar.ps1 "$pwd/salida/CueLineBeta.exe"
       - name: Instalarla junto a la publicada
         shell: pwsh
         env: { GH_TOKEN: "${{ github.token }}" }

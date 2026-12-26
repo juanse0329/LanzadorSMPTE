@@ -30,6 +30,7 @@ public partial class PanelEntrada : UserControl
         _vista = _c.Show.Entrada;
         Llenar(Entradas, _audio.Entradas, _vista, true);
         if (_vista is { } e) CanalEntrada.Text = $"{e.Canal}";
+        Anterior.IsChecked = _c.Show.TodosLosCanales;
     }
 
     internal static void Llenar(ComboBox caja, IEnumerable<Dispositivo> lista, Conexion? guardada, bool forzar)
@@ -65,7 +66,7 @@ public partial class PanelEntrada : UserControl
         if (Entradas.SelectedItem is not Dispositivo d) return;
         var x = new Conexion(d.Api, d.Nombre, MainWindow.Entero(CanalEntrada, "Canal", 1, 512));
         Simulacion.Olvidar();
-        _c.Cambiar(h => h with { Entrada = x });
+        _c.Cambiar(h => h with { Entrada = x, TodosLosCanales = Anterior.IsChecked == true });
         _audio.Elegir(_c.Show.Entrada, _c.Show.Salida);
     });
 

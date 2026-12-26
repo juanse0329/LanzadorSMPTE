@@ -5,56 +5,86 @@ namespace LanzadorSmpte.Nucleo;
 /// <summary>
 /// Cola de audio de un solo escritor y un solo lector, sin bloqueos. También mide si la tarjeta entrega a
 /// tiempo: entre dos entregas no debería pasar más de lo que duran dos bloques, o la tolerancia si es mayor.
+/// Puede vivir en una memoria compartida: el escritor en un programa y el lector en otro.
 /// </summary>
-public sealed class ColaAudio(double muestrasPorSegundo, double toleranciaMs = 0)
+public sealed unsafe class ColaAudio
 {
-    private long _antes, _tardes, _mayor, _ultimaTarde, _ultimoRetraso;
+    private const int Cabecera = 4096, Largo = 1 << 18;     // unos 5 s a 48 kHz
+    public const int Bytes = Cabecera + Largo * sizeof(float);
+    // lo que escribe cada lado va separado, para que no se estorben
+    private const int Escrito = 0, Perdido = 1, Tarde = 2, Mayor = 3, CuandoTarde = 4, Retraso = 5, Antes = 6, Leido = 16;
+
+    private readonly byte[]? _propia;
+    private readonly long* _h;
+    private readonly float* _datos;
+    private readonly double _tolerancia;
+
+    /// <summary>Sin memoria dada, usa una propia. Con memoria, continúa donde estaba.</summary>
+    public ColaAudio(double muestrasPorSegundo, double toleranciaMs = 0, nint memoria = 0)
+    {
+        (MuestrasPorSegundo, _tolerancia) = (muestrasPorSegundo, toleranciaMs);
+        if (memoria == 0)
+        {
+            _propia = GC.AllocateArray<byte>(Bytes + 8, pinned: true);
+            memoria = (System.Runtime.InteropServices.Marshal.UnsafeAddrOfPinnedArrayElement(_propia, 0) + 7) & ~7;
+        }
+        _h = (long*)memoria;
+        _datos = (float*)(memoria + Cabecera);
+    }
+
+    private ref long H(int i) => ref _h[i];
+    private static double Ms(long ticks) => ticks * 1000.0 / Stopwatch.Frequency;
+
+    public double MuestrasPorSegundo { get; }
+    public long Perdidas => Volatile.Read(ref H(Perdido));
     /// <summary>Entregas que llegaron tarde.</summary>
-    public long Tardes => Volatile.Read(ref _tardes);
+    public long Tardes => Volatile.Read(ref H(Tarde));
     /// <summary>La más tardía, en milisegundos sobre lo que debía durar un bloque.</summary>
-    public double MayorMs => Volatile.Read(ref _mayor) * 1000.0 / Stopwatch.Frequency;
+    public double MayorMs => Ms(Volatile.Read(ref H(Mayor)));
     /// <summary>Cuándo fue la última entrega tarde, en ticks de Stopwatch, y de cuánto.</summary>
-    public (long Cuando, double Ms) UltimaTarde => (Volatile.Read(ref _ultimaTarde), Volatile.Read(ref _ultimoRetraso) * 1000.0 / Stopwatch.Frequency);
+    public (long Cuando, double Ms) UltimaTarde => (Volatile.Read(ref H(CuandoTarde)), Ms(Volatile.Read(ref H(Retraso))));
+    /// <summary>Cuándo llegó audio por última vez, en ticks de Stopwatch.</summary>
+    public static long UltimaLlegada(nint memoria) => Volatile.Read(ref ((long*)memoria)[Antes]);
+
+    /// <summary>Un escritor nuevo: el tiempo que pasó sin tarjeta no es una entrega tarde.</summary>
+    public void Empezar() => H(Antes) = 0;
 
     /// <summary>Anota la llegada de un bloque. La llama la cola al escribir; aparte solo para las pruebas.</summary>
     public void Llego(long ahora, int muestras)
     {
-        long antes = _antes;
-        _antes = ahora;
+        long antes = H(Antes);
+        Volatile.Write(ref H(Antes), ahora);
         if (antes == 0) return;
-        double bloque = muestras / MuestrasPorSegundo * 1000, paso = (ahora - antes) * 1000.0 / Stopwatch.Frequency;
-        if (paso <= Math.Max(2 * bloque + 2, toleranciaMs)) return;
+        double bloque = muestras / MuestrasPorSegundo * 1000, paso = Ms(ahora - antes);
+        if (paso <= Math.Max(2 * bloque + 2, _tolerancia)) return;
         long retraso = (long)((paso - bloque) / 1000 * Stopwatch.Frequency);
-        Volatile.Write(ref _ultimoRetraso, retraso);
-        Volatile.Write(ref _ultimaTarde, ahora);
-        if (retraso > _mayor) Volatile.Write(ref _mayor, retraso);
-        Volatile.Write(ref _tardes, _tardes + 1);
+        Volatile.Write(ref H(Retraso), retraso);
+        Volatile.Write(ref H(CuandoTarde), ahora);
+        if (retraso > H(Mayor)) Volatile.Write(ref H(Mayor), retraso);
+        Volatile.Write(ref H(Tarde), H(Tarde) + 1);
     }
-
-    private readonly float[] _datos = new float[1 << 18];     // unos 5 s a 48 kHz
-    private long _escrito, _leido, _perdidas;
-    public double MuestrasPorSegundo { get; } = muestrasPorSegundo;
-    public long Perdidas => Interlocked.Read(ref _perdidas);
 
     public void Escribir(ReadOnlySpan<float> x)
     {
         Llego(Stopwatch.GetTimestamp(), x.Length);
-        long e = _escrito, l = Volatile.Read(ref _leido);
-        if (x.Length > _datos.Length - (e - l)) { Interlocked.Add(ref _perdidas, x.Length); return; }
-        int i = (int)(e & (_datos.Length - 1)), n = Math.Min(x.Length, _datos.Length - i);
-        x[..n].CopyTo(_datos.AsSpan(i));
-        x[n..].CopyTo(_datos);
-        Volatile.Write(ref _escrito, e + x.Length);
+        long e = H(Escrito), l = Volatile.Read(ref H(Leido));
+        if (x.Length > Largo - (e - l)) { Volatile.Write(ref H(Perdido), H(Perdido) + x.Length); return; }
+        int i = (int)(e & (Largo - 1)), n = Math.Min(x.Length, Largo - i);
+        x[..n].CopyTo(new Span<float>(_datos + i, n));
+        x[n..].CopyTo(new Span<float>(_datos, Largo));
+        Volatile.Write(ref H(Escrito), e + x.Length);
+        GC.KeepAlive(this);
     }
 
     public int Leer(Span<float> y)
     {
-        long l = _leido, e = Volatile.Read(ref _escrito);
+        long l = H(Leido), e = Volatile.Read(ref H(Escrito));
         int total = (int)Math.Min(y.Length, e - l);
-        int i = (int)(l & (_datos.Length - 1)), n = Math.Min(total, _datos.Length - i);
-        _datos.AsSpan(i, n).CopyTo(y);
-        _datos.AsSpan(0, total - n).CopyTo(y[n..]);
-        Volatile.Write(ref _leido, l + total);
+        int i = (int)(l & (Largo - 1)), n = Math.Min(total, Largo - i);
+        new Span<float>(_datos + i, n).CopyTo(y);
+        new Span<float>(_datos, total - n).CopyTo(y[n..]);
+        Volatile.Write(ref H(Leido), l + total);
+        GC.KeepAlive(this);
         return total;
     }
 }
@@ -98,6 +128,8 @@ public sealed class Monitor : IDisposable
 
     /// <summary>Cada vez que se abre una entrada se usa una cola nueva.</summary>
     public ColaAudio NuevaCola(double muestrasPorSegundo, double toleranciaMs = 0) => _cola = new ColaAudio(muestrasPorSegundo, toleranciaMs);
+    /// <summary>Escucha una cola que llena otro programa.</summary>
+    public void Usar(ColaAudio cola) => _cola = cola;
 
     public T Con<T>(Func<Motor, T> f) { lock (_llave) return f(_motor); }
     public void Con(Action<Motor> f) { lock (_llave) f(_motor); }
@@ -161,7 +193,7 @@ public sealed class Monitor : IDisposable
             {
                 cola = _cola;
                 lector = cola is null ? null : new LectorLtc(cola.MuestrasPorSegundo);
-                lock (_llave) (_perdidasVistas, _tardesVistas) = (0, 0);
+                lock (_llave) (_perdidasVistas, _tardesVistas) = (cola?.Perdidas ?? 0, cola?.Tardes ?? 0);
             }
             // las veces que .NET detuvo el programa para ordenar su memoria
             var p = GC.GetTotalPauseDuration();

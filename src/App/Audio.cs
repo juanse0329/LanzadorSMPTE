@@ -22,7 +22,9 @@ public sealed class ServicioAudio : IDisposable
     private readonly Control _control;
     private readonly BlockingCollection<Action> _ordenes = [];
     private readonly Thread _hilo;
-    private readonly List<IDisposable> _abiertos = [];
+    private readonly List<IDisposable> _abiertos = [], _abiertosSalida = [];
+    private readonly LectorTarjeta _lector = new();
+    private bool _simulando;      // la salida solo se abre mientras suena el simulador
     private Conexion? _entrada, _salida;
     private RelojInterno? _reloj;
     private double _srSalida;
@@ -76,10 +78,39 @@ public sealed class ServicioAudio : IDisposable
 
     public void Buscar() => _ordenes.Add(Listar);
     public void Elegir(Conexion? entrada, Conexion? salida) => _ordenes.Add(() => { (_entrada, _salida) = (entrada, salida); Abrir(); });
-    public void Cortar() => _control.Simulador.Cortar();
+
+    public void Cortar()
+    {
+        _control.Simulador.Cortar();
+        if (!_ordenes.IsAddingCompleted) _ordenes.Add(CerrarSalida);
+    }
+
+    /// <summary>Al cortar el simulador se suelta la salida. La entrada real sigue sin enterarse.</summary>
+    private void CerrarSalida()
+    {
+        if (!_simulando || _control.Simulador.Encendido) return;
+        if (_salida is null) { _simulando = false; return; }
+        if (EsInterna || JuntasEnAsio) { Abrir(); return; }
+        _simulando = false;
+        Soltar(_abiertosSalida);
+        _srSalida = 0;
+        EstadoSalida = SalidaEnEspera;
+        _control.Anotar(Nivel.Info, "Salida cerrada: " + _salida.Nombre);
+    }
+
+    /// <summary>ASIO no deja abrir dos veces la misma tarjeta: entrada y salida van en una sola apertura.</summary>
+    private bool JuntasEnAsio => _entrada?.Api == Asio && _salida?.Api == Asio;
+    private string SalidaEnEspera => _salida is null ? "Solo dentro de la app" : $"{_salida.Nombre}, canal {_salida.Canal}. Se abre solo mientras suena el simulador";
 
     public void Reproducir(Tc desde, double fps) => _ordenes.Add(() =>
     {
+        if (_salida is not null && (!_simulando || _srSalida == 0))
+        {
+            _simulando = true;
+            if (_entrada is null || EsInterna || JuntasEnAsio) Abrir(true);
+            else { Volatile.Write(ref _ultimaSalida, Environment.TickCount64); Soltar(_abiertosSalida); AbrirSalida(_salida); }
+        }
+        _simulando = true;
         if (_salida is not null && _srSalida == 0) Error($"El simulador no arrancó: {EstadoSalida}");
         else if (_salida is null && !EsInterna) Error("El simulador no arrancó: elige una salida, o el simulador como entrada");
         else _control.Simulador.Iniciar(_srSalida > 0 ? _srSalida : 48000, fps, desde);
@@ -103,13 +134,14 @@ public sealed class ServicioAudio : IDisposable
                 }
                 long ahora = Environment.TickCount64;
                 if (ahora < proximo) continue;
-                bool entradaMuerta = _entrada is not null && !EsInterna && ahora - Volatile.Read(ref _ultimaEntrada) > 3000;
+                bool entradaMuerta = _entrada is not null && !EsInterna && (_lector.EnUso ? _lector.Murio || _lector.Quieto > 3000 : ahora - Volatile.Read(ref _ultimaEntrada) > 3000);
+                if (_lector.QuiereReinicio) _pideReinicio = true;
                 // con una entrada real abierta, un fallo de la salida nunca la toca
-                bool salidaMuerta = _salida is not null && (EsInterna || _entrada is null) && ahora - Volatile.Read(ref _ultimaSalida) > 3000;
+                bool salidaMuerta = _simulando && _salida is not null && (EsInterna || _entrada is null) && ahora - Volatile.Read(ref _ultimaSalida) > 3000;
                 if (!entradaMuerta && !salidaMuerta && !_pideReinicio) continue;
                 proximo = ahora + 4000;
                 if (_pideReinicio) _control.Anotar(Nivel.Aviso, "La tarjeta cambió su configuración. Se abre de nuevo.");
-                else if (_abiertos.Count > 0) Error("La tarjeta dejó de responder. Reintentando…");
+                else if (_abiertos.Count > 0 || _lector.EnUso) Error("La tarjeta dejó de responder. Reintentando…");
                 Abrir();
             }
             catch (InvalidOperationException) when (_ordenes.IsCompleted) { }
@@ -149,21 +181,29 @@ public sealed class ServicioAudio : IDisposable
         _reloj?.Dispose();
         _reloj = null;
         _srSalida = 0;
-        foreach (var a in _abiertos)
-            try { a.Dispose(); } catch (Exception e) { Error($"Al cerrar la tarjeta: {e.Message}"); }
-        _abiertos.Clear();
+        Soltar(_abiertosSalida);
+        Soltar(_abiertos);
+        _lector.Cerrar();
     }
 
-    private void Abrir()
+    private void Soltar(List<IDisposable> lista)
+    {
+        foreach (var a in lista)
+            try { a.Dispose(); } catch (Exception e) { Error($"Al cerrar la tarjeta: {e.Message}"); }
+        lista.Clear();
+    }
+
+    private void Abrir(bool simulando = false)
     {
         Cerrar();
+        _simulando = simulando;
         _pideReinicio = false;
         Volatile.Write(ref _ultimaEntrada, Environment.TickCount64);
         Volatile.Write(ref _ultimaSalida, Environment.TickCount64);
         EstadoEntrada = _entrada is null ? "Sin entrada" : EsInterna ? "Escuchando el simulador" : "Abriendo…";
-        EstadoSalida = "Solo dentro de la app";
+        EstadoSalida = SalidaEnEspera;
         var entrada = EsInterna ? null : _entrada;
-        var salida = _salida;
+        var salida = simulando ? _salida : null;
 
         // ASIO: la entrada y la salida van juntas en una sola apertura
         if (entrada?.Api == Asio && salida?.Api == Asio)
@@ -181,11 +221,21 @@ public sealed class ServicioAudio : IDisposable
             }
         }
         if (entrada is not null)
-            Intentar(() => { if (entrada.Api == Asio) AbrirAsio(entrada, null); else AbrirEntradaWindows(entrada); }, t => EstadoEntrada = t, "la entrada");
-        if (salida is not null)
-            Intentar(() => { if (salida.Api == Asio) AbrirAsio(null, salida); else AbrirSalidaWindows(salida); }, t => EstadoSalida = t, "la salida");
+            Intentar(() => { if (entrada.Api != Asio) AbrirEntradaWindows(entrada); else if (_control.Show.TodosLosCanales) AbrirAsio(entrada, null); else AbrirLector(entrada); }, t => EstadoEntrada = t, "la entrada");
+        if (salida is not null) AbrirSalida(salida);
         if (EsInterna && _srSalida == 0)
             _reloj = new RelojInterno(_control.Simulador, _control.Monitor.NuevaCola(48000, 100));
+    }
+
+    private void AbrirSalida(Conexion salida) =>
+        Intentar(() => { if (salida.Api == Asio) AbrirAsio(null, salida); else AbrirSalidaWindows(salida); }, t => EstadoSalida = t, "la salida");
+
+    private void AbrirLector(Conexion c)
+    {
+        var cola = _lector.Abrir(c.Nombre, c.Canal);
+        _control.Monitor.Usar(cola);
+        Abierta(c, null, cola.MuestrasPorSegundo);
+        _control.Anotar(Nivel.Info, $"Abierto solo el canal del SMPTE: 1 de {_lector.Entradas} entradas y 0 de {_lector.Salidas} salidas, en bloques de {_lector.Muestras} muestras ({_lector.Muestras / cola.MuestrasPorSegundo * 1000:0.0} ms)");
     }
 
     private bool Intentar(Action abrir, Action<string> estado, string que)
@@ -258,9 +308,9 @@ public sealed class ServicioAudio : IDisposable
             };
             driver.ResetRequestCallback = () => _pideReinicio = true;
             driver.Start();
-            _abiertos.Add(new Cierre(() => { try { driver.Stop(); } finally { driver.ReleaseDriver(); } }));
+            (entrada is null ? _abiertosSalida : _abiertos).Add(new Cierre(() => { try { driver.Stop(); } finally { driver.ReleaseDriver(); } }));
             Abierta(entrada, salida, sr);
-            _control.Anotar(Nivel.Info, $"La tarjeta trabaja en bloques de {muestras} muestras ({muestras / sr * 1000:0.0} ms), con {cap.NbInputChannels} entradas y {cap.NbOutputChannels} salidas");
+            _control.Anotar(Nivel.Info, $"Modo anterior: abiertas las {cap.NbInputChannels} entradas y las {cap.NbOutputChannels} salidas, en bloques de {muestras} muestras ({muestras / sr * 1000:0.0} ms)");
         }
         catch
         {
@@ -323,7 +373,7 @@ public sealed class ServicioAudio : IDisposable
             catch { o.Dispose(); throw; }
             return (o, (double)f.SampleRate);
         });
-        _abiertos.Add(new Cierre(() => FueraDeSta(() => { salida.Stop(); salida.Dispose(); return 0; })));
+        _abiertosSalida.Add(new Cierre(() => FueraDeSta(() => { salida.Stop(); salida.Dispose(); return 0; })));
         Abierta(null, c, sr);
     }
 
@@ -357,7 +407,7 @@ public sealed class ServicioAudio : IDisposable
     public void Dispose()
     {
         _ordenes.CompleteAdding();
-        _hilo.Join(3000);
+        _hilo.Join(5000);
     }
 }
 

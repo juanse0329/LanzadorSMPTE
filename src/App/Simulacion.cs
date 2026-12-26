@@ -19,12 +19,14 @@ public static class Simulacion
 
     public static bool Reproducir(Window? ventana, Control c, ServicioAudio audio, Tc desde, double fps)
     {
-        if (!_prestada && c.Show.Salida is null && c.Show.Entrada?.Api != ServicioAudio.Interno)
+        // con una tarjeta ASIO y la salida a otro lado (VB-CABLE, para Arena), CueLine también debe oír el simulador
+        bool ajena = c.Show.Entrada?.Api == ServicioAudio.Asio && c.Show.Salida?.Api == ServicioAudio.Windows;
+        if (!_prestada && (c.Show.Salida is null || ajena) && c.Show.Entrada?.Api != ServicioAudio.Interno)
         {
             if (!c.Monitor.Estado().SinSenal && AvisoVentana.Preguntar(ventana, "¿Dejar de escuchar la tarjeta?",
                 "Está llegando SMPTE por la tarjeta. Mientras suene el simulador no se escucha. Al cortarlo, vuelve sola.", true, "Cancelar", "Usar el simulador") != "Usar el simulador") return false;
             _prestada = true;
-            audio.Elegir(new Conexion(ServicioAudio.Interno, ServicioAudio.Emulador.Nombre, 1), null);
+            audio.Elegir(new Conexion(ServicioAudio.Interno, ServicioAudio.Emulador.Nombre, 1), c.Show.Salida);
             c.Anotar(Nivel.Info, "El simulador reemplaza a la tarjeta mientras suena");
         }
         audio.Reproducir(desde, fps);

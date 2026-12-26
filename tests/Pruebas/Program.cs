@@ -12,6 +12,22 @@ if (args is ["--servir", var pto])     // Arena simulado para las capturas de pa
     f.ColumnasGrupo.AddRange(nombres.Select((n, i) => new ArenaFalso.Clip { Id = 50 + i, Nombre = n }));
     await Task.Delay(Timeout.Infinite);
 }
+if (args is ["--ltc", var salidaLtc, var segs])     // SMPTE en crudo para la tarjeta de mentira
+{
+    var x = new float[48000 * int.Parse(segs)];
+    new GeneradorLtc(48000, 30, Tc.Parse("01:00:00:00")).Escribir(x);
+    using var w = new BinaryWriter(File.Create(salidaLtc));
+    foreach (var v in x) w.Write((int)(v * 500_000_000));
+    return 0;
+}
+if (args is ["--servir-pesado", var pto2])     // una composición del tamaño real que avisa cambios sin parar
+{
+    using var f = new ArenaFalso(int.Parse(pto2)) { Relleno = 80 };
+    long id = 1;
+    for (int l = 0; l < 19; l++) f.Capas.Add([.. Enumerable.Range(0, 78).Select(k => new ArenaFalso.Clip { Id = id++, Nombre = $"Video {l}-{k}" })]);
+    f.Columnas.AddRange(Enumerable.Range(0, 78).Select(k => new ArenaFalso.Clip { Id = id++, Nombre = $"Col {k}" }));
+    while (true) { await f.Avisar(); await Task.Delay(150); }
+}
 int fallas = 0, hechas = 0;
 void Es(bool ok, string que) { hechas++; if (!ok) { fallas++; Console.WriteLine("  FALLA: " + que); } }
 async Task<bool> Hasta(Func<bool> f, int ms = 5000)
@@ -54,6 +70,49 @@ foreach (var sr in new[] { 44100, 48000, 96000 })
     for (int i = 0; i < r.Length; i++) r[i] = MathF.Sin(i * 0.157f);
     new LectorLtc(48000).Leer(r, _ => n++);
     Es(n == 0, "ruido o tono leído como timecode");
+}
+{
+    // audio cortado en cualquier punto: falta un pedazo, y lo que sigue queda pegado
+    var r = new Random(7);
+    int falsas = 0, leidos = 0, buenos = 0;
+    for (int k = 0; k < 4000; k++)
+    {
+        var todo = new float[48000 * 2];
+        int cuadro0 = r.Next(24 * 3600 * 30 - 100);
+        new GeneradorLtc(48000, 30, Tc.DeCuadros(cuadro0, 30)).Escribir(todo);
+        int corte = 24000 + r.Next(24000), falta = 32 * r.Next(1, 200);
+        var x = todo[..corte].Concat(todo[(corte + falta)..]).ToArray();
+        var l = new LectorLtc(48000);
+        long esperado = -1;
+        for (int i = 0; i < x.Length; i += 128)
+        {
+            int hasta = i;
+            l.Leer(x.AsSpan(i, Math.Min(128, x.Length - i)), t =>
+            {
+                leidos++;
+                long real = cuadro0 + (hasta < corte ? hasta : hasta + falta) / 1600;     // el que está sonando
+                long dif = Math.Abs(t.Cuadros(30) - real);
+                if (dif > 3) falsas++; else buenos++;
+                esperado = t.Cuadros(30);
+            });
+        }
+    }
+    Console.WriteLine($"Audio cortado 4.000 veces: {leidos} horas leídas, {falsas} falsas");
+    // quedan las de un corte que mide casi justo un cuadro: no hay cómo distinguirlas
+    Es(falsas <= 20 && buenos > 200000, "un corte no debe dar horas falsas");
+}
+{
+    // la misma memoria con dos dueños, como el lector de la tarjeta y la app
+    var mem = GC.AllocateArray<byte>(ColaAudio.Bytes + 8, pinned: true);
+    nint d = (System.Runtime.InteropServices.Marshal.UnsafeAddrOfPinnedArrayElement(mem, 0) + 7) & ~7;
+    var escribe = new ColaAudio(48000, 0, d); var lee = new ColaAudio(48000, 0, d);
+    var g1 = new GeneradorLtc(48000, 30, Tc.Parse("05:00:00:00")); var b1 = new float[64]; var b2 = new float[2048];
+    var l = new LectorLtc(48000); var vistos = new List<long>();
+    for (int i = 0; i < 48000 * 60 / 64; i++) { g1.Escribir(b1); escribe.Escribir(b1); if (i % 40 == 0) while (lee.Leer(b2) is > 0 and var n) l.Leer(b2.AsSpan(0, n), t => vistos.Add(t.Cuadros(30))); }
+    Es(vistos.Count > 1790 && vistos.Zip(vistos.Skip(1)).All(p => p.Second == p.First + 1) && lee.Perdidas == 0, $"cola compartida: {vistos.Count} cuadros seguidos");
+    long antes = ColaAudio.UltimaLlegada(d);
+    for (int i = 0; i < 5000; i++) escribe.Escribir(b1);
+    Es(lee.Perdidas > 0 && antes > 0, "cola llena: cuenta lo perdido");
 }
 Es(Tc.Parse("1:2:3") == new Tc(1, 2, 3, 0) && Tc.Parse("01:02:03;04").F == 4, "leer hora");
 Es(Lanza<FormatException>(() => Tc.Parse("25:0:0")) && Lanza<FormatException>(() => Tc.Parse("hola")), "hora inválida");
