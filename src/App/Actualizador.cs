@@ -9,13 +9,17 @@ using Control = LanzadorSmpte.Nucleo.Control;
 
 namespace LanzadorSmpte;
 
-/// <summary>Busca versiones nuevas en GitHub. Nunca instala nada sin que se lo pidan.</summary>
+/// <summary>Busca versiones nuevas en GitHub, sola al abrir y cada seis horas. Nunca descarga ni instala nada sin que se lo pidan.</summary>
 public sealed class Actualizador
 {
     public const string Repositorio = "https://github.com/juanse0329/LanzadorSMPTE";
+    /// <summary>La beta tiene su propio lugar, aparte de las versiones publicadas.</summary>
+    private const string DeBeta = Repositorio + "/releases/download/beta";
+    private static readonly TimeSpan Cada = TimeSpan.FromHours(6);
     private readonly Control _control;
     private readonly UpdateManager _gestor;
     private UpdateInfo? _nueva;
+    private DateTime _ultima;
 
     public string Version { get; } = Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "";
     public string Estado { get; private set; } = "";
@@ -25,21 +29,28 @@ public sealed class Actualizador
     public Actualizador(Control control, string? carpeta)
     {
         _control = control;
-        _gestor = new UpdateManager(carpeta is null ? new GithubSource(Repositorio, null, false) : new SimpleFileSource(new DirectoryInfo(carpeta)));
-        if (App.Beta) Estado = "Versión de prueba. No se actualiza sola ni cambia la CueLine que ya tienes instalada.";
-        else if (!_gestor.IsInstalled) Estado = "Esta copia no está instalada. Usa el instalador para poder actualizarla desde aquí.";
+        _gestor = new UpdateManager(carpeta is not null ? new SimpleFileSource(new DirectoryInfo(carpeta)) : App.Beta ? new SimpleWebSource(DeBeta) : new GithubSource(Repositorio, null, false));
+        if (!_gestor.IsInstalled) Estado = "Esta copia no está instalada. Usa el instalador para poder actualizarla desde aquí.";
+    }
+
+    /// <summary>La búsqueda automática. Espera si está llegando SMPTE.</summary>
+    public void Vigilar()
+    {
+        if (DateTime.UtcNow - _ultima >= Cada && _control.Monitor.Estado().SinSenal) _ = Buscar();
     }
 
     public async Task Buscar()
     {
-        if (App.Beta || !_gestor.IsInstalled || Ocupado) return;
+        _ultima = DateTime.UtcNow;
+        if (!_gestor.IsInstalled || Ocupado) return;
         Ocupado = true;
         Estado = "Buscando…";
         try
         {
+            string? antes = _nueva?.TargetFullRelease.Version.ToString();
             _nueva = await _gestor.CheckForUpdatesAsync();
             Estado = _nueva is { } n ? $"Hay una versión nueva: {n.TargetFullRelease.Version}" : "Tienes la última versión";
-            if (_nueva is not null) _control.Anotar(Nivel.Info, Estado);
+            if (_nueva is { } x && x.TargetFullRelease.Version.ToString() != antes) _control.Anotar(Nivel.Info, Estado);
         }
         catch (Exception e)
         {
@@ -68,5 +79,5 @@ public sealed class Actualizador
         finally { Ocupado = false; }
     }
 
-    public async Task BuscarEInstalar() { await Buscar(); await Instalar(); _control.Anotar(Nivel.Info, "Actualizador: " + Estado); }
+    public async Task BuscarEInstalar() { while (Ocupado) await Task.Delay(100); if (!HayNueva) await Buscar(); await Instalar(); _control.Anotar(Nivel.Info, "Actualizador: " + Estado); }
 }

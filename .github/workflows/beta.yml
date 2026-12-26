@@ -1,5 +1,6 @@
 name: Beta del PC
-# La versión de prueba de la renovación. Se instala al lado de la publicada y nunca se publica sola.
+# La versión de prueba de la renovación. Se instala al lado de la publicada.
+# Si cambia de número y pasa todo, queda en la versión previa "beta" de GitHub, de donde se actualiza la app.
 on:
   push:
     branches: [renovacion-pc]
@@ -35,8 +36,15 @@ jobs:
           dotnet publish src/App -c Release -r win-x64 --self-contained -o salida -p:Beta=true -p:DebugType=none
           if ($LASTEXITCODE) { exit 1 }
           dotnet tool install -g vpk --version 1.2.158
-          vpk pack --packId CueLineBeta --packVersion $v --packDir salida --mainExe CueLineBeta.exe --packTitle "CueLine Beta" --packAuthors juanse0329 --icon src/App/icono.ico --outputDir instalador
+          # una versión vieja de mentira, solo para probar la actualización
+          dotnet publish src/App -c Release -r win-x64 --self-contained -o salida-vieja -p:Beta=true -p:Version=0.0.1 -p:DebugType=none
           if ($LASTEXITCODE) { exit 1 }
+          foreach ($x in @($v,"salida","instalador"), @("0.0.1","salida-vieja","vieja")) {
+            vpk pack --packId CueLineBeta --packVersion $x[0] --packDir $x[1] --channel beta --mainExe CueLineBeta.exe --packTitle "CueLine Beta" --packAuthors juanse0329 --icon src/App/icono.ico --outputDir $x[2]
+            if ($LASTEXITCODE) { exit 1 }
+          }
+          "VERSION=$v" >> $env:GITHUB_ENV
+          Set-Content instalador/version.txt $v -NoNewline
           Get-ChildItem instalador
       - name: Instalarla junto a la publicada
         shell: pwsh
@@ -63,6 +71,20 @@ jobs:
           Get-ChildItem "$env:USERPROFILE\Desktop","$env:APPDATA\Microsoft\Windows\Start Menu\Programs" -Recurse -Filter *.lnk | Where-Object Name -match "CueLine|Lanzador" | ForEach-Object { Write-Host "Acceso directo: $($_.Name)" }
           Get-Content "$env:APPDATA\CueLineBeta\registro-*.txt" -ErrorAction SilentlyContinue
           if (-not ($abierta -and $heredo -and $igual)) { exit 1 }
+      - name: Actualizarla desde la app
+        shell: pwsh
+        run: |
+          $exe = "$env:LOCALAPPDATA\CueLineBeta\current\CueLineBeta.exe"
+          & "$env:LOCALAPPDATA\CueLineBeta\Update.exe" --uninstall --silent; Start-Sleep 5
+          Start-Process (Get-ChildItem vieja/*Setup.exe) -ArgumentList "--silent" -Wait; Start-Sleep 6
+          Get-Process CueLineBeta -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          $antes = (Get-Item $exe).VersionInfo.ProductVersion
+          Start-Process $exe -ArgumentList "--fuente","$pwd\instalador","--actualizar-ya"
+          for ($i = 0; $i -lt 40; $i++) { Start-Sleep 2; $ahora = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($ahora -like "$env:VERSION*") { break } }
+          Start-Sleep 5; $abierta = [bool](Get-Process CueLineBeta -ErrorAction SilentlyContinue)
+          Get-Process CueLineBeta -ErrorAction SilentlyContinue | Stop-Process -Force
+          Write-Host "Beta $antes, actualizada a $ahora, abierta de nuevo: $abierta"
+          if ($antes -notlike "0.0.1*" -or $ahora -notlike "$env:VERSION*" -or -not $abierta) { Get-Content "$env:APPDATA\CueLineBeta\registro-*.txt"; exit 1 }
       - name: Abrir el programa y capturar sus ventanas
         shell: pwsh
         run: |
@@ -81,3 +103,46 @@ jobs:
           if ((Test-Path capturas/error.txt) -or -not (Test-Path capturas/editor.png)) { exit 1 }
       - uses: actions/upload-artifact@v4
         with: { name: CueLine-Beta, path: instalador/*Setup.exe, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: publicacion-beta, path: instalador, if-no-files-found: error }
+      - uses: actions/upload-artifact@v4
+        with: { name: beta-vieja, path: vieja/*Setup.exe, if-no-files-found: error }
+  publicar:
+    # versión previa: la CueLine publicada solo mira las definitivas y no la ve
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: publicacion-beta, path: archivos }
+      - run: |
+          cd archivos; ls -la; v=$(cat version.txt)
+          ya=$(curl -sfL "https://github.com/$GH_REPO/releases/download/beta/releases.beta.json" | jq -r '.Assets[].Version' | sort -V | tail -1 || true)
+          if [ "$ya" = "$v" ]; then echo "$v ya está publicada"; exit 0; fi
+          nota="CueLine Beta $v, versión de prueba. Se instala al lado de la publicada, sin tocarla. Para instalarla por primera vez, descarga el archivo que termina en Setup.exe. Después se actualiza desde la pestaña App."
+          gh release view beta >/dev/null 2>&1 || gh release create beta --prerelease --target "$GITHUB_SHA" --title "CueLine Beta $v" --notes "$nota"
+          # la lista de versiones va de última, cuando los archivos ya están
+          gh release upload beta $(ls | grep -v -e '^releases.beta.json$' -e '^version.txt$') --clobber
+          gh release upload beta releases.beta.json --clobber
+          gh release edit beta --prerelease --title "CueLine Beta $v" --notes "$nota"
+          for a in $(gh release view beta --json assets --jq '.assets[].name' | grep nupkg | grep -v -- "-$v-"); do gh release delete-asset beta "$a" --yes; done
+  comprobar:
+    # lo que le pasará a la persona: una beta instalada se actualiza por internet
+    needs: publicar
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: beta-vieja, path: vieja }
+      - uses: actions/download-artifact@v4
+        with: { name: publicacion-beta, path: publicada }
+      - shell: pwsh
+        run: |
+          $v = Get-Content publicada/version.txt; $exe = "$env:LOCALAPPDATA\CueLineBeta\current\CueLineBeta.exe"
+          Start-Process (Get-ChildItem vieja -Recurse -Filter *Setup.exe) -ArgumentList "--silent" -Wait; Start-Sleep 6
+          Get-Process CueLineBeta -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+          Start-Process $exe -ArgumentList "--actualizar-ya"
+          for ($i = 0; $i -lt 60; $i++) { Start-Sleep 2; $ahora = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion; if ($ahora -like "$v*") { break } }
+          Write-Host "Por internet: de 0.0.1 a $ahora"
+          if ($ahora -notlike "$v*") { Get-Content "$env:APPDATA\CueLineBeta\registro-*.txt"; exit 1 }

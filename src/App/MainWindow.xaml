@@ -15,7 +15,11 @@
         </StackPanel>
         <StackPanel Grid.Column="2" Margin="26,0,16,0" VerticalAlignment="Center">
           <TextBlock x:Name="Ahora" FontSize="21" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
-          <TextBlock FontSize="15" Margin="0,2,0,0" Foreground="{StaticResource Suave}" TextTrimming="CharacterEllipsis"><Run x:Name="Sigue"/><Run x:Name="Falta" FontWeight="Bold"/></TextBlock>
+          <!-- si no cabe se corta el nombre, nunca la cuenta -->
+          <DockPanel HorizontalAlignment="Left" Margin="0,2,0,0">
+            <TextBlock DockPanel.Dock="Right" FontSize="15" Foreground="{StaticResource Suave}"><Run x:Name="En" xml:space="preserve"/><Run x:Name="Falta" FontWeight="Bold"/></TextBlock>
+            <TextBlock x:Name="Sigue" FontSize="15" Foreground="{StaticResource Suave}" TextTrimming="CharacterEllipsis"/>
+          </DockPanel>
           <TextBlock x:Name="Ultimo" FontSize="13.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
         <StackPanel Grid.Column="3" Orientation="Horizontal" Height="66">
@@ -143,7 +147,7 @@
               </ListBox>
             </DockPanel></local:Placa>
           </TabItem>
-          <TabItem Header="App">
+          <TabItem><TabItem.Header><TextBlock x:Name="TituloApp" Text="App"/></TabItem.Header>
             <ScrollViewer local:Deslizador.Suave="True"><StackPanel>
               <local:Placa><StackPanel>
                 <TextBlock x:Name="TextoVersion" Style="{StaticResource Titulo}"/>

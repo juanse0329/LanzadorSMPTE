@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     private readonly Control _c;
     private readonly ServicioAudio _audio;
     private readonly Actualizador _version;
+    private readonly DispatcherTimer _vigia = new() { Interval = TimeSpan.FromMinutes(5) };
     private readonly DispatcherTimer _reloj = new() { Interval = TimeSpan.FromMilliseconds(50) };
     private int _notas = -1;
     private Nota? _ultimaNota;
@@ -70,8 +71,10 @@ public partial class MainWindow : Window
         Pintar();
         Title = App.Nombre;
         TextoVersion.Text = $"{App.Nombre} {_version.Version}";
-        BotonBuscar.Visibility = App.Beta ? Visibility.Collapsed : Visibility.Visible;
         _ = _version.Buscar();
+        _vigia.Tick += (_, _) => _version.Vigilar();
+        _vigia.Start();
+        Closed += (_, _) => _vigia.Stop();
         Loaded += (_, _) => { if (s.Vista.Abierta) MostrarVista(true); };
         Closed += (_, _) => _vista?.Close();
     }
@@ -100,7 +103,7 @@ public partial class MainWindow : Window
         Hora.Opacity = e.SinSenal ? .55 : 1;
         PintarSenal(Senal, e, sim);
         Ahora.Text = _c.Show.Canciones.FirstOrDefault(c => c.Id == _escenario.Foco)?.Nombre ?? (e.EnPausa ? "Reloj detenido" : "Fuera de las canciones");
-        (Sigue.Text, Falta.Text) = e.Siguiente is { } n ? ($"Sigue {n.Nombre} en ", Duracion(n.Falta)) : ("", "");
+        (Sigue.Text, En.Text, Falta.Text) = e.Siguiente is { } n ? ($"Sigue {n.Nombre}", " en ", Duracion(n.Falta)) : ("", "", "");
         Falta.Foreground = _c.Show.Canciones.Find(c => c.Id == _escenario.Foco) is { } deEsta ? Pincel(Tonos.Cuenta(deEsta.Color)) : B("Suave");
         if (_c.UltimoLanzamiento is { } u)
         {
@@ -129,7 +132,10 @@ public partial class MainWindow : Window
         }
         EstadoVersion.Text = _version.Estado;
         BotonActualizar.Visibility = _version.HayNueva ? Visibility.Visible : Visibility.Collapsed;
-        BotonActualizar.IsEnabled = !_version.Ocupado;
+        BotonActualizar.IsEnabled = BotonBuscar.IsEnabled = !_version.Ocupado;
+        TituloApp.Text = _version.HayNueva ? "App ●" : "App";
+        if (_version.HayNueva) TituloApp.Foreground = B("BienClaro"); else TituloApp.ClearValue(TextBlock.ForegroundProperty);
+        EstadoVersion.Foreground = B(_version.HayNueva ? "BienClaro" : "Suave");
         BotonGuardar.IsEnabled = _c.SinGuardar;
         BotonGuardar.Content = _c.SinGuardar ? "● Guardar" : "Guardado";
         BotonGuardar.Foreground = B(_c.SinGuardar ? "Aviso" : "Suave");
