@@ -19,7 +19,7 @@ public sealed record FilaCue(string Cancion, Cue Cue, string Relativa, string Co
     /// <summary>Tiene algo que lanzar.</summary>
     public bool Listo => !Cue.Pendiente;
 }
-public sealed record FilaCancion(Cancion C, Brush Color, string Flecha, string Inicio, string Hasta, string Nombre, Linea Resumen, double Opacidad);
+public sealed record FilaCancion(Cancion C, Brush Color, string Flecha, string Inicio, string Hasta, string Nombre, Linea Resumen, double Opacidad, Visibility Suena);
 
 /// <summary>Lista de renglones que se compara por contenido, para no volver a dibujar lo que no cambió.</summary>
 public sealed class Detalles(IEnumerable<Linea> l) : List<Linea>(l)
@@ -100,7 +100,8 @@ public partial class MainWindow : Window
         Hora.Opacity = e.SinSenal ? .55 : 1;
         PintarSenal(Senal, e, sim);
         Ahora.Text = _c.Show.Canciones.FirstOrDefault(c => c.Id == _escenario.Foco)?.Nombre ?? (e.EnPausa ? "Reloj detenido" : "Fuera de las canciones");
-        Sigue.Text = e.Siguiente is { } n ? $"Sigue {n.Nombre} en {Duracion(n.Falta)}" : "";
+        (Sigue.Text, Falta.Text) = e.Siguiente is { } n ? ($"Sigue {n.Nombre} en ", Duracion(n.Falta)) : ("", "");
+        Falta.Foreground = _c.Show.Canciones.Find(c => c.Id == _escenario.Foco) is { } deEsta ? Pincel(Tonos.Cuenta(deEsta.Color)) : B("Suave");
         if (_c.UltimoLanzamiento is { } u)
         {
             Ultimo.Text = $"{(u.Bien ? "Último lanzamiento" : "Falló")}: {u.Nombre}, {u.Hora:HH:mm:ss}";
@@ -203,8 +204,8 @@ public partial class MainWindow : Window
             string cuenta = filas.Length == 1 ? "1 cue" : $"{filas.Length} cues";
             string hasta = _c.Monitor.Con(m => m.FinDe(c.Id)) is { } f && (int)Math.Round(f) is var fin ? $"hasta {fin / 3600:00}:{fin / 60 % 60:00}:{fin % 60:00}" : "desactivada";
             return (c.Id, (object)new FilaCancion(c, Pincel(c.Color), _escenario.Abierta(c.Id) ? "▾" : "▸", c.Inicio, hasta, c.Nombre,
-                malos > 0 && comp is not null ? new Linea($"{cuenta}, {malos} por revisar", B("Falla")) : new Linea((c.Id == _escenario.Foco ? "Sonando, " : "") + cuenta + (faltan > 0 ? $", {faltan} por completar" : ""), B(c.Id == _escenario.Foco ? "Bien" : faltan > 0 ? "Aviso" : "Suave")),
-                c.Activa ? 1 : 0.55), _escenario.Abierta(c.Id) ? Array.ConvertAll(filas, f => (f.Cue.Id, (object)f)) : []);
+                malos > 0 && comp is not null ? new Linea($"{cuenta}, {malos} por revisar", B("Falla")) : new Linea(cuenta + (faltan > 0 ? $", {faltan} por completar" : ""), B(faltan > 0 ? "Aviso" : "Suave")),
+                c.Activa ? 1 : 0.55, c.Id == _escenario.Foco ? Visibility.Visible : Visibility.Collapsed), _escenario.Abierta(c.Id) ? Array.ConvertAll(filas, f => (f.Cue.Id, (object)f)) : []);
         }).ToArray());
     }
 

@@ -15,7 +15,7 @@
         </StackPanel>
         <StackPanel Grid.Column="2" Margin="26,0,16,0" VerticalAlignment="Center">
           <TextBlock x:Name="Ahora" FontSize="21" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
-          <TextBlock x:Name="Sigue" FontSize="15" Margin="0,2,0,0" Foreground="{StaticResource Suave}" TextTrimming="CharacterEllipsis"/>
+          <TextBlock FontSize="15" Margin="0,2,0,0" Foreground="{StaticResource Suave}" TextTrimming="CharacterEllipsis"><Run x:Name="Sigue"/><Run x:Name="Falta" FontWeight="Bold"/></TextBlock>
           <TextBlock x:Name="Ultimo" FontSize="13.5" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
         </StackPanel>
         <StackPanel Grid.Column="3" Orientation="Horizontal" Height="66">
@@ -40,7 +40,7 @@
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
               <Button Content="Importar…" Click="AlImportar"/>
               <Button Content="Exportar…" Click="AlExportar" Margin="8,0,0,0"/>
-              <Button Content="+ Canción" Style="{StaticResource BotonMarcado}" Click="AlAgregar" Margin="8,0,0,0"/>
+              <Button Content="+ Canción" Click="AlAgregar" Margin="8,0,0,0"/>
             </StackPanel>
           </DockPanel>
           <TextBlock x:Name="Vacio" Grid.Row="1" Foreground="{StaticResource Suave}" TextWrapping="Wrap" FontSize="16" Margin="4,20"
@@ -50,12 +50,16 @@
             <ItemsControl x:Name="Lista" Margin="0,16,14,16" Focusable="False">
               <ItemsControl.ItemTemplate>
                 <DataTemplate>
-                  <local:Placa Luz="{Binding V.Color}" Padding="0" Margin="0,0,0,12" Opacity="{Binding V.Opacidad}">
+                  <local:Placa Luz="{Binding V.Color}" AnchoLuz="220" Padding="0" Margin="0,0,0,12" Opacity="{Binding V.Opacidad}">
                     <StackPanel Margin="0,0,0,8">
                       <Grid Margin="22,13,14,5" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="AlPlegar">
                         <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
-                          <TextBlock Text="{Binding V.Nombre}" FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                        <Border Width="6" Height="40" CornerRadius="3" Background="{Binding V.Color}" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <StackPanel VerticalAlignment="Center" Margin="20,0,12,0">
+                          <DockPanel HorizontalAlignment="Left">
+                            <Border DockPanel.Dock="Right" Visibility="{Binding V.Suena}" Background="{StaticResource Bien}" CornerRadius="7" Padding="10,2" Margin="12,0,0,0" VerticalAlignment="Center"><TextBlock Text="Sonando" FontSize="13.5" FontWeight="Bold" Foreground="{StaticResource Tinta}"/></Border>
+                            <TextBlock Text="{Binding V.Nombre}" FontSize="18" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                          </DockPanel>
                           <TextBlock Text="{Binding V.Resumen.Texto}" Foreground="{Binding V.Resumen.Color}" TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">

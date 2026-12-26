@@ -9,13 +9,14 @@
         <Button x:Name="BotonPantalla" Content="Ventana" Click="AlPantalla" VerticalAlignment="Stretch" Margin="0,0,12,0" Padding="16,0" ToolTip="Pantalla completa o en ventana (F11)"/>
         <Button Content="Salir" Click="AlSalir" VerticalAlignment="Stretch" Padding="20,0" ToolTip="Volver al panel (Esc)"/>
       </StackPanel>
+      <Border x:Name="Marca" Width="6" Height="54" CornerRadius="3" Margin="4,0,12,0" VerticalAlignment="Center" Visibility="Collapsed"/>
       <StackPanel VerticalAlignment="Center" Margin="4,0,16,0">
         <TextBlock x:Name="Nombre" FontSize="29" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
         <TextBlock x:Name="Despues" FontSize="16" Foreground="{StaticResource Suave}" TextTrimming="CharacterEllipsis"/>
       </StackPanel>
     </DockPanel>
     <Canvas x:Name="Zona" Grid.Row="2" Background="Transparent" SizeChanged="AlMedir" ClipToBounds="True">
-      <local:Placa x:Name="Reloj" Padding="0" AnchoLuz="220">
+      <local:Placa x:Name="Reloj" Padding="0" AnchoLuz="360">
         <Grid ClipToBounds="True">
           <Canvas><TextBlock x:Name="Hora" Text="--:--:--:--" FontFamily="{StaticResource Numeros}" FontWeight="Bold"/></Canvas>
           <StackPanel x:Name="Avisos" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,0,28,0">

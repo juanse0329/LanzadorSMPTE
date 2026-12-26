@@ -62,7 +62,9 @@ public partial class EnVivo : UserControl
         {
             bool cambio = (c is null) != (_cancion is null);
             _cancion = c;
-            Reloj.Luz = c is null ? null : MainWindow.Pincel(c.Color);
+            Reloj.Luz = Marca.Background = c is null ? null : MainWindow.Pincel(c.Color);
+            Marca.Visibility = c is null ? Visibility.Collapsed : Visibility.Visible;
+            Falta.Foreground = FaltaChico.Foreground = c is null ? B("BienClaro") : MainWindow.Pincel(Tonos.Cuenta(c.Color));
             BotonCues.Visibility = c is null ? Visibility.Collapsed : Visibility.Visible;
             Linea.Visibility = c is null ? Visibility.Collapsed : Visibility.Visible;
             Reposo.Visibility = c is null ? Visibility.Visible : Visibility.Collapsed;

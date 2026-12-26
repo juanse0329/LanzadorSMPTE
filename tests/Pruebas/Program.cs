@@ -22,6 +22,11 @@ async Task<bool> Hasta(Func<bool> f, int ms = 5000)
 }
 bool Lanza<T>(Action a) where T : Exception { try { a(); return false; } catch (T) { return true; } }
 
+// ---------- color de la cuenta regresiva ----------
+Es(Tonos.Cuenta("#F472B6") == "#F79CCC" && Tonos.Cuenta("#0000FF") == "#B3B3FF", "color aclarado");
+foreach (var x in new[] { "#E5484D", "#FF0000", "#F2B84B", "#FACC15", "nada", "" }) Es(Tonos.Cuenta(x) == Tonos.Blanco, $"cuenta blanca con {x}");
+foreach (var x in new[] { "#4DB6E5", "#5CEB9A", "#000000" }) Es(Tonos.Cuenta(x) != Tonos.Blanco, $"cuenta con color con {x}");
+
 // ---------- lectura y generación ----------
 var azar = new Random(1);
 double Ruido() => Math.Sqrt(-2 * Math.Log(1 - azar.NextDouble())) * Math.Cos(2 * Math.PI * azar.NextDouble());
