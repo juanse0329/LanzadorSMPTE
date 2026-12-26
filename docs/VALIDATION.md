@@ -71,3 +71,10 @@ Todo simulado. El recorrido en el emulador incluye lista de cues en vivo, revisa
 ## Tablet, demo 0.3 (rama `android-tablet`)
 Todo simulado: 15 pruebas del núcleo y recorrido en emulador, con grabación de cues por botón y por barra espaciadora.
 - [x] En la tablet del Product Owner: "todo funcionando" (2026-12-25).
+
+## Tablet, demo 0.4.1 (rama `android-tablet`)
+Todo simulado, en emulador: 16 pruebas del núcleo, el recorrido completo y las actualizaciones.
+- Encuentra sola una versión nueva, no instala una descarga dañada y entrega la buena al instalador de Android. La búsqueda en GitHub también responde.
+- Hasta la 0.3 cada compilación tenía una firma distinta: para pasar a la 0.4 hay que desinstalar la anterior una vez.
+- La firma vive en la memoria temporal de GitHub, que la borra tras 7 días sin compilar. Falta guardarla en un lugar permanente.
+- [ ] En la tablet del Product Owner: instalar, y después actualizar desde la app.

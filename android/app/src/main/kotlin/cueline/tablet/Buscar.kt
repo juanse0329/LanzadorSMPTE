@@ -54,9 +54,9 @@ fun Buscar(alEntrar: (Equipo) -> Unit) {
     }
 
     Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), Alignment.Center) {
-        Column(Modifier.widthIn(max = 660.dp).fillMaxWidth().vidrio().verticalScroll(rememberScrollState()).padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Logo(210.dp)
-            Espacio(24.dp)
+        Column(Modifier.widthIn(max = 660.dp).fillMaxWidth().vidrio().verticalScroll(rememberScrollState()).padding(32.dp, 22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Logo(150.dp)
+            Espacio(14.dp)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 val buscando = vistos < Demo.equipos.size
                 if (buscando) Latido()
@@ -64,7 +64,7 @@ fun Buscar(alEntrar: (Equipo) -> Unit) {
             }
             Espacio(6.dp)
             Texto("Versión de prueba: los equipos son inventados", 15, color = Tono.ambar, lineas = 2, centro = true)
-            Espacio(20.dp)
+            Espacio(16.dp)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Demo.equipos.take(vistos).forEach { e ->
                     Row(Modifier.fillMaxWidth().toque("Entrar a ${e.nombre}") { tocar(e) }.vidrioFino().padding(22.dp, 18.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -81,12 +81,12 @@ fun Buscar(alEntrar: (Equipo) -> Unit) {
                     }
                 }
             }
-            Espacio(20.dp)
+            Espacio(16.dp)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Boton("Buscar de nuevo") { vuelta++ }
                 Boton("Escribir la IP") { capas.abrir { PedirIp { ip -> capas.cerrar(); tocar(Equipo("PC en $ip", ip, 5210, "1.0 (demo)", true)) } } }
             }
-            Espacio(24.dp)
+            Espacio(14.dp)
             Texto("CueLine para tablet, ${BuildConfig.VERSION_NAME}", 14, color = Tono.suave)
             Espacio(8.dp)
             Actualizaciones()
