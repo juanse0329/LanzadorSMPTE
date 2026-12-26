@@ -82,5 +82,5 @@ Todo simulado, en emulador: 16 pruebas del núcleo, el recorrido completo y las 
 ## Tablet, demo 0.4.2 (rama `android-tablet`)
 Todo simulado, en emulador: 17 pruebas del núcleo y el recorrido completo.
 - Un toque corto no lanza aunque la pantalla se congele segundo y medio; un cue sin acciones no se puede lanzar desde la línea.
-- La copia permanente de la firma no se ha ejercitado en GitHub: falta el secreto `CLAVE_FIRMA`. El cifrado se ensayó aparte con una firma inventada.
+- La firma quedó guardada, cifrada, en la publicación `tablet` (2026-12-26). Cada compilación la recupera de ahí y se detiene si no puede abrirla.
 - [ ] En la tablet del Product Owner.

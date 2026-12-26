@@ -54,4 +54,4 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D053 | La app de tablet y la beta del PC buscan versiones nuevas solas, al abrir y cada seis horas, y con el botón «Buscar actualizaciones». Avisan, pero nunca descargan ni instalan sin que se lo pidan. Las versiones de prueba se publican como previas (`tablet` y `beta`), aparte de la publicada. Cambia D049: la beta ya se actualiza | APPROVED |
 | D061 | Tablet 0.4.2: se iguala a la beta del PC 0.7.5 en cues por completar, protección al mantener presionado y conteo de saltos del arranque. La lectura de la tarjeta, la pantalla completa a pedido y el apagado de efectos quedan solo en el PC | APPROVED |
 | D062 | Para la 1.1, el PC envía a la tablet la hora que muestra (un cuadro más, D055) y las entregas de audio tarde | APPROVED |
-| D063 | La firma de la tablet se guarda cifrada en la publicación `tablet`. La clave es el secreto `CLAVE_FIRMA`, que crea el Product Owner en GitHub | IN_PROGRESS |
+| D063 | La firma de la tablet se guarda cifrada en la publicación `tablet`. La clave es el secreto `CLAVE_FIRMA`, que crea el Product Owner en GitHub | APPROVED |
