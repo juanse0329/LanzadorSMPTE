@@ -3,6 +3,9 @@
 // Entrega el SMPTE de C:\asiofalso\ltc.raw en la entrada 1 y anota lo que ve en C:\asiofalso\tarjeta.txt.
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
+#include <objbase.h>
+#include <unknwn.h>
+#include <mmsystem.h>
 #include <avrt.h>
 #include <cstdio>
 #include <cstring>
