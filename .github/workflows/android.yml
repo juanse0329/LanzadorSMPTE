@@ -24,8 +24,16 @@ jobs:
           [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
           for i in 1 2 3; do gradle -p android --console=plain :nucleo:test :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest && break; [ $i = 3 ] && exit 1; sleep 40; done
           cp android/app/build/outputs/apk/release/app-release.apk CueLine-tablet-demo.apk; ls -la *.apk
+      - name: Comprobar la firma
+        run: |
+          # con otra firma, las tablets que ya la tienen no podrían actualizar: es mejor parar aquí
+          h=$("$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs CueLine-tablet-demo.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          echo "Firma: $h"; [ "$h" = "$(cat android/firma.sha256)" ]
+          v=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' android/app/build.gradle.kts)
+          mkdir publicar; cp CueLine-tablet-demo.apk publicar/
+          jq -n --arg v "$v" --argjson c "$GITHUB_RUN_NUMBER" --argjson b "$(stat -c %s CueLine-tablet-demo.apk)" --arg h "$(sha256sum CueLine-tablet-demo.apk | cut -d' ' -f1)" '{version:$v,codigo:$c,bytes:$b,sha256:$h}' | tee publicar/tablet.json
       - uses: actions/upload-artifact@v4
-        with: { name: CueLine-tablet-demo, path: CueLine-tablet-demo.apk }
+        with: { name: CueLine-tablet-demo, path: publicar }
       - name: Permitir el emulador rápido
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -46,3 +54,21 @@ jobs:
         run: |
           # datos ficticios: se pueden revisar sin descargar nada
           for f in fotos/*.jpg CueLine-tablet-demo.apk; do [ -f "$f" ] && base64 -w 6000 "$f" | sed "s#^#IMG|$(basename "$f")|#"; done; true
+  publicar:
+    # Solo si pasó todo y la versión cambió. Va como versión previa: el programa de Windows no la ve.
+    needs: tablet
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: CueLine-tablet-demo, path: publicar }
+      - run: |
+          v=$(jq -r .version publicar/tablet.json)
+          ya=$(curl -sfL "https://github.com/$GH_REPO/releases/download/tablet/tablet.json" | jq -r .version || true)
+          if [ "$ya" = "$v" ]; then echo "$v ya está publicada"; exit 0; fi
+          nota="App de prueba para tablet Android, $v. Descarga el archivo .apk. Desde la 0.4 se actualiza sola desde la app."
+          gh release view tablet >/dev/null 2>&1 || gh release create tablet --prerelease --target "$GITHUB_SHA" --title "CueLine para tablet, $v" --notes "$nota"
+          gh release upload tablet publicar/CueLine-tablet-demo.apk --clobber
+          gh release upload tablet publicar/tablet.json --clobber
+          gh release edit tablet --prerelease --title "CueLine para tablet, $v" --notes "$nota"

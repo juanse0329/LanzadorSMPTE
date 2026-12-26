@@ -251,6 +251,7 @@ private fun Canciones(servidor: ServidorDemo, sesion: Sesion, e: Estado, avance:
 private fun BarraEscena(servidor: ServidorDemo, sesion: Sesion, e: Estado, alSalir: () -> Unit, alReiniciar: () -> Unit) {
     val capas = LocalCapas.current
     val ctx = LocalContext.current
+    val act = LocalActualizador.current
     val elegir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) try {
             val texto = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: throw Falla("No se pudo abrir el archivo.")
@@ -264,16 +265,25 @@ private fun BarraEscena(servidor: ServidorDemo, sesion: Sesion, e: Estado, alSal
         }
         if (e.show.sinGuardar) Boton("Guardar", estilo = Estilo.Aviso) { sesion.pedir(Orden.GuardarEscena) } else Texto("Guardado", 15, color = Tono.suave)
         Box(Modifier.weight(1f))
-        Boton(servidor.equipo.nombre) { menuDemo(capas, servidor, alSalir, alReiniciar) }
+        Boton(servidor.equipo.nombre) { menuDemo(capas, servidor, act, alSalir, alReiniciar) }
         Boton("+ Canción") { capas.abrir(560.dp) { EditorCancion(servidor, sesion, null) } }
     }
 }
 
-private fun menuDemo(capas: Capas, s: ServidorDemo, alSalir: () -> Unit, alReiniciar: () -> Unit) = capas.elegir("Modo demo ${BuildConfig.VERSION_NAME.removePrefix("demo ")}", listOf(
+private fun menuDemo(capas: Capas, s: ServidorDemo, act: Actualizador, alSalir: () -> Unit, alReiniciar: () -> Unit) = capas.elegir("Modo demo ${BuildConfig.VERSION_NAME.removePrefix("demo ")}", listOf(
     if (s.consolaEnviando) Opcion("Cortar el SMPTE de la consola", "Como si dejara de llegar por SoundGrid") { s.consola(false) }
     else Opcion("Que llegue SMPTE de la consola", "Finge la señal por SoundGrid, 5 segundos antes de la canción 1") { s.consola(true) },
     Opcion("Perder la conexión 6 segundos", "Para ver qué hace la tablet si se cae el wifi") { s.perderConexion() },
     Opcion("Cambiar de servidor", "Vuelve a la lista de equipos", hacer = alSalir),
+    Opcion(act.nueva?.let { "Actualizar a ${it.nombre}…" } ?: "Buscar actualizaciones…", "La app también las busca sola") {
+        if (act.nueva == null) act.buscar()
+        capas.abrir {
+            Titulo("Actualizaciones"); Espacio(8.dp)
+            Texto("Tienes la ${BuildConfig.VERSION_NAME}. Al actualizar se cierra la demo y se pierden sus cambios.", 15, color = Tono.suave, lineas = 3); Espacio(12.dp)
+            Actualizaciones(act); Espacio(10.dp)
+            Boton("Cerrar", Modifier.fillMaxWidth()) { capas.cerrar() }
+        }
+    },
     Opcion("Empezar la demo de nuevo", "Borra los cambios", peligro = true, hacer = alReiniciar),
 ))
 

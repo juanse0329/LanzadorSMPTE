@@ -63,7 +63,7 @@ fun Buscar(alEntrar: (Equipo) -> Unit) {
                 Texto(if (buscando) "Buscando CueLine en la red" else "Elige un servidor", 20, FontWeight.SemiBold)
             }
             Espacio(6.dp)
-            Texto("Versión de prueba: los equipos son inventados y no se usa la red", 15, color = Tono.ambar, lineas = 2, centro = true)
+            Texto("Versión de prueba: los equipos son inventados", 15, color = Tono.ambar, lineas = 2, centro = true)
             Espacio(20.dp)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Demo.equipos.take(vistos).forEach { e ->
@@ -86,6 +86,10 @@ fun Buscar(alEntrar: (Equipo) -> Unit) {
                 Boton("Buscar de nuevo") { vuelta++ }
                 Boton("Escribir la IP") { capas.abrir { PedirIp { ip -> capas.cerrar(); tocar(Equipo("PC en $ip", ip, 5210, "1.0 (demo)", true)) } } }
             }
+            Espacio(24.dp)
+            Texto("CueLine para tablet, ${BuildConfig.VERSION_NAME}", 14, color = Tono.suave)
+            Espacio(8.dp)
+            Actualizaciones()
         }
     }
 }
