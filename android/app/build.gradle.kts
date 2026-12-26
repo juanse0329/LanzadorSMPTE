@@ -17,13 +17,17 @@ android {
     sourceSets["main"].assets.srcDir("../../src/App/Recursos")
     sourceSets["androidTest"].assets.srcDir("../../tests")
     androidResources { noCompress += "cuadros" }
+    // La misma firma en cada compilación: con otra, Android no deja instalar una versión encima de la anterior.
+    // Se nombra el archivo porque Android busca el suyo en otra carpeta y, si no está, crea una firma nueva.
+    val firma = file(System.getProperty("user.home") + "/.android/debug.keystore")
+    if (firma.exists()) signingConfigs.create("fija") { storeFile = firma; storePassword = "android"; keyAlias = "androiddebugkey"; keyPassword = "android" }
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             // firma de pruebas: sirve para instalar a mano, no para publicar
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("fija") ?: signingConfigs.getByName("debug")
         }
     }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
