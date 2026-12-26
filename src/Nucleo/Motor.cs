@@ -21,6 +21,8 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
     public Action<string, bool>? AlTerminar { get; set; }
     /// <summary>Avisa que el reloj se detuvo.</summary>
     public Action? AlDetenerse { get; set; }
+    /// <summary>Explica un salto. Recibe si fue pequeño, porque uno grande suele ser un cambio de canción.</summary>
+    public Func<bool, string>? Causa { get; set; }
     public int Fps { get; set; } = 30;
     public bool Automatico { get; set; }
     public double Estable { get; set; } = 0.3;
@@ -112,12 +114,12 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
         anotar(Nivel.Aviso, "Se perdió la señal SMPTE. Los videos siguen como están.");
     }
 
-    private void Salto(Tc tc, double reloj)
+    private void Salto(Tc tc, double reloj, bool pequeno)
     {
         Saltos++;
         if (reloj - _ultimoAvisoSalto < 1) return;
         _ultimoAvisoSalto = reloj;
-        anotar(Nivel.Aviso, $"El SMPTE saltó de {Hora} a {tc}");
+        anotar(Nivel.Aviso, $"El SMPTE saltó de {Hora} a {tc}{Causa?.Invoke(pequeno)}");
     }
 
     public void Cuadro(Tc tc, double reloj, int fps)
@@ -129,11 +131,12 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
         if (_seguidos > 0 && paso > 0 && paso <= 4.5 / Fps)
         {
             _seguidos++;
-            if (paso > 1.5 / Fps && !(tc.F == 2 && tc.S == 0)) Salto(tc, reloj);   // 00:02 es normal en drop-frame
+            // 00:02 es normal en drop-frame. Antes de tener señal estable es el arranque de la canción, no un salto
+            if (paso > 1.5 / Fps && !(tc.F == 2 && tc.S == 0) && !SinSenal) Salto(tc, reloj, true);
         }
         else
         {
-            if (_seguidos > 0 && !SinSenal) Salto(tc, reloj);
+            if (_seguidos > 0 && !SinSenal) Salto(tc, reloj, paso is > 0 and < 1);
             _seguidos = 1;
         }
         (_previo, _previoReloj, Hora) = (t, reloj, tc);

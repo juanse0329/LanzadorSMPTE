@@ -185,7 +185,7 @@ public sealed class ServicioAudio : IDisposable
         if (salida is not null)
             Intentar(() => { if (salida.Api == Asio) AbrirAsio(null, salida); else AbrirSalidaWindows(salida); }, t => EstadoSalida = t, "la salida");
         if (EsInterna && _srSalida == 0)
-            _reloj = new RelojInterno(_control.Simulador, _control.Monitor.NuevaCola(48000));
+            _reloj = new RelojInterno(_control.Simulador, _control.Monitor.NuevaCola(48000, 100));
     }
 
     private bool Intentar(Action abrir, Action<string> estado, string que)
@@ -260,6 +260,7 @@ public sealed class ServicioAudio : IDisposable
             driver.Start();
             _abiertos.Add(new Cierre(() => { try { driver.Stop(); } finally { driver.ReleaseDriver(); } }));
             Abierta(entrada, salida, sr);
+            _control.Anotar(Nivel.Info, $"La tarjeta trabaja en bloques de {muestras} muestras ({muestras / sr * 1000:0.0} ms), con {cap.NbInputChannels} entradas y {cap.NbOutputChannels} salidas");
         }
         catch
         {
@@ -284,7 +285,7 @@ public sealed class ServicioAudio : IDisposable
             var f = cap.WaveFormat;
             if (c.Canal > f.Channels) { cap.Dispose(); throw new ArgumentException($"solo tiene {f.Channels} canales"); }
             if (f.BitsPerSample != 32) { cap.Dispose(); throw new NotSupportedException($"formato de {f.BitsPerSample} bits no admitido"); }
-            var cola = _control.Monitor.NuevaCola(f.SampleRate);
+            var cola = _control.Monitor.NuevaCola(f.SampleRate, 80);
             var bloque = new float[f.SampleRate];
             cap.DataAvailable += (_, e) =>
             {
@@ -316,7 +317,7 @@ public sealed class ServicioAudio : IDisposable
             var o = new WasapiOut(dev, AudioClientShareMode.Shared, true, ReservaMs);
             try
             {
-                o.Init(new Fuente(this, f, c.Canal - 1, EsInterna ? _control.Monitor.NuevaCola(f.SampleRate) : null));
+                o.Init(new Fuente(this, f, c.Canal - 1, EsInterna ? _control.Monitor.NuevaCola(f.SampleRate, ReservaMs) : null));
                 o.Play();
             }
             catch { o.Dispose(); throw; }

@@ -56,6 +56,7 @@ public partial class PanelEntrada : UserControl
         Dato("Midiendo hace", $"{e.Midiendo:hh\\:mm\\:ss}", false);
         Dato("Cortes de señal:", $"{e.Perdidas}", e.Perdidas > 0);
         Dato("Saltos de timecode:", $"{e.Saltos}", e.Saltos > 0);
+        Dato("Audio que llegó tarde:", e.Tardes == 0 ? "0" : $"{e.Tardes}, el mayor de {e.MayorTardanza:0} ms", e.Tardes > 0);
         Dato("Cortes en la salida del simulador:", $"{_audio.Huecos}", _audio.Huecos > 0);
     }
 

@@ -443,6 +443,60 @@ using (var falso = new ArenaFalso(puerto))
     Es(b[^20..].Max(Math.Abs) < 0.0001, "silencio");
 }
 
+// ---------- saltos: qué cuenta y por qué ----------
+{
+    var notas = new List<string>();
+    var m = new Motor(_ => { }, (_, t) => notas.Add(t)) { Causa = chico => chico ? ". causa" : "" };
+    double r = 0;
+    void Da(string tc) { r += 1.0 / 30; m.Cuadro(Tc.Parse(tc), r, 30); }
+    Da("01:00:00:00"); Da("01:00:00:01"); Da("01:00:00:03");
+    for (int i = 4; i < 25; i++) Da($"01:00:00:{i:00}");
+    Es(m.Saltos == 0 && !m.SinSenal && !notas.Exists(t => t.Contains("saltó")), "el arranque de una canción no cuenta como salto");
+    Da("01:00:00:26");
+    Es(m.Saltos == 1 && notas[^1].EndsWith("a 01:00:00:26. causa"), "un salto pequeño en marcha cuenta y dice la causa");
+    r += 0.1; Da("01:20:00:00"); r += 0.1;
+    Es(m.Saltos == 2, "un cambio de canción sigue contando");
+
+    for (int i = 1; i < 25; i++) Da($"01:20:00:{i:00}");
+    r += 0.1; for (int i = 0; i < 40; i++) Da($"01:30:{i / 30:00}:{i % 30:00}");
+    r += 0.1; Da("01:40:00:00");
+    Es(m.Saltos == 4 && notas[^1].EndsWith("a 01:40:00:00"), "un cambio de canción no busca culpables: " + notas[^1]);
+
+    long ms = Stopwatch.Frequency / 1000, t0 = 1000 * ms;
+    var q = new ColaAudio(48000);
+    foreach (int k in (int[])[0, 5, 10, 15, 21]) q.Llego(t0 + k * ms, 240);
+    Es(q.Tardes == 0, "entregas a tiempo");
+    q.Llego(t0 + 61 * ms, 240); q.Llego(t0 + 62 * ms, 240);
+    Es(q.Tardes == 1 && Math.Abs(q.MayorMs - 35) < 0.01 && q.UltimaTarde.Cuando == t0 + 61 * ms, "una entrega 35 ms tarde");
+    var w = new ColaAudio(48000, 80); w.Llego(t0, 480); w.Llego(t0 + 60 * ms, 480);
+    Es(w.Tardes == 0, "las tarjetas de Windows entregan por tandas");
+
+    Es((new EstadoSmpte(Tc.Parse("01:00:00:29"), false, 30, false, null, null, null, 0, 0, 0, default)).Reloj == Tc.Parse("01:00:01:00"), "el reloj muestra el cuadro que ya suena");
+
+    // de punta a punta: un audio cortado que llega puntual, y uno que llega tarde
+    var vistas = new List<string>();
+    using var mon = new Monitor(_ => { }, (_, t) => { lock (vistas) vistas.Add(t); });
+    var cola = mon.NuevaCola(48000, 60);
+    var g = new GeneradorLtc(48000, 30, Tc.Parse("01:00:00:00"));
+    var bloque = new float[480];
+    async Task Enviar(int n, int danado = -1, int espera = -1)
+    {
+        for (int i = 0; i < n; i++)
+        {
+            g.Escribir(bloque);
+            if (i == danado) Array.Clear(bloque);
+            if (i == espera) { for (int k = 0; k < 6; k++) g.Escribir(bloque); await Task.Delay(180); }
+            cola.Escribir(bloque);
+            await Task.Delay(8);
+        }
+    }
+    await Enviar(120); await Enviar(180, danado: 5);
+    bool puntual; lock (vistas) puntual = vistas.Exists(t => t.Contains("saltó") && t.Contains("ya venía cortado"));
+    await Enviar(60, espera: 5);
+    bool tarde; lock (vistas) tarde = vistas.Exists(t => t.Contains("saltó") && t.Contains("ms tarde"));
+    Es(puntual && tarde && mon.Estado().Tardes >= 1, "el registro distingue audio cortado de audio tarde: " + string.Join(" | ", vistas));
+}
+
 // ---------- resistencia: la causa de las caídas del prototipo ----------
 int segundos = args.Length > 0 ? int.Parse(args[0]) : 20;
 {
@@ -458,9 +512,11 @@ int segundos = args.Length > 0 ? int.Parse(args[0]) : 20;
     a.Conectar("127.0.0.1", puerto + 2);
     await Hasta(() => a.Conectado && !m.Estado().SinSenal);
     m.ReiniciarConteo();
+    var pausas0 = GC.GetTotalPauseDuration(); double mayorPausa = 0; var previa = pausas0;
     var t = Stopwatch.StartNew();
     double inicio = m.Estado().Hora!.Value.Segundos(30);
-    while (t.Elapsed.TotalSeconds < segundos) { await falso.Avisar(); await a.Actualizar(); await Task.Delay(100); }
+    while (t.Elapsed.TotalSeconds < segundos) { await falso.Avisar(); await a.Actualizar(); await Task.Delay(100); var ya = GC.GetTotalPauseDuration(); mayorPausa = Math.Max(mayorPausa, (ya - previa).TotalMilliseconds); previa = ya; }
+    Console.WriteLine($"Pausas de memoria: {(previa - pausas0).TotalMilliseconds:0} ms en total, hasta {mayorPausa:0.0} ms por lectura de Arena");
     var e = m.Estado();
     double real = t.Elapsed.TotalSeconds;      // una sola lectura, junto con la hora
     double avance = e.Hora!.Value.Segundos(30) - inicio;

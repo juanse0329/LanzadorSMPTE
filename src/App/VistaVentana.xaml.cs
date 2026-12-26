@@ -80,7 +80,7 @@ public partial class VistaVentana : Window
     {
         var e = _c.Monitor.Estado();
         _escenario.Actualizar(e);
-        Hora.Text = e.Hora?.ToString() ?? "--:--:--:--";
+        Hora.Text = e.Reloj?.ToString() ?? "--:--:--:--";
         Hora.Foreground = e.SinSenal ? B("Suave") : B("Bien");
         if (_armado != e.Automatico) { Efectos.Armar(Armar, e.Automatico, _armado is not null); _armado = e.Automatico; }
         var cancion = _c.Show.Canciones.Find(c => c.Id == _escenario.Foco);

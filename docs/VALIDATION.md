@@ -95,7 +95,17 @@ SoundGrid con LV1 Classic, canal 1, 48 kHz, Arena en el mismo PC. Casi todo en B
 - [x] Lee SMPTE de SoundGrid al mismo tiempo que Arena: 26 tramos, 59 minutos de señal en total, el más largo de casi 6 minutos.
 - [x] Reconoció todas las canciones (reporte del Product Owner).
 - [ ] **27 saltos de 1 o 2 cuadros con la señal en marcha**, uno cada 2 minutos en promedio. Causa sin confirmar.
-- [ ] **18 errores de red en la LV1 provenientes de este PC.** Sin confirmar si los causa CueLine: no hay medida sin ella.
+- [ ] **18 errores de red en la LV1 provenientes de este PC.** El Product Owner informa que con Arena sola no hay errores: CueLine es la principal sospechosa.
 - [ ] En pausa, CueLine muestra 3 cuadros menos que Arena. En simulación CueLine se queda siempre 1 cuadro atrás; el resto no se ha explicado.
-- [ ] Lanzamiento automático: estuvo en AUTOMÁTICO 7 minutos y en el registro no hay ningún lanzamiento. No cuenta como prueba.
+- [ ] Lanzamiento automático: estuvo en AUTOMÁTICO 7 minutos y en el registro no hay ningún lanzamiento. Las canciones no tenían cues, así que los lanzamientos con SoundGrid siguen sin probarse.
 - Otros 10 saltos ocurrieron en el primer instante de una canción, antes de tener señal estable, y 2 fueron cambios de canción.
+
+## CueLine Beta 0.7.4 (rama `renovacion-pc`)
+Audio y Arena simulados.
+- El registro distingue en pruebas un audio cortado que llega puntual de uno que llega tarde.
+- [ ] Comparación con la LV1: 20 minutos con Arena sola, 20 con CueLine y 20 con CueLine sin efectos.
+
+Hallazgos al revisar cómo se abre la tarjeta, sin corregir:
+- NAudio 2.2.1 pide al driver ASIO todos los canales de entrada y de salida, aunque CueLine usa uno de entrada. Los de salida nunca se escriben. Confirmado en su código; falta probar si causa los errores de la LV1.
+- Leer la composición de Arena detiene todo el programa unos milisegundos (hasta 21 ms en la simulación de 8 MB), también el hilo que atiende la tarjeta.
+- Un corte a mitad de cuadro puede dar una hora falsa por un instante. No lanza nada: se exigen 0,3 s de horas seguidas.

@@ -8,7 +8,7 @@
     <AssemblyName>LanzadorSMPTE</AssemblyName>
     <!-- La versión de prueba (-p:Beta=true) se instala al lado de la publicada, sin tocarla -->
     <Beta Condition="'$(Beta)' == ''">false</Beta>
-    <Version>0.7.3</Version>
+    <Version>0.7.4</Version>
     <StartupObject>LanzadorSmpte.App</StartupObject>
     <DefaultItemExcludes>$(DefaultItemExcludes);salida/**</DefaultItemExcludes>
     <AssemblyTitle>CueLine</AssemblyTitle>

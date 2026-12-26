@@ -70,7 +70,7 @@ public partial class EnVivo : UserControl
             Reposo.Visibility = c is null ? Visibility.Visible : Visibility.Collapsed;
             if (cambio) Acomodar();
         }
-        Hora.Text = e.Hora?.ToString() ?? "--:--:--:--";
+        Hora.Text = e.Reloj?.ToString() ?? "--:--:--:--";
         Hora.Opacity = e.SinSenal ? .55 : 1;
         MainWindow.PintarSenal(Senal, e, _c.Simulador.Encendido);
         Fallo.Text = _c.UltimoLanzamiento is { Bien: false } u ? $"Falló: {u.Nombre}" : "";

@@ -99,7 +99,7 @@ public partial class MainWindow : Window
         if (_escenario.Foco is not null) { _cues?.Cerrar(); _cues = null; }
         PanelEntrada.Pintar(e);
         PanelSimulador.Pintar();
-        Hora.Text = e.Hora?.ToString() ?? "--:--:--:--";
+        Hora.Text = e.Reloj?.ToString() ?? "--:--:--:--";
         Hora.Opacity = e.SinSenal ? .55 : 1;
         PintarSenal(Senal, e, sim);
         Ahora.Text = _c.Show.Canciones.FirstOrDefault(c => c.Id == _escenario.Foco)?.Nombre ?? (e.EnPausa ? "Reloj detenido" : "Fuera de las canciones");

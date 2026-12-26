@@ -52,7 +52,7 @@ public partial class Grabar : UserControl
         Nombre.Text = c.Nombre;
         Cuenta.Text = _nuevos.Count == 0 ? "Grabar cues" : _nuevos.Count == 1 ? "Grabar cues, 1 marcado" : $"Grabar cues, {_nuevos.Count} marcados";
         Reloj.Luz = MainWindow.Pincel(c.Color);
-        Hora.Text = e.Hora?.ToString() ?? "--:--:--:--";
+        Hora.Text = e.Reloj?.ToString() ?? "--:--:--:--";
         Hora.Opacity = e.SinSenal ? .55 : 1;
         bool sim = _c.Simulador.Encendido;
         MainWindow.PintarSenal(Senal, e, sim);

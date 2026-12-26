@@ -299,7 +299,7 @@ public partial class CueVentana : Hoja
     private void AlSubir(object s, RoutedEventArgs e) => Mover(-1);
     private void AlBajar(object s, RoutedEventArgs e) => Mover(1);
     private void AlQuitar(object s, RoutedEventArgs e) { if (Elegidos.SelectedIndex is >= 0 and var i) { if (ReferenceEquals(_elegidos[i], _editando)) Editando(null); _elegidos.RemoveAt(i); } }
-    private void AlUsarHora(object s, RoutedEventArgs e) { if (_c.Monitor.Estado().Hora is { } h) Completa.Text = h.ToString(); }
+    private void AlUsarHora(object s, RoutedEventArgs e) { if (_c.Monitor.Estado().Reloj is { } h) Completa.Text = h.ToString(); }
 
     private void AlGuardar(object s, RoutedEventArgs e)
     {

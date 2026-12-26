@@ -39,7 +39,7 @@ public partial class CancionVentana : Hoja
             try { Fin.Text = Tc.Parse(Inicio.Text).Mas(Tc.Parse(d), Fps).ToString(); } catch (FormatException) { }
     }
 
-    private void AlUsarHora(object s, RoutedEventArgs e) { if (_c.Monitor.Estado().Hora is { } h) Inicio.Text = h.ToString(); }
+    private void AlUsarHora(object s, RoutedEventArgs e) { if (_c.Monitor.Estado().Reloj is { } h) Inicio.Text = h.ToString(); }
 
     private void AlGuardar(object s, RoutedEventArgs e)
     {
