@@ -6,7 +6,8 @@
       <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
         <Button x:Name="BotonSimulador" Click="AlSimulador" VerticalAlignment="Stretch" Margin="0,0,12,0" Padding="18,0"/>
         <Button x:Name="Armar" Style="{StaticResource BotonArmar}" Click="AlArmar" Width="200" Margin="0,0,12,0"/>
-        <Button Content="Listo" Style="{StaticResource BotonMarcado}" Click="AlListo" VerticalAlignment="Stretch" Padding="24,0" ToolTip="Volver al panel (Esc)"/>
+        <Button x:Name="BotonDescartar" Content="Descartar" Click="AlDescartar" VerticalAlignment="Stretch" Padding="18,0" Margin="0,0,12,0" ToolTip="Salir y dejar la canción como estaba al entrar"/>
+        <Button Content="Listo" Style="{StaticResource BotonMarcado}" Click="AlListo" VerticalAlignment="Stretch" Padding="24,0" ToolTip="Conservar los cambios y volver al panel"/>
       </StackPanel>
       <StackPanel VerticalAlignment="Center" Margin="4,0,16,0">
         <TextBlock x:Name="Nombre" FontSize="29" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
@@ -22,7 +23,7 @@
       <local:Placa Padding="12,0">
         <Grid>
           <TextBlock x:Name="Vacio" FontSize="17" Foreground="{StaticResource Suave}" TextWrapping="Wrap" Margin="12,18"
-                     Text="Dale play a la canción y pulsa Marcar cue, o la barra espaciadora, en cada momento. Después eliges cada uno para ponerle nombre y acciones."/>
+                     Text="Dale play a la canción y pulsa Marcar cue, o la barra espaciadora, en cada momento. Después eliges cada uno para ponerle nombre y acciones, o lo arrastras en la línea para correrlo."/>
           <ScrollViewer x:Name="Rodillo" local:Deslizador.Suave="True" local:Deslizador.Borde="12">
             <ItemsControl x:Name="Marcados" Margin="0,12,10,12" Focusable="False">
               <ItemsControl.ItemTemplate>

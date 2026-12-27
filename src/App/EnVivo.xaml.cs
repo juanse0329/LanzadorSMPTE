@@ -27,6 +27,7 @@ public partial class EnVivo : UserControl
     private readonly DispatcherTimer _reloj = new(DispatcherPriority.Render) { Interval = TimeSpan.FromMilliseconds(33) };
     private readonly ObservableCollection<Fila> _filas = [];
     private Cancion? _cancion;
+    private bool _pintada;      // la primera vez se acomoda todo, aunque no suene nada
     private object? _huellaCues, _huellaReposo;
     private string? _cueVisto = "";
     private bool? _armado;
@@ -58,9 +59,10 @@ public partial class EnVivo : UserControl
         var e = _c.Monitor.Estado();
         _escenario.Actualizar(e);
         var c = _c.Show.Canciones.Find(x => x.Id == _escenario.Foco);
-        if (!ReferenceEquals(c, _cancion))
+        if (!_pintada || !ReferenceEquals(c, _cancion))
         {
-            bool cambio = (c is null) != (_cancion is null);
+            bool cambio = !_pintada || (c is null) != (_cancion is null);
+            _pintada = true;
             _cancion = c;
             Reloj.Luz = Marca.Background = c is null ? null : MainWindow.Pincel(c.Color);
             Marca.Visibility = c is null ? Visibility.Collapsed : Visibility.Visible;

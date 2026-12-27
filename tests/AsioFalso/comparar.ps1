@@ -16,8 +16,9 @@ $arena = Start-Process dotnet -ArgumentList $pruebas,"--servir-pesado","18190" -
 $falla = $false
 foreach ($anterior in "true","false") {
   $c = "$pwd\medir-$anterior"; mkdir $c -Force | Out-Null
-  [IO.File]::WriteAllText("$c\show.json", "{`"version`":2,`"arenaHost`":`"127.0.0.1`",`"arenaPuerto`":18190,`"todosLosCanales`":$anterior,`"entrada`":{`"api`":`"ASIO`",`"nombre`":`"Tarjeta de mentira`",`"canal`":1},`"salida`":{`"api`":`"ASIO`",`"nombre`":`"Tarjeta de mentira`",`"canal`":5},`"escenaActual`":`"e1`",`"escenas`":[{`"id`":`"e1`",`"nombre`":`"Prueba`"}],`"canciones`":[]}")
+  [IO.File]::WriteAllText("$c\show.json", "{`"version`":2,`"arenaHost`":`"127.0.0.1`",`"arenaPuerto`":18190,`"entrada`":{`"api`":`"ASIO`",`"nombre`":`"Tarjeta de mentira`",`"canal`":1},`"salida`":{`"api`":`"ASIO`",`"nombre`":`"Tarjeta de mentira`",`"canal`":5},`"escenaActual`":`"e1`",`"escenas`":[{`"id`":`"e1`",`"nombre`":`"Prueba`"}],`"canciones`":[]}")
   Remove-Item "$d\tarjeta.txt" -ErrorAction SilentlyContinue
+  $env:CUELINE_TODOS_LOS_CANALES = if ($anterior -eq "true") { "1" } else { "" }
   $p = Start-Process $exe -ArgumentList "--carpeta",$c,"--medir","45" -PassThru
   Start-Sleep 12
   $hijos = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" | Where-Object CommandLine -match "--lector").Count

@@ -14,7 +14,6 @@ public sealed record Show
     public Conexion? Entrada { get; init; }
     public Conexion? Salida { get; init; }
     /// <summary>Abre la tarjeta ASIO como hasta la 0.7.4: con todos sus canales y dentro del programa. Solo para comparar.</summary>
-    public bool TodosLosCanales { get; init; }
     public double SalidaDb { get; init; } = -12;
     public int EstableMs { get; init; } = 300;
     public double MaximoMinutos { get; init; } = 10;
@@ -202,18 +201,86 @@ public sealed class Control : IDisposable
         }
     }
 
+    // ---------- deshacer ----------
+    private sealed record Estado(string Que, List<Cancion> Canciones, long Paso);
+    private const int MaximoPasos = 100;
+    private readonly List<Estado> _deshacer = [], _rehacer = [];
+    private long _paso;
+    /// <summary>Número del último cambio hecho a mano en canciones o cues.</summary>
+    public long UltimoPaso { get { lock (_llave) return _paso; } }
+
+    /// <summary>Un cambio de la persona en canciones o cues. Se puede deshacer.</summary>
+    private void Editar(string que, Func<List<Cancion>, List<Cancion>> f)
+    {
+        lock (_llave)
+        {
+            var antes = Show.Canciones;
+            Cambiar(s => s with { Canciones = f(s.Canciones) });
+            if (Huella(antes) == Huella(Show.Canciones)) return;
+            _deshacer.Add(new(que, antes, ++_paso));
+            if (_deshacer.Count > MaximoPasos) _deshacer.RemoveAt(0);
+            _rehacer.Clear();
+        }
+    }
+
+    /// <summary>Deshace el último cambio, si es posterior al paso indicado. Solo edita: nunca lanza nada. Devuelve qué deshizo.</summary>
+    public string? Deshacer(long desde = 0) => Pasar(_deshacer, _rehacer, desde, "Deshecho");
+    public string? Rehacer(long desde = 0) => Pasar(_rehacer, _deshacer, desde, "Rehecho");
+
+    private string? Pasar(List<Estado> de, List<Estado> a, long desde, string como)
+    {
+        lock (_llave)
+        {
+            if (de.Count == 0 || de[^1].Paso <= desde) return null;
+            var x = de[^1];
+            de.RemoveAt(de.Count - 1);
+            a.Add(x with { Canciones = Show.Canciones });
+            Cambiar(s => s with { Canciones = x.Canciones });
+            if (Arena.Actual is { } comp) Aprender(comp);
+            Anotar(Nivel.Info, $"{como}: {x.Que}");
+            return x.Que;
+        }
+    }
+
+    /// <summary>Dice si una canción cambió desde esa copia. No cuenta lo que CueLine aprende sola de Arena.</summary>
+    public bool Cambio(Cancion antes)
+    {
+        static string H(Cancion c) => Huella([c with { Cues = [.. c.Cues.Select(q => q with { Targets = [.. q.Targets.Select(d => d with { Id = null, Capa = null, Otros = null })] })] }]);
+        return Show.Canciones.Find(c => c.Id == antes.Id) is not { } hoy || H(hoy) != H(antes);
+    }
+
+    /// <summary>Deja una canción como en esa copia.</summary>
+    public void Restaurar(Cancion antes, string que)
+    {
+        var suyos = antes.Cues.Select(q => q.Id).ToHashSet();
+        Editar(que, cs => [.. cs.Select(c => c.Id == antes.Id ? antes : c.Cues.Exists(q => suyos.Contains(q.Id)) ? c with { Cues = [.. c.Cues.Where(q => !suyos.Contains(q.Id))] } : c)]);
+        if (Arena.Actual is { } comp) Aprender(comp);
+    }
+
+    private string DeCancion(string id) => Show.Canciones.Find(c => c.Id == id)?.Nombre ?? "";
+    private static string DeCue(Cue? q) => q is null || q.Nombre == "" ? "cue" : $"cue «{q.Nombre}»";
+
     /// <summary>Anota dónde está cada elemento mientras se sabe con certeza, para seguirlo cuando lo muevan.</summary>
     private void Aprender(Composicion comp)
     {
         lock (_llave)
         {
             bool cambio = false;
-            Destino D(Destino d) { var n = Arena.Aprender(comp, d); cambio |= !ReferenceEquals(n, d); return n; }
+            var vistos = new Dictionary<Destino, Destino>(ReferenceEqualityComparer.Instance);
+            Destino D(Destino d)
+            {
+                if (vistos.TryGetValue(d, out var ya)) return ya;
+                var n = vistos[d] = Arena.Aprender(comp, d);
+                cambio |= !ReferenceEquals(n, d);
+                return n;
+            }
             List<Cancion> Todas(List<Cancion> cs) => [.. cs.Select(c => c with { Cues = [.. c.Cues.Select(q => q with { Targets = [.. q.Targets.Select(D)] })] })];
             var nuevas = Todas(Show.Canciones);
             // saber dónde está un video no es un cambio de la persona: se anota también en la escena guardada
             var guardadas = Todas(Escena.Canciones);
             int fps = Monitor.Con(m => m.Fps);
+            // al deshacer también hay que saber dónde está cada video ahora
+            if (cambio) foreach (var pila in new[] { _deshacer, _rehacer }) for (int i = 0; i < pila.Count; i++) pila[i] = pila[i] with { Canciones = Todas(pila[i].Canciones) };
             if (cambio || fps != Show.Fps) Cambiar(s => s with { Canciones = nuevas, Fps = fps,
                 Escenas = [.. s.Escenas.Select(e => e.Id == s.EscenaActual ? e with { Canciones = guardadas } : e)] });
         }
@@ -229,43 +296,72 @@ public sealed class Control : IDisposable
         {
             if (c.Activa && Show.Canciones.FirstOrDefault(x => x.Id != c.Id && x.Activa && Tc.Parse(x.Inicio) == Tc.Parse(c.Inicio)) is { } otra)
                 throw new FormatException($"«{otra.Nombre}» ya empieza a esa hora. Cambia la hora o desactiva una.");
-            Cambiar(s => s with { Canciones = [.. s.Canciones.Where(x => x.Id != c.Id), c] });
+            Editar($"{(Show.Canciones.Exists(x => x.Id == c.Id) ? "editar" : "agregar")} la canción «{c.Nombre}»", cs => [.. cs.Where(x => x.Id != c.Id), c]);
         }
     }
 
-    public void BorrarCancion(string id) => Cambiar(s => s with { Canciones = [.. s.Canciones.Where(c => c.Id != id)] });
+    public void BorrarCancion(string id) => Editar($"borrar la canción «{DeCancion(id)}»", cs => [.. cs.Where(c => c.Id != id)]);
 
     /// <summary>La copia queda desactivada, porque tiene la misma hora que la original.</summary>
     public void DuplicarCancion(string id)
     {
         var c = LaCancion(id);
-        Cambiar(s => s with { Canciones = [.. s.Canciones, c with { Id = Cue.Nuevo(), Nombre = c.Nombre + " (copia)", Activa = false,
-            Cues = [.. c.Cues.Select(q => q with { Id = Cue.Nuevo() })] }] });
+        Editar($"duplicar la canción «{c.Nombre}»", cs => [.. cs, c with { Id = Cue.Nuevo(), Nombre = c.Nombre + " (copia)", Activa = false,
+            Cues = [.. c.Cues.Select(q => q with { Id = Cue.Nuevo() })] }]);
     }
 
     public void Plegar(string id, bool si) => Cambiar(s => s with { Plegadas = [.. s.Plegadas!.Where(x => x != id), .. si ? new[] { id } : []] });
 
     /// <summary>Guarda un cue en una canción. Si estaba en otra, lo pasa.</summary>
-    public void GuardarCue(string cancion, Cue cue)
+    public void GuardarCue(string cancion, Cue cue, string? que = null)
     {
         lock (_llave)
         {
             if (Arena.Actual is { } comp) cue = cue with { Targets = [.. cue.Targets.Select(d => Arena.Aprender(comp, d))] };
             var c = LaCancion(cancion);
             Archivo.Revisar(c with { Cues = [cue] });
-            Cambiar(s => s with { Canciones = [.. s.Canciones.Select(x => x with
-                { Cues = [.. x.Cues.Where(q => q.Id != cue.Id), .. x.Id == cancion ? new[] { cue } : []] })] });
+            Editar(que ?? $"{(BuscarCue(cue.Id) is null ? "agregar" : "editar")} el {DeCue(cue)} de «{c.Nombre}»", cs => [.. cs.Select(x => x with
+                { Cues = [.. x.Cues.Where(q => q.Id != cue.Id), .. x.Id == cancion ? new[] { cue } : []] })]);
         }
     }
 
-    public void BorrarCue(string id) => Cambiar(s => s with { Canciones = [.. s.Canciones.Select(c => c with { Cues = [.. c.Cues.Where(q => q.Id != id)] })] });
+    public void BorrarCue(string id) => Editar($"borrar el {DeCue(BuscarCue(id))}", cs => [.. cs.Select(c => c with { Cues = [.. c.Cues.Where(q => q.Id != id)] })]);
+
+    /// <summary>Cambia la hora de un cue dentro de su canción.</summary>
+    public void MoverCue(string cancion, string id, Tc desfase)
+    {
+        lock (_llave)
+            if (LaCancion(cancion).Cues.Find(q => q.Id == id) is { } q)
+                GuardarCue(cancion, q with { Desfase = desfase.ToString() }, $"mover el {DeCue(q)}");
+    }
+
+    /// <summary>Dice si a esa distancia del inicio la canción todavía suena.</summary>
+    public bool Cabe(Cancion c, string desfase)
+    {
+        int fps = Monitor.Con(m => m.Fps);
+        double s = Tc.Parse(desfase).Segundos(fps);
+        if (!string.IsNullOrWhiteSpace(c.Duracion) && s >= Tc.Parse(c.Duracion).Segundos(fps)) return false;
+        return !(Monitor.Con(m => m.FinDe(c.Id)) - Tc.Parse(c.Inicio).Segundos(fps) <= s);
+    }
+
+    /// <summary>Copia un cue a otras canciones, a la misma distancia del inicio. Las copias quedan activas.</summary>
+    public void CopiarCue(Cue q, IReadOnlyCollection<string> canciones)
+    {
+        lock (_llave)
+        {
+            foreach (var id in canciones)
+                if (LaCancion(id) is var c && !Cabe(c, q.Desfase)) throw new FormatException($"«{c.Nombre}» termina antes de +{q.Desfase}: el cue no cabe.");
+            Editar($"copiar el {DeCue(q)}", cs => [.. cs.Select(c => canciones.Contains(c.Id) ? c with { Cues = [.. c.Cues, q with { Id = Cue.Nuevo(), Activo = true }] } : c)]);
+            Anotar(Nivel.Info, $"{char.ToUpper(DeCue(q)[0])}{DeCue(q)[1..]} copiado a {string.Join(", ", canciones.Select(DeCancion))}");
+        }
+    }
 
     public void AlternarCue(string cancion, string id)
     {
         lock (_llave)
             if (LaCancion(cancion).Cues.Find(q => q.Id == id) is { } q)
             {
-                Cambiar(s => s with { Canciones = [.. s.Canciones.Select(c => c with { Cues = [.. c.Cues.Select(x => x.Id == id ? x with { Activo = !x.Activo } : x)] })] });
+                Editar($"{(q.Activo ? "desactivar" : "activar")} el {DeCue(q)}", cs => [.. cs.Select(c => c with { Cues = [.. c.Cues.Select(x => x.Id == id ? x with { Activo = !x.Activo } : x)] })]);
                 Anotar(Nivel.Info, $"Cue «{(q.Nombre == "" ? LaCancion(cancion).Nombre : q.Nombre)}» {(q.Activo ? "desactivado" : "activado")}");
             }
     }
@@ -281,7 +377,7 @@ public sealed class Control : IDisposable
     }
 
     /// <summary>Vuelve a la escena como se guardó por última vez.</summary>
-    public void DescartarCambios() => Cambiar(s => s with { Canciones = s.Escenas.First(e => e.Id == s.EscenaActual).Canciones });
+    public void DescartarCambios() => Editar("volver a lo guardado", _ => Escena.Canciones);
 
     private string NombreLibre(string nombre, string? id = null)
     {
@@ -323,6 +419,7 @@ public sealed class Control : IDisposable
         _ = DevolverControles();
         _lanzar.Writer.TryWrite(new Olvido());
         Cambiar(s => s with { EscenaActual = e.Id, Canciones = e.Canciones });
+        _deshacer.Clear(); _rehacer.Clear();       // lo anterior era de otra escena
         Anotar(Nivel.Info, $"Escena en uso: {e.Nombre}");
         if (e.Deck is { } d) _lanzar.Writer.TryWrite(new Lanzamiento("Escena " + e.Nombre, [new Paso(d, "", 0)], "manual", false));
         else if (Arena.Actual is { } comp) Aprender(comp);
@@ -358,7 +455,7 @@ public sealed class Control : IDisposable
         }
     }
 
-    public void DuplicarCue(string cancion, Cue q) => GuardarCue(cancion, q with { Id = Cue.Nuevo(), Nombre = (q.Nombre == "" ? "Cue" : q.Nombre) + " (copia)", Activo = false });
+    public void DuplicarCue(string cancion, Cue q) => GuardarCue(cancion, q with { Id = Cue.Nuevo(), Nombre = (q.Nombre == "" ? "Cue" : q.Nombre) + " (copia)", Activo = false }, $"duplicar el {DeCue(q)}");
 
     /// <summary>Agrega las canciones de un archivo. No reemplaza las que ya existen a la misma hora.</summary>
     public (int Nuevas, int Omitidas) Importar(string ruta)
@@ -372,7 +469,7 @@ public sealed class Control : IDisposable
             foreach (var c in leidas)
                 if (horas.Add(Tc.Parse(c.Inicio)))
                     nuevas.Add(c with { Id = Cue.Nuevo(), Cues = [.. c.Cues.Select(q => q with { Id = Cue.Nuevo() })] });
-            if (nuevas.Count > 0) Cambiar(s => s with { Canciones = [.. s.Canciones, .. nuevas] });
+            if (nuevas.Count > 0) Editar("importar canciones", cs => [.. cs, .. nuevas]);
         }
         // las demás escenas del archivo se agregan completas
         var otras = archivo.Escenas.Where(e => e.Id != archivo.EscenaActual && !Show.Escenas.Exists(x => x.Id == e.Id || x.Nombre == e.Nombre)).ToList();

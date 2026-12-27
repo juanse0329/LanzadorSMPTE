@@ -16,6 +16,20 @@ public class Hoja : UserControl
     internal Ventanas.Capa? Suya;
     public void Close() => Suya?.Cerrar();
     protected void AlCancelar(object s, RoutedEventArgs e) => Close();
+    /// <summary>Teclas propias de esta ventana. Verdadero si la usó.</summary>
+    public virtual bool Tecla(KeyEventArgs e) => false;
+
+    /// <summary>1 si es deshacer, -1 si es rehacer y 0 si no es ninguna, o si es para el texto que se está escribiendo.</summary>
+    public static int Deshace(KeyEventArgs e)
+    {
+        int que = (Keyboard.Modifiers, e.Key) switch
+        {
+            (ModifierKeys.Control, Key.Z) => 1,
+            (ModifierKeys.Control, Key.Y) or (ModifierKeys.Control | ModifierKeys.Shift, Key.Z) => -1,
+            _ => 0
+        };
+        return que != 0 && Keyboard.FocusedElement is TextBox t && (que > 0 ? t.CanUndo : t.CanRedo) ? 0 : que;
+    }
 }
 
 /// <summary>
@@ -67,6 +81,7 @@ public sealed class Ventanas(Grid raiz)
     public bool Tecla(KeyEventArgs e)
     {
         if (_pila.LastOrDefault(c => !c.Cerrada) is not { } c) return false;
+        if (c.Hoja?.Tecla(e) == true) return true;
         if (e.Key == Key.Escape && !(Keyboard.FocusedElement is ComboBox { IsDropDownOpen: true } or ComboBoxItem)) { c.Cerrar(); return true; }
         if (e.Key == Key.Enter && Keyboard.FocusedElement is not (ButtonBase or ComboBox or ComboBoxItem or ListBoxItem) && c.Principal() is { IsEnabled: true } b)
         {
@@ -172,6 +187,7 @@ public sealed class Ventanas(Grid raiz)
         private readonly Rectangle _sombra = new() { Fill = new SolidColorBrush(Color.FromRgb(5, 9, 8)), Opacity = 0 };
         private bool _quitada, _abierta;
         public bool Grande { get; }
+        internal Hoja? Hoja => _contenido as Hoja;
         public bool Cerrada { get; private set; }
         /// <summary>Se cerró, por el camino que sea. Llega antes de la animación.</summary>
         public event Action? AlCerrar;

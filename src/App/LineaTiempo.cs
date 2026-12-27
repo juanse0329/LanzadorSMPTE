@@ -37,6 +37,13 @@ public sealed class LineaTiempo : FrameworkElement
     public HashSet<string> Fallas { get; set; } = [];
     /// <summary>Tocaron el nombre de un cue. Lleva el lugar donde está, dentro de este elemento.</summary>
     public event Action<Cue, Rect>? Elegido;
+    /// <summary>Arrastraron un cue hasta otra distancia del inicio, en cuadros. Solo si alguien lo escucha se puede arrastrar.</summary>
+    public event Action<Cue, long>? Movido;
+    private const double Umbral = 6;       // menos que eso es un toque
+    private (Cue Q, Rect R, double X)? _apoyado;
+    private double? _mueve;                // segundos donde va el cue que se arrastra
+    public bool Arrastrando => _mueve is not null;
+    public void Cancelar() { (_apoyado, _mueve) = (null, null); if (IsMouseCaptured) ReleaseMouseCapture(); InvalidateVisual(); }
 
     private FormattedText T(string t, double tam, Brush color, bool cifras = false) => new(t, Es, FlowDirection.LeftToRight,
         cifras ? _cifras ??= new((FontFamily)FindResource("Numeros"), FontStyles.Normal, FontWeights.SemiBold, FontStretches.Normal)
@@ -56,7 +63,8 @@ public sealed class LineaTiempo : FrameworkElement
         _fin = (fin ?? 0) - Tc.Parse(c.Inicio).Segundos(e.Fps);
         // sin hora final, la línea llega un poco después del último cue y crece de a medio minuto si la canción sigue
         double ultimo = _marcas.Length > 0 ? _marcas[^1].Seg : 0;
-        _largo = Math.Max(1, _conFin && _fin > 0 ? _fin : Math.Max(ultimo + 30, ((int)(Math.Max(va, 0) / 30) + 2) * 30));
+        // mientras se arrastra, la escala no cambia
+        if (_apoyado is null) _largo = Math.Max(1, _conFin && _fin > 0 ? _fin : Math.Max(ultimo + 30, ((int)(Math.Max(va, 0) / 30) + 2) * 30));
         (_va, _cue, _sigue) = (va, viva ? e.CueActual : null, viva ? e.Siguiente?.Id : null);
         InvalidateVisual();
     }
@@ -101,7 +109,14 @@ public sealed class LineaTiempo : FrameworkElement
             d.Pop();
             d.Pop();
         }
-        foreach (var k in _fichas)
+        var fichas = _fichas;
+        if (_mueve is { } va && _apoyado is { } ap)
+        {
+            // el que se arrastra va encima de los demás
+            fichas = [.. _fichas.Where(k => k.M.Q.Id != ap.Q.Id)];
+            if (_fichas.Find(k => k.M.Q.Id == ap.Q.Id) is { } mio) fichas.Add(mio with { M = mio.M with { Seg = va }, X = Math.Clamp(mio.X + (va - mio.M.Seg) / _largo * w, 0, Math.Max(0, w - mio.Ancho)) });
+        }
+        foreach (var k in fichas)
         {
             double fx = Math.Min(k.M.Seg / _largo * w, w - 4), desde = nombres > .3 && k.Carril >= 0 ? Math.Min(Paso * k.Carril + AltoFicha, y - 6) : y - 6;
             d.DrawRectangle(Tono(k.M), null, new Rect(fx, desde, 4, y + alto + 8 - desde));
@@ -115,7 +130,7 @@ public sealed class LineaTiempo : FrameworkElement
         {
             d.PushOpacity(nombres);
             double libre = 0;
-            foreach (var k in _fichas)
+            foreach (var k in fichas)
             {
                 if (k.Carril >= 0)
                 {
@@ -135,6 +150,13 @@ public sealed class LineaTiempo : FrameworkElement
             }
             d.Pop();
         }
+        if (_mueve is { } donde)
+        {
+            var t = T("+" + Tc.DeCuadros(Cuadros(donde), _fps), 20, Tinta, true);
+            double tx = Math.Clamp(donde / _largo * w - t.Width / 2 - 10, 0, Math.Max(0, w - t.Width - 20)), ty = y + (alto - t.Height - 10) / 2;
+            d.DrawRoundedRectangle(Sigue, null, new Rect(tx, ty, t.Width + 20, t.Height + 10), 8, 8);
+            d.DrawText(t, new Point(tx + 10, ty + 5));
+        }
         static string M(double s) => $"{(int)s / 60}:{(int)s % 60:00}";
         var izq = T(_va >= 0 ? $"Van {M(_va)}" : _marcas.Length == 1 ? "1 cue" : $"{_marcas.Length} cues", 15, Suave);
         d.DrawText(izq, new Point(0, h - izq.Height));
@@ -143,14 +165,44 @@ public sealed class LineaTiempo : FrameworkElement
         d.DrawText(der, new Point(w - der.Width, h - der.Height));
     }
 
-    protected override void OnMouseMove(MouseEventArgs e) => Cursor = _zonas.Exists(z => z.R.Contains(e.GetPosition(this))) ? Cursors.Hand : null;
+    /// <summary>Dónde está el nombre de un cue, si cabe en la línea.</summary>
+    internal Rect? Lugar(string cue) => _zonas.Find(z => z.Q.Id == cue) is { Q: not null } z ? z.R : null;
+
+    private long Cuadros(double seg) => (long)Math.Round(seg * _fps);
+
+    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+    {
+        var p = e.GetPosition(this);
+        int i = _zonas.FindLastIndex(z => z.R.Contains(p));
+        if (i < 0) return;
+        e.Handled = true;
+        _apoyado = (_zonas[i].Q, _zonas[i].R, p.X);
+        CaptureMouse();
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        var p = e.GetPosition(this);
+        if (_apoyado is not { } a) { Cursor = _zonas.Exists(z => z.R.Contains(p)) ? Cursors.Hand : null; return; }
+        double corrido = p.X - a.X;
+        if (Movido is null || _mueve is null && Math.Abs(corrido) < Umbral || ActualWidth < 60) return;
+        // entre el inicio y el último cuadro de la canción
+        double tope = _fin > 0 ? _fin - 1.0 / _fps : _largo;
+        _mueve = Math.Clamp(Tc.Parse(a.Q.Desfase).Segundos(_fps) + corrido / ActualWidth * _largo, 0, Math.Max(0, tope));
+        Cursor = Cursors.SizeWE;
+        InvalidateVisual();
+    }
 
     protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
     {
-        var p = e.GetPosition(this);
-        int i = _zonas.FindIndex(z => z.R.Contains(p));
-        if (i < 0) return;
+        if (_apoyado is not { } a) return;
         e.Handled = true;
-        Elegido?.Invoke(_zonas[i].Q, _zonas[i].R);
+        var hasta = _mueve;
+        bool encima = a.R.Contains(e.GetPosition(this));
+        Cancelar();
+        if (hasta is { } s) Movido?.Invoke(a.Q, Cuadros(s));
+        else if (encima) Elegido?.Invoke(a.Q, a.R);
     }
+
+    protected override void OnLostMouseCapture(MouseEventArgs e) { if (_apoyado is not null) Cancelar(); }
 }

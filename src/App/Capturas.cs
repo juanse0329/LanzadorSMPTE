@@ -126,6 +126,20 @@ internal static class Capturas
         try
         {
             await Task.Delay(3000);
+            void Tecla(byte t, bool ctrl = false)
+            {
+                SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(v).Handle);
+                if (ctrl) keybd_event(0x11, 0, 0, 0);
+                keybd_event(t, 0, 0, 0); keybd_event(t, 0, 2, 0);
+                if (ctrl) keybd_event(0x11, 0, 2, 0);
+            }
+            string Cues() => string.Join("|", c.Show.Canciones.OrderBy(x => x.Id).SelectMany(x => x.Cues.OrderBy(q => q.Id).Select(q => $"{x.Id} {q.Id} {q.Nombre} {q.Desfase} {q.Activo} {q.Targets.Count}")));
+            // En vivo recién abierta la app, sin que haya sonado nada: ya se ven las canciones
+            v.AbrirEnVivo();
+            await Task.Delay(900);
+            if (Buscar<System.Windows.Controls.ItemsControl>(v.Lienzo, x => x.Name == "Canciones" && x.IsVisible) is { } vacias && (vacias.Items.Count != 3 || vacias.ActualHeight < 40)) throw new InvalidOperationException("En vivo no muestra las canciones al abrir");
+            Foto(v, "vivo-al-abrir");
+            v.SalirDePagina();
             c.PonerAutomatico(true);
             audio.Reproducir(Tc.Parse("00:59:58:00"), 30);
             await Task.Delay(5000);
@@ -205,8 +219,55 @@ internal static class Capturas
             ed.Queda.SelectedIndex = 2;
             ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             if (!ed.Elegidos.Items[^1]!.ToString()!.Contains("al terminar")) throw new InvalidOperationException("No guardó cerrar al final: " + ed.Elegidos.Items[^1]);
+            // duplicar dos acciones a la vez, pasándolas a otro video
+            int van = ed.Elegidos.Items.Count;
+            ed.Elegidos.UnselectAll();
+            ed.Elegidos.SelectedItems.Add(ed.Elegidos.Items[van - 3]);
+            ed.Elegidos.SelectedItems.Add(ed.Elegidos.Items[van - 2]);
+            string dos = $"{ed.Elegidos.Items[van - 3]}|{ed.Elegidos.Items[van - 2]}";
+            Clic(ed.BotonDuplicar);
+            await Task.Delay(900);
+            var du = Buscar<DuplicarVentana>(v.Lienzo, _ => true);
+            // un video que no tiene ese control: lo dice y no duplica nada
+            du.Elementos.SelectedItem = du.Elementos.Items.Cast<Elemento>().First(x => x.Name == "Coro final");
+            Clic(du.BotonDuplicar);
+            await Task.Delay(600);
+            if (!du.Falla.Text.Contains("no tiene") || ed.Elegidos.Items.Count != van) throw new InvalidOperationException("No avisó que falta el control: " + du.Falla.Text);
+            du.Elementos.SelectedItem = du.Elementos.Items.Cast<Elemento>().First(x => x.Name == "Olas azules");
+            await Task.Delay(200);
+            Foto(v, "duplicar");
+            Clic(du.BotonDuplicar);
+            await Task.Delay(1200);
+            string quedo = $"{ed.Elegidos.Items[van - 1]}|{ed.Elegidos.Items[van]}";
+            c.Anotar(Nivel.Info, $"Duplicadas: {dos} → {quedo}");
+            if (ed.Elegidos.Items.Count != van + 2 || quedo.Split("Olas azules").Length != 3 || !quedo.Contains("lanzar por 30 s") || !quedo.Contains("80 %") || ed.Elegidos.SelectedItems.Count != 2) throw new InvalidOperationException("Duplicar acciones no funcionó: " + quedo);
+            Foto(v, "duplicadas");
+            ed.BotonEditar.Focus();
+            Tecla(0x5A, true);
+            await Task.Delay(400);
+            if (ed.Elegidos.Items.Count != van) throw new InvalidOperationException("Ctrl+Z no deshizo dentro del editor");
+            Tecla(0x59, true);
+            await Task.Delay(400);
+            if (ed.Elegidos.Items.Count != van + 2) throw new InvalidOperationException("Ctrl+Y no rehízo dentro del editor");
             ed.Tipo.SelectedIndex = 2;
             ed.Close();
+            await Task.Delay(500);
+            // copiar un cue a otra canción, y deshacerlo con el teclado
+            string cuesAntes = Cues();
+            var cop = new CopiarVentana(c, "a", c.BuscarCue("a2")!);
+            v.Ventanas.Abrir(cop, 460);
+            await Task.Delay(900);
+            var casilla = Buscar<System.Windows.Controls.CheckBox>(cop, x => (string)x.Tag == "c");
+            casilla.IsChecked = true;
+            Clic(casilla);
+            Foto(v, "copiar");
+            Clic(cop.BotonCopiar);
+            await Task.Delay(500);
+            if (c.Show.Canciones.First(x => x.Id == "c").Cues.Count(q => q.Nombre == "Coro" && q.Activo) != 1) throw new InvalidOperationException("No copió el cue a la otra canción");
+            Tecla(0x5A, true);
+            await Task.Delay(400);
+            if (Cues() != cuesAntes) throw new InvalidOperationException("Ctrl+Z no deshizo la copia");
+            c.Anotar(Nivel.Info, "Copiar entre canciones, duplicar acciones y Ctrl+Z: bien");
             await Task.Delay(500);
             v.Ventanas.Usado(Boton("+ Canción"));
             var can = new CancionVentana(c, c.Show.Canciones[0]);
@@ -321,6 +382,7 @@ internal static class Capturas
             if (vivo.Pliegue > .01) throw new InvalidOperationException($"La línea no volvió: {vivo.Pliegue}");
             v.SalirDePagina();
             // grabar cues en la canción 2, con el simulador
+            string alEntrar = Cues();
             v.AbrirGrabar("b");
             var gr = (Grabar)v.Pagina!;
             await Task.Delay(300);
@@ -345,7 +407,49 @@ internal static class Capturas
             Clic(Boton("Guardar"));
             await Task.Delay(400);
             if (c.BuscarCue(marca.Id)!.Desfase == marca.Desfase) throw new InvalidOperationException("Ajustar no movió el cue un cuadro");
-            v.SalirDePagina();
+            // arrastrar un cue en la línea, con el mouse de verdad
+            await Task.Delay(300);
+            var arrastra = c.Show.Canciones.First(x => x.Id == "b").Cues.First(q => q.Pendiente && gr.Linea.Lugar(q.Id) is not null);
+            var lugar = gr.Linea.Lugar(arrastra.Id)!.Value;
+            var aqui = gr.Linea.PointToScreen(new Point(lugar.X + lugar.Width / 2, lugar.Y + lugar.Height / 2));
+            SetForegroundWindow(new System.Windows.Interop.WindowInteropHelper(v).Handle);
+            async Task Llevar(int cuanto, bool soltar = true)
+            {
+                SetCursorPos((int)aqui.X, (int)aqui.Y); await Task.Delay(200);
+                mouse_event(2, 0, 0, 0, 0); await Task.Delay(100);
+                for (int i = 1; i <= 8; i++) { SetCursorPos((int)aqui.X + cuanto * i / 8, (int)aqui.Y); await Task.Delay(40); }
+                if (cuanto > 50) Foto(v, "arrastrar");
+                if (!soltar) { Tecla(0x1B); await Task.Delay(150); }
+                mouse_event(4, 0, 0, 0, 0); await Task.Delay(400);
+            }
+            await Llevar(2);
+            if (!v.Ventanas.Hay) throw new InvalidOperationException("Un toque en el nombre no abrió su ajuste");
+            Tecla(0x1B); await Task.Delay(600);
+            await Llevar(120, false);
+            if (v.Pagina is not Grabar || v.Ventanas.Hay || c.BuscarCue(arrastra.Id)!.Desfase != arrastra.Desfase) throw new InvalidOperationException("Esc no canceló el arrastre");
+            await Llevar(120);
+            string corrido = c.BuscarCue(arrastra.Id)!.Desfase;
+            c.Anotar(Nivel.Info, $"Arrastrado de +{arrastra.Desfase} a +{corrido}");
+            if (Tc.Parse(corrido).Segundos(30) <= Tc.Parse(arrastra.Desfase).Segundos(30)) throw new InvalidOperationException("Arrastrar no corrió el cue");
+            Tecla(0x5A, true); await Task.Delay(400);
+            if (c.BuscarCue(arrastra.Id)!.Desfase != arrastra.Desfase) throw new InvalidOperationException("Ctrl+Z no devolvió el cue arrastrado");
+            // deshacer desde la grabación no toca lo de antes de entrar
+            for (int i = 0; i < 12; i++) { Tecla(0x5A, true); await Task.Delay(80); }
+            await Task.Delay(300);
+            if (Cues() != alEntrar || gr.Van != 0) throw new InvalidOperationException("Deshacer en la grabación pasó de donde debía");
+            gr.Marcar(); await Task.Delay(400);
+            // Esc con cambios pregunta; seguir grabando no sale
+            _ = v.Dispatcher.BeginInvoke(() => Tecla(0x1B));
+            await Task.Delay(900);
+            Foto(v, "salir-de-grabar");
+            Clic(Boton("Seguir grabando")); await Task.Delay(500);
+            if (v.Pagina is not Grabar || Cues() == alEntrar) throw new InvalidOperationException("Seguir grabando no conservó la grabación");
+            _ = v.Dispatcher.BeginInvoke(() => Clic(gr.BotonDescartar));
+            await Task.Delay(900);
+            Clic(Buscar<System.Windows.Controls.Button>(v.Lienzo, b => b.IsVisible && b != gr.BotonDescartar && b.Content as string == "Descartar"));
+            await Task.Delay(600);
+            if (v.Pagina is not null || Cues() != alEntrar) throw new InvalidOperationException("Descartar no dejó la canción como estaba");
+            c.Anotar(Nivel.Info, "Grabación: arrastrar, deshacer y descartar, bien");
             // sin efectos la app queda plana
             v.ConEfectos.IsChecked = false;
             Clic(v.ConEfectos);

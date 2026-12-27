@@ -8,8 +8,10 @@ namespace LanzadorSmpte;
 
 public partial class CueVentana : Hoja
 {
-    private sealed record Elegido(Destino D)
+    // clase y no registro: dos acciones iguales siguen siendo dos renglones distintos
+    private sealed class Elegido(Destino d)
     {
+        public Destino D { get; } = d;
         public override string ToString() => MainWindow.Frase(D, D.Name);
     }
     public sealed record Opcion(string Texto, string Ahora, Destino? Accion, Parametro? P)
@@ -29,6 +31,7 @@ public partial class CueVentana : Hoja
     /// <summary>Lo que debe quedar elegido cuando lleguen los controles de otro elemento.</summary>
     private sealed record Quiere(string? Ruta, string Control, string Accion, string? Cue, string Valor, string Tiempo, int Queda, string Cuantos, string Regreso);
     private readonly ObservableCollection<Elegido> _elegidos;
+    private readonly List<Elegido[]> _deshacer = [], _rehacer = [];
 
     public CueVentana(Control control, string cancion, Cue? cue)
     {
@@ -260,8 +263,10 @@ public partial class CueVentana : Hoja
     private void Poner(Destino d)
     {
         var nuevo = new Elegido(d);
+        Recordar();
         if (_editando is { } x && Lugar(x) is >= 0 and var i) _elegidos[i] = nuevo; else _elegidos.Add(nuevo);
         Editando(null);
+        Elegidos.UnselectAll();
         Elegidos.SelectedItem = nuevo;
         Elegidos.ScrollIntoView(nuevo);
     }
@@ -279,7 +284,8 @@ public partial class CueVentana : Hoja
 
     private void AlEditar(object s, RoutedEventArgs e)
     {
-        if (Elegidos.SelectedItem is Elegido x) _ = Editar(x);
+        if (Elegidos.SelectedItems.Count > 1) Falla.Text = "Elige una sola acción para editarla.";
+        else if (Elegidos.SelectedItem is Elegido x) _ = Editar(x);
         else Falla.Text = "Elige primero una acción de la lista.";
     }
 
@@ -310,14 +316,78 @@ public partial class CueVentana : Hoja
     }
 
     private void AlProbar(object s, RoutedEventArgs e) => Hacer(_c.Probar);
+    /// <summary>Lo elegido en la lista, en el orden del cue.</summary>
+    private List<int> Marcadas() => [.. Elegidos.SelectedItems.Cast<Elegido>().Select(_elegidos.IndexOf).Order()];
+
     private void Mover(int paso)
     {
-        int i = Elegidos.SelectedIndex;
-        if (i >= 0 && i + paso >= 0 && i + paso < _elegidos.Count) _elegidos.Move(i, i + paso);
+        var son = Marcadas();
+        if (son.Count == 0 || son[0] + paso < 0 || son[^1] + paso >= _elegidos.Count) return;
+        Recordar();
+        foreach (int i in paso < 0 ? son : son.AsEnumerable().Reverse()) _elegidos.Move(i, i + paso);
+        Marcar(son.Select(i => _elegidos[i + paso]));
     }
+
+    private void Marcar(IEnumerable<Elegido> cuales)
+    {
+        var lista = cuales.ToArray();
+        Elegidos.UnselectAll();
+        foreach (var x in lista) Elegidos.SelectedItems.Add(x);
+        if (lista.Length > 0) Elegidos.ScrollIntoView(lista[^1]);
+    }
+
     private void AlSubir(object s, RoutedEventArgs e) => Mover(-1);
     private void AlBajar(object s, RoutedEventArgs e) => Mover(1);
-    private void AlQuitar(object s, RoutedEventArgs e) { if (Elegidos.SelectedIndex is >= 0 and var i) { if (ReferenceEquals(_elegidos[i], _editando)) Editando(null); _elegidos.RemoveAt(i); } }
+
+    private void AlQuitar(object s, RoutedEventArgs e)
+    {
+        var son = Marcadas();
+        if (son.Count == 0) return;
+        Recordar();
+        foreach (int i in son.AsEnumerable().Reverse()) { if (ReferenceEquals(_elegidos[i], _editando)) Editando(null); _elegidos.RemoveAt(i); }
+    }
+
+    /// <summary>Copia lo elegido debajo. Si todo es del mismo tipo, pregunta una sola vez dónde aplicar las copias.</summary>
+    private void AlDuplicar(object s, RoutedEventArgs e)
+    {
+        var son = Marcadas().Select(i => _elegidos[i]).ToList();
+        if (son.Count == 0) { Falla.Text = "Elige primero una o varias acciones de la lista."; return; }
+        Falla.Text = "";
+        void Copiar(List<Destino> copias)
+        {
+            var ultima = son.Select(_elegidos.IndexOf).Max();      // -1 si las quitaron mientras tanto
+            Recordar();
+            var nuevas = copias.ConvertAll(d => new Elegido(d));
+            for (int i = 0; i < nuevas.Count; i++) _elegidos.Insert(ultima < 0 ? _elegidos.Count : ultima + 1 + i, nuevas[i]);
+            Marcar(nuevas);
+        }
+        var acciones = son.ConvertAll(x => x.D);
+        if (acciones[0].Kind is "app" or "composition" || acciones.Exists(d => d.Kind != acciones[0].Kind)) Copiar(acciones);
+        else ((MainWindow)Window.GetWindow(this)).Ventanas.Abrir(new DuplicarVentana(_c, acciones, Copiar), 480);
+    }
+
+    // ---------- deshacer dentro del editor ----------
+    private void Recordar() { _deshacer.Add([.. _elegidos]); _rehacer.Clear(); }
+
+    private void Pasar(List<Elegido[]> de, List<Elegido[]> a)
+    {
+        if (de.Count == 0) return;
+        a.Add([.. _elegidos]);
+        var x = de[^1];
+        de.RemoveAt(de.Count - 1);
+        Editando(null);
+        Falla.Text = "";
+        _elegidos.Clear();
+        foreach (var k in x) _elegidos.Add(k);
+    }
+
+    public override bool Tecla(System.Windows.Input.KeyEventArgs e)
+    {
+        int que = Deshace(e);
+        if (que != 0) Pasar(que > 0 ? _deshacer : _rehacer, que > 0 ? _rehacer : _deshacer);
+        return que != 0;
+    }
+
     private void AlUsarHora(object s, RoutedEventArgs e) { if (_c.Monitor.Estado().Reloj is { } h) Completa.Text = h.ToString(); }
 
     private void AlGuardar(object s, RoutedEventArgs e)

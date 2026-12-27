@@ -67,11 +67,12 @@
       <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button x:Name="BotonEditar" Content="Editar" Click="AlEditar" FontWeight="SemiBold"/><Button Content="Subir" Click="AlSubir" Margin="6,0,0,0"/>
-          <Button Content="Bajar" Click="AlBajar" Margin="6,0,0,0"/><Button Content="Quitar" Click="AlQuitar" Margin="6,0,0,0"/>
+          <Button Content="Bajar" Click="AlBajar" Margin="6,0,0,0"/><Button Content="Duplicar" x:Name="BotonDuplicar" Click="AlDuplicar" Margin="6,0,0,0" ToolTip="Copia lo elegido y pregunta dónde aplicarlo"/>
+          <Button Content="Quitar" Click="AlQuitar" Margin="6,0,0,0"/>
         </StackPanel>
         <TextBlock Text="Este cue hace, en orden" Style="{StaticResource Titulo}"/>
       </DockPanel>
-      <ListBox x:Name="Elegidos" MouseDoubleClick="AlEditar" AutomationProperties.Name="Este cue hace"/>
+      <ListBox x:Name="Elegidos" SelectionMode="Extended" ToolTip="Con Ctrl o Shift eliges varias" MouseDoubleClick="AlEditar" AutomationProperties.Name="Este cue hace"/>
     </DockPanel>
     <DockPanel Grid.Row="5" Margin="0,14,0,0">
       <Button DockPanel.Dock="Left" Content="Usar timecode actual" Click="AlUsarHora"/>

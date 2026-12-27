@@ -42,6 +42,19 @@ Si mueves el inicio de una canción, sus cues se mueven con ella. La hora SMPTE 
 
 Para cambiar una acción, elígela en la lista, pulsa **Editar**, haz el cambio y pulsa **Guardar cambio**. Si eliges otro video, capa o grupo, conserva lo que hacía la acción.
 
+Para repetir acciones en otro video, elígelas en la lista (con Ctrl o Shift, varias) y pulsa **Duplicar**. Escoges el video una sola vez y todas las copias quedan en él, con los mismos valores y tiempos.
+
+Para llevar un cue a otras canciones, abre su menú y elige **Copiar a otra canción…**. Queda a la misma distancia del inicio.
+
+### Deshacer
+
+**Ctrl+Z** deshace el último cambio en canciones y cues, y **Ctrl+Y** lo rehace. En el editor de un cue, deshace los cambios de su lista de acciones. No deshace lo que ya pasó en Arena y nunca lanza nada. Se olvida al cambiar de escena o cerrar CueLine.
+
+### Grabar cues
+
+- Arrastra el nombre de un cue en la línea para correrlo. Con un toque abres su ajuste, cuadro a cuadro.
+- **Listo** conserva lo grabado. **Descartar** deja la canción como estaba al entrar. **Esc** pregunta, si hubo cambios.
+
 ### Opciones útiles
 
 - **Queda activa:** cuánto dura la acción. Aparece al lanzar un video o al cambiar un control.

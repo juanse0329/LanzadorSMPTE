@@ -268,7 +268,8 @@ public partial class MainWindow : Window
         if (_finIntro is not null) { CerrarIntro(); e.Handled = true; }
         else if (Ventanas.Hay) e.Handled = Ventanas.Tecla(e);
         else if (_pagina is Grabar g && g.Tecla(e)) e.Handled = true;
-        else if (e.Key == System.Windows.Input.Key.Escape && _pagina is not null) { SalirDePagina(); e.Handled = true; }
+        else if (e.Key == System.Windows.Input.Key.Escape && _pagina is not null) { if (_pagina is Grabar q) q.Salir(); else SalirDePagina(); e.Handled = true; }
+        else if (_pagina is null && Hoja.Deshace(e) is not 0 and var d) { if (d > 0) _c.Deshacer(); else _c.Rehacer(); e.Handled = true; }
         else if (e.Key == System.Windows.Input.Key.F11) { if (_pagina is not null) PantallaCompleta(!EnPantallaCompleta); e.Handled = true; }
         else if (e.Key == System.Windows.Input.Key.S && System.Windows.Input.Keyboard.Modifiers == System.Windows.Input.ModifierKeys.Control)
         {
@@ -503,6 +504,7 @@ public partial class MainWindow : Window
         Menu(s, f.Nombre, ("Editar cue…", () => Editar(f.Cancion, f.Cue)),
             (f.Cue.Activo ? "Desactivar" : "Activar", () => _c.AlternarCue(f.Cancion, f.Cue.Id)),
             ("Duplicar", () => _c.DuplicarCue(f.Cancion, f.Cue)),
+            ("Copiar a otra canción…", () => Ventanas.Abrir(new CopiarVentana(_c, f.Cancion, f.Cue), 460)),
             ("Borrar", () => { if (Confirmar($"¿Borrar el cue «{f.Nombre}»?", "Se quita de la canción. Queda sin guardar hasta que guardes la escena.", "Borrar")) _c.BorrarCue(f.Cue.Id); }));
     }
 

@@ -68,3 +68,7 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D063 | Cada acción de video o control dice cuánto queda activa: hasta que otra la cambie, durante unos segundos o hasta el final de la canción. Al cumplirse, el video en piano se suelta, el normal se quita y el control vuelve al valor que tenía, de golpe o en unos segundos. Los segundos los cuenta el SMPTE; a mano, el computador | APPROVED |
 | D064 | Lo que ya está activo por un tiempo se suelta también en BLOQUEADO. Los cues existentes quedan igual | APPROVED |
 | D065 | No se avisa de canciones sin cue al pasar a AUTOMÁTICO | APPROVED |
+| D066 | Ctrl+Z y Ctrl+Y deshacen y rehacen los últimos 100 cambios de canciones y cues, y las acciones dentro del editor. Solo editan: nunca lanzan. Se olvidan al cambiar de escena o cerrar | APPROVED |
+| D067 | Se puede salir de la grabación descartando: la canción queda como al entrar. Con Esc, si hubo cambios, pregunta. Los cues se corren arrastrándolos en la línea | APPROVED |
+| D068 | Un cue se copia a una o varias canciones y queda activo. Las acciones se duplican por grupo y se pasan a otro video de una vez; si le falta ese control, avisa y no duplica | APPROVED |
+| D069 | El modo anterior de la tarjeta sale de la app. Queda solo para las pruebas automáticas. Cambia D057 | APPROVED |

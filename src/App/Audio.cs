@@ -221,11 +221,14 @@ public sealed class ServicioAudio : IDisposable
             }
         }
         if (entrada is not null)
-            Intentar(() => { if (entrada.Api != Asio) AbrirEntradaWindows(entrada); else if (_control.Show.TodosLosCanales) AbrirAsio(entrada, null); else AbrirLector(entrada); }, t => EstadoEntrada = t, "la entrada");
+            Intentar(() => { if (entrada.Api != Asio) AbrirEntradaWindows(entrada); else if (ParaComparar) AbrirAsio(entrada, null); else AbrirLector(entrada); }, t => EstadoEntrada = t, "la entrada");
         if (salida is not null) AbrirSalida(salida);
         if (EsInterna && _srSalida == 0)
             _reloj = new RelojInterno(_control.Simulador, _control.Monitor.NuevaCola(48000, 100));
     }
+
+    /// <summary>Solo para las pruebas: abre todos los canales, como hasta la 0.7.4, para medir la diferencia.</summary>
+    private static readonly bool ParaComparar = Environment.GetEnvironmentVariable("CUELINE_TODOS_LOS_CANALES") == "1";
 
     private void AbrirSalida(Conexion salida) =>
         Intentar(() => { if (salida.Api == Asio) AbrirAsio(null, salida); else AbrirSalidaWindows(salida); }, t => EstadoSalida = t, "la salida");

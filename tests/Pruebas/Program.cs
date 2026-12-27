@@ -7,7 +7,7 @@ if (args is ["--servir", var pto])     // Arena simulado para las capturas de pa
 {
     using var f = new ArenaFalso(int.Parse(pto));
     string[] nombres = ["Intro", "Olas azules", "Ciudad de noche", "Luces rojas", "Coro final"];
-    for (int l = 0; l < 4; l++) f.Capas.Add([.. nombres.Select((n, i) => new ArenaFalso.Clip { Pars = ArenaFalso.Video(), Id = 1000 + l * 100 + i, Nombre = l == 0 ? n : $"{n} capa {l + 1}" })]);
+    for (int l = 0; l < 4; l++) f.Capas.Add([.. nombres.Select((n, i) => new ArenaFalso.Clip { Pars = l == 0 && i == 4 ? [] : ArenaFalso.Video(), Id = 1000 + l * 100 + i, Nombre = l == 0 ? n : $"{n} capa {l + 1}" })]);
     f.Columnas.AddRange(nombres.Select((n, i) => new ArenaFalso.Clip { Id = 10 + i, Nombre = n }));
     f.ColumnasGrupo.AddRange(nombres.Select((n, i) => new ArenaFalso.Clip { Id = 50 + i, Nombre = n }));
     await Task.Delay(Timeout.Infinite);
@@ -342,6 +342,40 @@ using (var falso = new ArenaFalso(puerto))
     c.DescartarCambios(); Es(!c.SinGuardar && c.Show.Canciones.Count == 2, "descartar");
     c.DuplicarCancion(ca.Id); Es(c.Show.Canciones.Count == 3 && c.Show.Canciones[^1] is { Activa: false, Cues.Count: 2 }, "duplica desactivada");
 
+    // ---------- deshacer, copiar entre canciones y descartar lo grabado ----------
+    string Todo() => string.Join("|", c.Show.Canciones.OrderBy(x => x.Id).Select(x => $"{x.Id} {x.Nombre} {x.Activa}: " + string.Join(";", x.Cues.OrderBy(q => q.Id).Select(q => $"{q.Id} {q.Nombre} {q.Desfase} {q.Activo} {q.Targets.Count}"))));
+    {
+        string t0 = Todo(); long p0 = c.UltimoPaso;
+        c.BorrarCue("c1"); string t1 = Todo(); c.BorrarCancion(cb.Id); string t2 = Todo();
+        Es(c.Deshacer()!.StartsWith("borrar la canción") && Todo() == t1 && c.Deshacer()!.StartsWith("borrar el cue") && Todo() == t0, "deshace en orden");
+        Es(c.Rehacer() is not null && Todo() == t1 && c.Rehacer() is not null && Todo() == t2 && c.Rehacer() is null, "rehace en orden");
+        c.Deshacer(); c.Deshacer(); Es(Todo() == t0, "vuelve a como estaba");
+        c.AlternarCue(ca.Id, "c1"); Es(c.Rehacer() is null, "un cambio nuevo olvida lo que se podía rehacer"); c.Deshacer();
+        long p1 = c.UltimoPaso; c.AlternarCue(ca.Id, "c1"); Es(c.Deshacer(p1) is not null && c.Deshacer(p1) is null && Todo() == t0, "no deshace lo anterior al paso indicado");
+        c.GuardarCue(ca.Id, c.BuscarCue("c1")!); Es(c.UltimoPaso == p1 + 1, "guardar sin cambiar nada no cuenta");
+        await c.Arena.Actualizar(); c.Plegar(ca.Id, true); c.Plegar(ca.Id, false); Es(c.UltimoPaso == p1 + 1, "plegar o aprender de Arena no se deshace");
+        // el video se movió después del cambio: al deshacer se sigue encontrando
+        c.BorrarCue("c1"); long idIntro; lock (falso.Ordenes) { var k = falso.Capas.SelectMany(x => x).First(x => x.Nombre == "Intro"); idIntro = k.Id; k.Id = 7711; }
+        await c.Arena.Actualizar(); c.Deshacer(); Es(c.BuscarCue("c1")!.Targets[0].Id == 7711, "al deshacer sigue al video que se movió");
+        lock (falso.Ordenes) falso.Capas.SelectMany(x => x).First(x => x.Id == 7711).Id = idIntro; await c.Arena.Actualizar();
+
+        c.MoverCue(ca.Id, "c1", Tc.Parse("00:00:12:05")); Es(c.BuscarCue("c1")!.Desfase == "00:00:12:05" && c.Deshacer()!.StartsWith("mover") && Todo() == t0, "mueve un cue y se deshace");
+        var fuente = c.BuscarCue("c1")!; c.AlternarCue(ca.Id, "c1");
+        c.CopiarCue(c.BuscarCue("c1")!, [cb.Id]);
+        var copia = c.Show.Canciones.First(x => x.Id == cb.Id).Cues.Last();
+        Es(copia.Id != "c1" && copia is { Activo: true, Desfase: "00:00:10" } && copia.Targets.SequenceEqual(fuente.Targets) && c.BuscarCue("c1") is not null, "copia un cue a otra canción, activo y a la misma distancia");
+        c.Deshacer(); c.Deshacer(); Es(Todo() == t0, "copiar se deshace de una vez");
+        Es(!c.Cabe(ca, "00:03:00:00") && c.Cabe(ca, "00:02:59:29") && Lanza<FormatException>(() => c.CopiarCue(fuente with { Desfase = "00:03:30:00" }, [cb.Id, ca.Id])) && Todo() == t0, "si no cabe, no copia en ninguna");
+        // grabación descartada
+        var alEntrar = c.Show.Canciones.First(x => x.Id == ca.Id);
+        Es(!c.Cambio(alEntrar), "sin cambios al entrar");
+        c.GuardarCue(ca.Id, new Cue { Id = "m1", Nombre = "Cue 1", Desfase = "00:00:30" }); c.MoverCue(ca.Id, "c1", Tc.Parse("00:00:50")); c.GuardarCue(cb.Id, c.BuscarCue("c1")!);
+        Es(c.Cambio(alEntrar), "sabe que cambió"); string t3 = Todo(); c.Restaurar(alEntrar, "descartar");
+        Es(Todo() == t0 && !c.Cambio(alEntrar), "descartar deja la canción como al entrar"); c.Deshacer(); Es(Todo() == t3, "y también se puede deshacer"); while (Todo() != t0 && c.Deshacer(p0) is not null) { }
+        Es(Todo() == t0, "todo vuelve");
+        for (int i = 0; i < 120; i++) c.AlternarCue(ca.Id, "c1"); int n = 0; while (c.Deshacer() is not null) n++; Es(n == 100 && Todo() == t0, $"guarda los últimos 100 cambios: {n}");
+    }
+
     c.GuardarCue(cb.Id, new Cue { Id = "llama", Desfase = "00:00:20", Targets = [App("cue", 0, "c1") with { Name = "otro" }] });
     falso.Ordenes.Clear();
     lock (falso.Ordenes) foreach (var k in falso.Capas.SelectMany(x => x)) k.Activo = false;
@@ -391,6 +425,7 @@ using (var falso = new ArenaFalso(puerto))
     falso.Ordenes.Clear();
     c.LlamarEscena(primera);
     Es(c.Show.Canciones.Count == mias && c.Show.Canciones.Exists(x => x.Id == ca.Id) && await Hasta(() => falso.Ordenes.Contains("decks/by-id/1/select")), "vuelve a la anterior completa y cambia de deck");
+    Es(c.Deshacer() is null, "al cambiar de escena se olvida lo anterior");
     Es(Archivo.Leer(c.RutaShow).Escenas.First(e => e.Nombre == "Boda").Canciones[0].Nombre == "Vals", "la otra queda guardada");
     c.CrearEscena("Gira 2", true);
     Es(c.Show.Canciones.Count == mias && !c.Show.Canciones.Exists(x => x.Id == ca.Id), "guardar como otra");

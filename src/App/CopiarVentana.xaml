@@ -1,0 +1,12 @@
+<local:Hoja x:Class="LanzadorSmpte.CopiarVentana" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LanzadorSmpte">
+  <StackPanel>
+    <TextBlock x:Name="Encabezado" Style="{StaticResource TituloVentana}" TextTrimming="CharacterEllipsis" Margin="0,0,0,4"/>
+    <TextBlock x:Name="Ayuda" Foreground="{StaticResource Suave}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+    <ScrollViewer MaxHeight="340" local:Deslizador.Suave="True"><StackPanel x:Name="Lista"/></ScrollViewer>
+    <TextBlock x:Name="Falla" Foreground="{StaticResource Falla}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+      <Button Content="Cancelar" Click="AlCancelar"/><Button x:Name="BotonCopiar" Content="Copiar" IsEnabled="False" Style="{StaticResource BotonLleno}" Click="AlCopiar" local:Ventanas.Principal="True" Margin="8,0,0,0"/>
+    </StackPanel>
+  </StackPanel>
+</local:Hoja>
