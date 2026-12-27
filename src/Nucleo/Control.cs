@@ -112,6 +112,7 @@ public sealed class Control : IDisposable
         _carpeta = carpeta;
         Directory.CreateDirectory(carpeta);
         Monitor = new Monitor(l => _lanzar.Writer.TryWrite(l), Anotar);
+        Monitor.AlRecortar = x => _ = Task.Run(() => GuardarRecorte(x));
         Arena = new Arena(Anotar);
         Arena.Cambio += Aprender;
         Monitor.Con(m => {
@@ -428,8 +429,51 @@ public sealed class Control : IDisposable
     public string[] DiasDeRegistro() => [.. Directory.GetFiles(_carpeta, "registro-????-??-??.txt").Order(StringComparer.Ordinal)];
 
     /// <summary>Copia a un solo archivo el registro del último día, o el de todos.</summary>
+    private string CarpetaSaltos => Path.Combine(_carpeta, "saltos");
+
+    /// <summary>Guarda el audio de un salto. Conserva los 200 más recientes, unos 10 MB.</summary>
+    private void GuardarRecorte(Recorte x)
+    {
+        try
+        {
+            Directory.CreateDirectory(CarpetaSaltos);
+            using (var w = new BinaryWriter(File.Create(Path.Combine(CarpetaSaltos, $"{x.Momento:yyyy-MM-dd HH-mm-ss} salto a {x.A.ToString().Replace(':', '-').Replace(';', '-')}.wav"))))
+            {
+                int n = x.Audio.Length * 2;
+                w.Write("RIFF"u8); w.Write(36 + n); w.Write("WAVEfmt "u8); w.Write(16); w.Write((short)1); w.Write((short)1);
+                w.Write(x.MuestrasPorSegundo); w.Write(x.MuestrasPorSegundo * 2); w.Write((short)2); w.Write((short)16); w.Write("data"u8); w.Write(n);
+                foreach (float v in x.Audio) w.Write((short)(Math.Clamp(v, -1, 1) * 32767));
+            }
+            foreach (var f in Directory.GetFiles(CarpetaSaltos, "*.wav").Order().SkipLast(200)) File.Delete(f);
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Anotar(Nivel.Aviso, $"No se pudo guardar el audio del salto: {e.Message}"); }
+    }
+
+    /// <summary>Audios de saltos de esos días.</summary>
+    public string[] RecortesDe(bool todos)
+    {
+        if (!Directory.Exists(CarpetaSaltos)) return [];
+        var dias = DiasDeRegistro().TakeLast(todos ? int.MaxValue : 1).Select(f => Path.GetFileNameWithoutExtension(f)["registro-".Length..]).ToHashSet();
+        return [.. Directory.GetFiles(CarpetaSaltos, "*.wav").Where(f => dias.Contains(Path.GetFileName(f)[..10])).Order()];
+    }
+
+    /// <summary>En un .zip van también los audios de los saltos.</summary>
     public void ExportarRegistro(string destino, bool todos, string titulo)
     {
+        if (destino.EndsWith(".zip", StringComparison.OrdinalIgnoreCase))
+        {
+            string texto = Path.GetTempFileName();
+            try
+            {
+                ExportarRegistro(texto, todos, titulo);
+                File.Delete(destino);
+                using var zip = System.IO.Compression.ZipFile.Open(destino, System.IO.Compression.ZipArchiveMode.Create);
+                System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(zip, texto, "registro.txt");
+                foreach (var f in RecortesDe(todos)) System.IO.Compression.ZipFileExtensions.CreateEntryFromFile(zip, f, "saltos/" + Path.GetFileName(f));
+            }
+            finally { File.Delete(texto); }
+            return;
+        }
         var dias = DiasDeRegistro();
         using var w = new StreamWriter(destino, false, new System.Text.UTF8Encoding(true));
         w.WriteLine(titulo);
@@ -466,6 +510,7 @@ public sealed class Control : IDisposable
                 {
                     if (auto || v.Pedida) await Ejecutor.DevolverTodo(); else Ejecutor.CancelarEsperas();
                     if (auto && !v.Pedida) await Ejecutor.Cerrar(Ejecutor.TomarCierres(null, []));     // se detuvo el reloj
+                    if (auto && !v.Pedida) Ejecutor.ContarAbiertos(null, []);
                 }
                 catch (Exception e) { Anotar(Nivel.Error, $"Al devolver los controles: {e.Message}"); }
                 v.Lista?.TrySetResult();
@@ -480,7 +525,9 @@ public sealed class Control : IDisposable
                     await (f.Natural ? Ejecutor.Terminar(f.Cancion) : Ejecutor.DevolverTodo());
                     // si la canción que sigue ya va a ocupar esa capa, no se cierra: así no queda en negro
                     _lanzar.Reader.TryPeek(out var sigue);
-                    var cierres = Ejecutor.TomarCierres(f.Cancion, sigue is Lanzamiento { Motivo: "automático" } s ? Ejecutor.Capas(s.Pasos) : []);
+                    HashSet<long> ocupadas = sigue is Lanzamiento { Motivo: "automático" } s ? Ejecutor.Capas(s.Pasos) : [];
+                    var cierres = Ejecutor.TomarCierres(f.Cancion, ocupadas);
+                    Ejecutor.ContarAbiertos(f.Cancion, ocupadas);
                     if (cierres.Count > 0) _ = Ejecutor.Cerrar(cierres);
                 }
                 catch (Exception e) { Anotar(Nivel.Error, $"Al terminar la canción: {e.Message}"); }

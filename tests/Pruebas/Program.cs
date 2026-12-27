@@ -361,6 +361,19 @@ using (var falso = new ArenaFalso(puerto))
     lock (falso.Ordenes) falso.Capas[1][0].Activo = false;
     int previas = Limpiezas(); await c.Ejecutor.Cerrar(c.Ejecutor.TomarCierres("s1", []));
     Es(Limpiezas() == previas, "si ya lo reemplazó otro no limpia la capa");
+    Es(c.Notas()[0].Texto == "Cancion B: no hubo que cerrarlo, ya no estaba activo", "dice que ya no estaba activo: " + c.Notas()[0].Texto);
+    await c.Ejecutor.Ejecutar(Lz(false, conCierre with { Volver = false }));
+    c.Ejecutor.ContarAbiertos("otra", []); Es(!c.Notas()[0].Texto.Contains("queda abierto"), "solo cuenta los de esa canción");
+    c.Ejecutor.ContarAbiertos("s1", []); Es(c.Notas()[0].Texto.StartsWith("Cancion B: queda abierto") && Limpiezas() == previas, "dice que el cue no pide cerrarlo");
+    c.Ejecutor.ContarAbiertos("s1", []); Es(c.Notas().Count(n => n.Texto.Contains("queda abierto")) == 1, "lo dice una sola vez");
+    lock (falso.Ordenes) falso.Capas[1][0].Activo = false;
+    // el registro comprimido lleva los audios de los saltos
+    c.Monitor.AlRecortar!(new Recorte(DateTime.Now, Tc.Parse("01:02:03:04"), new float[24000], 48000));
+    Es(await Hasta(() => c.RecortesDe(false).Length == 1), "guarda el audio del salto");
+    await Task.Delay(300);
+    string comprimido = Path.Combine(carpeta, "r.zip"); c.ExportarRegistro(comprimido, false, "título"); c.ExportarRegistro(comprimido, false, "título");
+    using (var z = System.IO.Compression.ZipFile.OpenRead(comprimido))
+        Es(z.Entries.Count == 2 && z.GetEntry("registro.txt")!.Length > 100 && z.Entries[1].FullName.EndsWith("salto a 01-02-03-04.wav") && z.Entries[1].Length == 48044, "registro comprimido: " + string.Join(", ", z.Entries.Select(x => $"{x.FullName} {x.Length}")));
     await c.Ejecutor.Ejecutar(Lz(false, conCierre)); await c.Ejecutor.Ejecutar(Lz(true, D("clip", "Cancion A", 13)) with { Atras = true });
     Es(Limpiezas() == previas + 1, "al devolver la canción cierra el video de un cue posterior");
 
@@ -505,21 +518,22 @@ using (var falso = new ArenaFalso(puerto))
 // ---------- saltos: qué cuenta y por qué ----------
 {
     var notas = new List<string>();
-    var m = new Motor(_ => { }, (_, t) => notas.Add(t)) { Causa = chico => chico ? ". causa" : "" };
+    var m = new Motor(_ => { }, (_, t) => notas.Add(t)) ;
+    bool? chico = null; m.AlSaltar = (_, x) => chico = x;
     double r = 0;
     void Da(string tc) { r += 1.0 / 30; m.Cuadro(Tc.Parse(tc), r, 30); }
     Da("01:00:00:00"); Da("01:00:00:01"); Da("01:00:00:03");
     for (int i = 4; i < 25; i++) Da($"01:00:00:{i:00}");
     Es(m.Saltos == 0 && !m.SinSenal && !notas.Exists(t => t.Contains("saltó")), "el arranque de una canción no cuenta como salto");
     Da("01:00:00:26");
-    Es(m.Saltos == 1 && notas[^1].EndsWith("a 01:00:00:26. causa"), "un salto pequeño en marcha cuenta y dice la causa");
+    Es(m.Saltos == 1 && notas[^1].EndsWith("a 01:00:00:26") && chico == true, "un salto pequeño en marcha cuenta y dice la causa");
     r += 0.1; Da("01:20:00:00"); r += 0.1;
     Es(m.Saltos == 2, "un cambio de canción sigue contando");
 
     for (int i = 1; i < 25; i++) Da($"01:20:00:{i:00}");
     r += 0.1; for (int i = 0; i < 40; i++) Da($"01:30:{i / 30:00}:{i % 30:00}");
     r += 0.1; Da("01:40:00:00");
-    Es(m.Saltos == 4 && notas[^1].EndsWith("a 01:40:00:00"), "un cambio de canción no busca culpables: " + notas[^1]);
+    Es(m.Saltos == 4 && notas[^1].EndsWith("a 01:40:00:00") && chico == false, "un cambio de canción no busca culpables: " + notas[^1]);
 
     long ms = Stopwatch.Frequency / 1000, t0 = 1000 * ms;
     var q = new ColaAudio(48000);
@@ -532,28 +546,44 @@ using (var falso = new ArenaFalso(puerto))
 
     Es((new EstadoSmpte(Tc.Parse("01:00:00:29"), false, 30, false, null, null, null, 0, 0, 0, default)).Reloj == Tc.Parse("01:00:01:00"), "el reloj muestra el cuadro que ya suena");
 
-    // de punta a punta: un audio cortado que llega puntual, y uno que llega tarde
-    var vistas = new List<string>();
-    using var mon = new Monitor(_ => { }, (_, t) => { lock (vistas) vistas.Add(t); });
-    var cola = mon.NuevaCola(48000, 60);
-    var g = new GeneradorLtc(48000, 30, Tc.Parse("01:00:00:00"));
-    var bloque = new float[480];
-    async Task Enviar(int n, int danado = -1, int espera = -1)
+    // la pérdida de un solo bloque se nota aunque las entregas sean irregulares; una demora que se recupera, no
+    foreach (var (n, sr, irregular) in new[] { (512, 48000, 4.0), (512, 44100, 4.0), (128, 48000, 0.8), (64, 48000, 0.4) })
     {
-        for (int i = 0; i < n; i++)
-        {
-            g.Escribir(bloque);
-            if (i == danado) Array.Clear(bloque);
-            if (i == espera) { for (int k = 0; k < 6; k++) g.Escribir(bloque); await Task.Delay(180); }
-            cola.Escribir(bloque);
-            await Task.Delay(8);
-        }
+        var z = new Random(3); var c1 = new ColaAudio(sr);
+        double f = Stopwatch.Frequency, dur = n / (double)sr, reloj1 = 0; long f0 = 5_000_000_000;
+        void Pasar(double seg) { for (int k = 0; k < seg / dur; k++) { reloj1 += dur * 1.00005; c1.Llego(f0 + (long)((reloj1 + z.NextDouble() * irregular / 1000) * f), n); } }
+        Pasar(600); double antes = c1.Faltante.Ms;
+        double g0 = reloj1; c1.Llego(f0 + (long)((reloj1 += dur) * f) + (long)(0.03 * f), n); for (int k = 0; k < 6; k++) c1.Llego(f0 + (long)((reloj1 += dur) * f) + (long)(0.03 * f), n);
+        Pasar(5); double demora = c1.Faltante.Ms;
+        reloj1 += dur; Pasar(5); double uno = c1.Faltante.Ms;
+        Es(antes == 0 && demora == 0 && Math.Abs(uno - dur * 1000) < 0.01, $"falta un bloque de {n} a {sr}: {antes:0.00} {demora:0.00} {uno:0.00} ms");
     }
-    await Enviar(120); await Enviar(180, danado: 5);
-    bool puntual; lock (vistas) puntual = vistas.Exists(t => t.Contains("saltó") && t.Contains("ya venía cortado"));
-    await Enviar(60, espera: 5);
-    bool tarde; lock (vistas) tarde = vistas.Exists(t => t.Contains("saltó") && t.Contains("ms tarde"));
-    Es(puntual && tarde && mon.Estado().Tardes >= 1, "el registro distingue audio cortado de audio tarde: " + string.Join(" | ", vistas));
+    var cuadrada = new float[4800]; new GeneradorLtc(48000, 30, Tc.Parse("01:00:00:00")).Escribir(cuadrada);
+    int sano = Monitor.Hueco(cuadrada); Array.Clear(cuadrada, 2000, 480);
+    Es(sano < 48 && Math.Abs(Monitor.Hueco(cuadrada) - 480) < 30, $"hueco: {sano} y {Monitor.Hueco(cuadrada)}");
+
+    // de punta a punta, a la hora justa y con bloques como los de la LV1
+    var vistas = new List<string>(); var recortes = new List<Recorte>();
+    using var mon = new Monitor(_ => { }, (_, t) => { lock (vistas) vistas.Add(t); }) { AlRecortar = x => { lock (recortes) recortes.Add(x); } };
+    var cola = mon.NuevaCola(48000);
+    await Task.Factory.StartNew(() =>
+    {
+        var g = new GeneradorLtc(48000, 30, Tc.Parse("01:00:00:00")); var b = new float[512];
+        var t = Stopwatch.StartNew();
+        for (int k = 1; k < 48000 * 13 / 512; k++)
+        {
+            g.Escribir(b);
+            double seg = k * 512 / 48000.0;
+            while (t.Elapsed.TotalSeconds < seg) Thread.Sleep(1);
+            if (k == 280) continue;                              // la tarjeta no entrega un bloque
+            if (k == 560) Array.Clear(b);                        // llega, pero en silencio
+            if (k == 840) g.Escribir(b);                         // llega completo, y antes de la tarjeta ya faltaba un pedazo
+            cola.Escribir(b);
+        }
+    }, TaskCreationOptions.LongRunning);
+    string[] causas; lock (vistas) causas = [.. vistas.Where(t => t.StartsWith("Causa"))];
+    Es(causas.Length == 3 && causas[0].Contains("la tarjeta no entregó") && causas[1].Contains("hueco de 10") && causas[2].Contains("con un corte"), "causa de cada salto: " + string.Join(" | ", vistas));
+    Es(recortes.Count == 3 && recortes.TrueForAll(x => x.Audio.Length == 24000) && Monitor.Hueco(recortes[1].Audio) > 480, "medio segundo de audio por salto: " + string.Join(" ", recortes.Select(x => x.Audio.Length)));
 }
 
 // ---------- resistencia: la causa de las caídas del prototipo ----------

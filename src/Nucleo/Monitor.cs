@@ -12,7 +12,8 @@ public sealed unsafe class ColaAudio
     private const int Cabecera = 4096, Largo = 1 << 18;     // unos 5 s a 48 kHz
     public const int Bytes = Cabecera + Largo * sizeof(float);
     // lo que escribe cada lado va separado, para que no se estorben
-    private const int Escrito = 0, Perdido = 1, Tarde = 2, Mayor = 3, CuandoTarde = 4, Retraso = 5, Antes = 6, Leido = 16;
+    private const int Escrito = 0, Perdido = 1, Tarde = 2, Mayor = 3, CuandoTarde = 4, Retraso = 5, Antes = 6,
+        Inicio = 7, Total = 8, MinActual = 9, MinPrevio = 10, FinVentana = 11, Faltan = 12, CuandoFaltan = 13, Leido = 16;
 
     private readonly byte[]? _propia;
     private readonly long* _h;
@@ -49,9 +50,33 @@ public sealed unsafe class ColaAudio
     /// <summary>Un escritor nuevo: el tiempo que pasó sin tarjeta no es una entrega tarde.</summary>
     public void Empezar() => H(Antes) = 0;
 
+    /// <summary>Audio que la tarjeta nunca entregó, en milisegundos, y cuándo se notó.</summary>
+    public (double Ms, long Cuando) Faltante => (Volatile.Read(ref H(Faltan)) * 1000.0 / MuestrasPorSegundo, Volatile.Read(ref H(CuandoFaltan)));
+
+    /// <summary>
+    /// Compara el audio recibido con el tiempo que pasó. Una entrega tarde se recupera enseguida; un bloque que
+    /// nunca llegó deja un atraso para siempre. Se mira el menor atraso de cada medio segundo, así que basta con
+    /// que falte un solo bloque y no confunde la irregularidad normal. Se sabe a más tardar un segundo después.
+    /// </summary>
+    private void Contar(long ahora, int muestras)
+    {
+        if (H(Antes) == 0) { (H(Inicio), H(Total), H(MinActual), H(MinPrevio)) = (ahora, 0, long.MaxValue, long.MaxValue); H(FinVentana) = ahora + Stopwatch.Frequency / 2; return; }
+        H(Total) += muestras;
+        long atraso = ahora - H(Inicio) - (long)(H(Total) / MuestrasPorSegundo * Stopwatch.Frequency);
+        if (atraso < H(MinActual)) H(MinActual) = atraso;
+        if (ahora < H(FinVentana)) return;
+        if (H(MinPrevio) != long.MaxValue)
+        {
+            double faltan = (H(MinActual) - H(MinPrevio)) / (double)Stopwatch.Frequency * MuestrasPorSegundo;
+            if (faltan > 0.6 * muestras) { Volatile.Write(ref H(Faltan), H(Faltan) + (long)Math.Round(faltan / muestras) * muestras); Volatile.Write(ref H(CuandoFaltan), ahora); }
+        }
+        (H(MinPrevio), H(MinActual), H(FinVentana)) = (H(MinActual), long.MaxValue, ahora + Stopwatch.Frequency / 2);
+    }
+
     /// <summary>Anota la llegada de un bloque. La llama la cola al escribir; aparte solo para las pruebas.</summary>
     public void Llego(long ahora, int muestras)
     {
+        Contar(ahora, muestras);
         long antes = H(Antes);
         Volatile.Write(ref H(Antes), ahora);
         if (antes == 0) return;
@@ -104,6 +129,9 @@ public sealed record EstadoSmpte(Tc? Hora, bool SinSenal, int Fps, bool Automati
     public bool EnPausa { get; init; }
 }
 
+/// <summary>Medio segundo de audio alrededor de un salto, para ver qué le pasó.</summary>
+public sealed record Recorte(DateTime Momento, Tc A, float[] Audio, int MuestrasPorSegundo);
+
 /// <summary>Hilo propio que lee el SMPTE. La red, el disco y la ventana nunca lo hacen esperar.</summary>
 public sealed class Monitor : IDisposable
 {
@@ -116,12 +144,18 @@ public sealed class Monitor : IDisposable
     private long _desde = Stopwatch.GetTimestamp();
     private readonly Action<Nivel, string> _anotar;
     private long _tardesAntes, _perdidasVistas, _tardesVistas, _pausaCuando;
+    // el salto que se está investigando, y los últimos segundos de audio
+    private (double Cuando, long Ticks, long Muestra, Tc A)? _salto;
+    private float[] _reciente = [];
+    private long _oidas, _perdidaCuando;
+    /// <summary>Recibe el audio de cada salto. Se llama desde el hilo del SMPTE: no debe demorarse.</summary>
+    public Action<Recorte>? AlRecortar { get; set; }
     private double _pausaMs, _mayorDesde, _avisoTarde = double.NegativeInfinity;
 
     public Monitor(Action<Lanzamiento> lanzar, Action<Nivel, string> anotar)
     {
         _anotar = anotar;
-        _motor = new Motor(lanzar, anotar) { Causa = Causa };
+        _motor = new Motor(lanzar, anotar) { AlSaltar = Salto };
         _hilo = new Thread(Ciclo) { IsBackground = true, Name = "SMPTE", Priority = ThreadPriority.Highest };
         _hilo.Start();
     }
@@ -144,18 +178,62 @@ public sealed class Monitor : IDisposable
         }
     }
 
-    /// <summary>
-    /// Por qué se perdió un pedacito de SMPTE. Si el audio llegó puntual y completo a CueLine, ya venía cortado.
-    /// Corre en el hilo del SMPTE, con la llave tomada.
-    /// </summary>
-    private string Causa(bool pequeno)
+    /// <summary>Un salto pequeño se investiga un poco después, cuando ya se sabe si faltó audio.</summary>
+    private void Salto(Tc a, bool pequeno)
     {
-        if (_cola is not { } c) return "";
-        if (c.Perdidas > _perdidasVistas) { _perdidasVistas = c.Perdidas; return ". Se perdió dentro de CueLine: no alcanzó a leerlo"; }
-        var (cuando, ms) = c.UltimaTarde;
-        if (cuando == 0 || Stopwatch.GetElapsedTime(cuando).TotalMilliseconds > 400) return pequeno ? ". El audio llegó a tiempo a CueLine, pero ya venía cortado" : "";
-        bool propia = _pausaMs >= ms / 2 && Math.Abs(Stopwatch.GetElapsedTime(cuando, _pausaCuando).TotalMilliseconds) < 100;
-        return $". El audio llegó {ms:0} ms tarde" + (propia ? $", por una pausa de CueLine de {_pausaMs:0} ms" : "");
+        if (pequeno && _salto is null) _salto = (Reloj() + 1.3, Stopwatch.GetTimestamp(), _oidas, a);
+    }
+
+    private void Investigar(ColaAudio c)
+    {
+        if (c.Perdidas > _perdidasVistas) (_perdidasVistas, _perdidaCuando) = (c.Perdidas, Stopwatch.GetTimestamp());
+        if (_salto is not { } x || Reloj() < x.Cuando) return;
+        _salto = null;
+        long desde = x.Ticks - Stopwatch.Frequency / 5;
+        bool EnElSalto(long t) => t > desde && t < x.Ticks + Stopwatch.Frequency / 10;
+        int sr = (int)c.MuestrasPorSegundo;
+        float[] audio = Oido(x.Muestra - sr * 35 / 100, x.Muestra + sr * 15 / 100);
+        var (tarde, ms) = c.UltimaTarde;
+        string causa;
+        if (EnElSalto(_perdidaCuando)) causa = "se perdió dentro de CueLine, que no alcanzó a leerlo";
+        else if (c.Faltante is var (_, cuando) && cuando > desde)
+            causa = "la tarjeta no entregó un pedazo de audio" + (_pausaMs > 2 && EnElSalto(_pausaCuando) ? $", por una pausa de CueLine de {_pausaMs:0} ms" : "");
+        else
+        {
+            double hueco = Hueco(audio.AsSpan(0, Math.Min(audio.Length, sr * 38 / 100))) * 1000.0 / sr;
+            causa = "el audio llegó completo a CueLine" + (EnElSalto(tarde) ? $", aunque {ms:0} ms tarde" : " y a tiempo")
+                + (hueco >= 1 ? $", pero con un hueco de {hueco:0.0} ms: se dañó antes de llegar" : ", pero con un corte: le faltaba un pedazo antes de llegar");
+        }
+        _anotar(Nivel.Aviso, $"Causa del salto a {x.A}: {causa}");
+        if (audio.Length > 0) AlRecortar?.Invoke(new(DateTime.Now, x.A, audio, sr));
+    }
+
+    private float[] Oido(long desde, long hasta)
+    {
+        desde = Math.Max(desde, Math.Max(0, _oidas - _reciente.Length));
+        hasta = Math.Min(hasta, _oidas);
+        if (hasta <= desde) return [];
+        var y = new float[hasta - desde];
+        for (int i = 0; i < y.Length; i++) y[i] = _reciente[(desde + i) % _reciente.Length];
+        return y;
+    }
+
+    /// <summary>El tramo quieto más largo, en muestras. El SMPTE cambia al menos cada medio milisegundo.</summary>
+    public static int Hueco(ReadOnlySpan<float> x)
+    {
+        if (x.IsEmpty) return 0;
+        float min = float.MaxValue, max = float.MinValue;
+        foreach (float v in x) (min, max) = (Math.Min(min, v), Math.Max(max, v));
+        float margen = (max - min) * 0.04f;
+        int mayor = 0, i0 = 0;
+        float a = x[0], b = x[0];
+        for (int i = 0; i < x.Length; i++)
+        {
+            (a, b) = (Math.Min(a, x[i]), Math.Max(b, x[i]));
+            if (b - a > margen) { i0 = i; a = b = x[i]; }
+            mayor = Math.Max(mayor, i - i0 + 1);
+        }
+        return mayor;
     }
 
     /// <summary>Lleva la cuenta de las entregas tarde y las anota, a lo sumo una vez cada 10 segundos.</summary>
@@ -193,7 +271,8 @@ public sealed class Monitor : IDisposable
             {
                 cola = _cola;
                 lector = cola is null ? null : new LectorLtc(cola.MuestrasPorSegundo);
-                lock (_llave) (_perdidasVistas, _tardesVistas) = (cola?.Perdidas ?? 0, cola?.Tardes ?? 0);
+                _reciente = new float[(int)((cola?.MuestrasPorSegundo ?? 0) * 2.5)];
+                lock (_llave) (_perdidasVistas, _tardesVistas, _perdidaCuando, _oidas, _salto) = (cola?.Perdidas ?? 0, cola?.Tardes ?? 0, 0, 0, null);
             }
             // las veces que .NET detuvo el programa para ordenar su memoria
             var p = GC.GetTotalPauseDuration();
@@ -205,12 +284,17 @@ public sealed class Monitor : IDisposable
             {
                 hubo = true;
                 float pico = 0;
-                for (int i = 0; i < n; i++) pico = Math.Max(pico, Math.Abs(bloque[i]));
+                for (int i = 0; i < n; i++)
+                {
+                    pico = Math.Max(pico, Math.Abs(bloque[i]));
+                    _reciente[(_oidas + i) % _reciente.Length] = bloque[i];
+                }
+                _oidas += n;
                 Volatile.Write(ref _nivel, Math.Max(pico, Volatile.Read(ref _nivel) * 0.8f));
                 lector!.Leer(bloque.AsSpan(0, n), alLeer);
             }
             if (!hubo) Volatile.Write(ref _nivel, Volatile.Read(ref _nivel) * 0.97f);
-            lock (_llave) { if (cola is not null) Vigilar(cola); _motor.Pulso(Reloj()); }
+            lock (_llave) { if (cola is not null) { Vigilar(cola); Investigar(cola); } _motor.Pulso(Reloj()); }
             Thread.Sleep(4);
         }
     }

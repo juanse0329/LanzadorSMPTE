@@ -36,13 +36,20 @@ foreach ($anterior in "true","false") {
 }
 # si CueLine se cae de golpe, el lector suelta la tarjeta solo; si se cae el lector, CueLine lo abre otra vez
 Remove-Item "$d\tarjeta.txt"
-$p = Start-Process $exe -ArgumentList "--carpeta","$pwd\medir-false" -PassThru; Start-Sleep 12
+"si" | Set-Content "$d\perder.txt"     # y de paso, una tarjeta que pierde un bloque cada 4 segundos
+$p = Start-Process $exe -ArgumentList "--carpeta","$pwd\medir-false" -PassThru; Start-Sleep 18
 $l = Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" | Where-Object CommandLine -match "--lector"
 Stop-Process -Id $l.ProcessId -Force; Start-Sleep 9
 $l2 = @(Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" | Where-Object CommandLine -match "--lector")
 Stop-Process -Id $p.Id -Force; Start-Sleep 3
 $l3 = @(Get-CimInstance Win32_Process | Where-Object CommandLine -match "--lector").Count
 Write-Host "ASIO| lector caído: volvió $($l2.Count). CueLine caída: quedan $l3 lectores"
+$causas = @(Get-Content "$pwd\medir-false\registro-*.txt" | Where-Object { $_ -match "Causa del salto" })
+$sin = @($causas | Where-Object { $_ -notmatch "la tarjeta no entregó" }).Count
+$audios = @(Get-ChildItem "$pwd\medir-false\saltos" -Filter *.wav -ErrorAction SilentlyContinue).Count
+Write-Host "ASIO| bloques perdidos a propósito: $($causas.Count) saltos explicados, $sin con otra causa, $audios audios guardados"
+$causas | Select-Object -First 3 | ForEach-Object { Write-Host "ASIO| $_" }
+if ($causas.Count -lt 2 -or $sin -gt 0 -or $audios -ne $causas.Count) { $falla = $true }
 if ($l2.Count -ne 1 -or $l3 -ne 0) { $falla = $true }
 $arena.Kill()
 if ($falla) { exit 1 }

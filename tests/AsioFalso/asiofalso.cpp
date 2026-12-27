@@ -79,6 +79,7 @@ public:
   void Correr() {
     std::vector<int> ltc; FILE* s = nullptr;
     if (!fopen_s(&s, "C:\\asiofalso\\ltc.raw", "rb")) { fseek(s, 0, SEEK_END); ltc.resize(ftell(s) / 4); fseek(s, 0, SEEK_SET); fread(ltc.data(), 4, ltc.size(), s); fclose(s); }
+    bool perder = GetFileAttributesA("C:\\asiofalso\\perder.txt") != INVALID_FILE_ATTRIBUTES;
     DWORD t = 0; AvSetMmThreadCharacteristicsW(L"Pro Audio", &t); timeBeginPeriod(1);
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
     LARGE_INTEGER f, z, a, b; QueryPerformanceFrequency(&f); QueryPerformanceCounter(&z);
@@ -88,6 +89,8 @@ public:
       do { QueryPerformanceCounter(&a); double falta = (z.QuadPart + n * paso - a.QuadPart) * 1000.0 / f.QuadPart; if (falta > 2) Sleep(1); else YieldProcessor(); } while (a.QuadPart < z.QuadPart + n * paso);
       // retrasos de la propia máquina de pruebas, que no son culpa del programa
       long long yo_ = (long long)((a.QuadPart - z.QuadPart) / paso) - n; if (yo_ > 0) { propios += yo_; n += yo_; }
+      // a propósito: un bloque cada 4 segundos que la tarjeta no entrega
+      if (perder && n % 1500 == 1499) continue;
       for (int k = 0; k < BLOQUE; k++) { size_t p = (size_t)(n * BLOQUE + k); if (e1[cual]) e1[cual][k] = p < ltc.size() ? ltc[p] : 0; }
       QueryPerformanceCounter(&a); av.cambio(cual, 0); QueryPerformanceCounter(&b);
       double ms = (b.QuadPart - a.QuadPart) * 1000.0 / f.QuadPart; if (ms > mayor) mayor = ms; entregas++; cual ^= 1;

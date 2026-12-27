@@ -21,8 +21,8 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
     public Action<string, bool>? AlTerminar { get; set; }
     /// <summary>Avisa que el reloj se detuvo.</summary>
     public Action? AlDetenerse { get; set; }
-    /// <summary>Explica un salto. Recibe si fue pequeño, porque uno grande suele ser un cambio de canción.</summary>
-    public Func<bool, string>? Causa { get; set; }
+    /// <summary>Avisa de un salto y dice si fue pequeño: uno grande suele ser un cambio de canción.</summary>
+    public Action<Tc, bool>? AlSaltar { get; set; }
     public int Fps { get; set; } = 30;
     public bool Automatico { get; set; }
     public double Estable { get; set; } = 0.3;
@@ -119,7 +119,8 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
         Saltos++;
         if (reloj - _ultimoAvisoSalto < 1) return;
         _ultimoAvisoSalto = reloj;
-        anotar(Nivel.Aviso, $"El SMPTE saltó de {Hora} a {tc}{Causa?.Invoke(pequeno)}");
+        anotar(Nivel.Aviso, $"El SMPTE saltó de {Hora} a {tc}");
+        AlSaltar?.Invoke(tc, pequeno);
     }
 
     public void Cuadro(Tc tc, double reloj, int fps)

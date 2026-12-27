@@ -14,6 +14,8 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
     private CancellationTokenSource _esperas = new();
     /// <summary>Videos que hay que cerrar al terminar su canción, por capa.</summary>
     private readonly Dictionary<long, (string Cancion, Destino D)> _cerrar = [];
+    /// <summary>Videos lanzados por un cue que no pide cerrarlos. Solo para contarlo en el registro.</summary>
+    private readonly Dictionary<long, (string Cancion, string Nombre)> _sinCerrar = [];
     public readonly record struct Cierre(long Capa, Destino D);
 
     private static bool Fallo(Exception e) => e is HttpRequestException or OperationCanceledException or JsonException or IOException or WebSocketException or InvalidOperationException;
@@ -52,6 +54,7 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
                 {
                     bien &= Contar(l, r.Destino, r.Bien ? null : r.Texto, r.Texto);
                     if (!r.Bien || Arena.Buscar(arena.Actual, r.Destino).E is not { Kind: "clip", Capa: { } capa }) continue;
+                    if (!r.Destino.Volver && l.Cancion != "") _sinCerrar[capa] = (l.Cancion, r.Destino.Name); else _sinCerrar.Remove(capa);
                     if (r.Destino.Volver && l.Cancion != "") _cerrar[capa] = (l.Cancion, r.Destino); else _cerrar.Remove(capa);
                 }
                 i = j;
@@ -173,7 +176,11 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
             try
             {
                 var (e, _) = await arena.Verificar(c.D);
-                if (e is not { Activo: true }) continue;
+                if (e is not { Activo: true })
+                {
+                    anotar(e is null ? Nivel.Aviso : Nivel.Info, e is null ? $"{c.D.Name}: no se cerró, ya no está en Arena" : $"{c.D.Name}: no hubo que cerrarlo, ya no estaba activo");
+                    continue;
+                }
                 falla = await arena.Ordenar($"/composition/layers/by-id/{e.Capa ?? c.Capa}/clear");
             }
             catch (Exception x) when (Fallo(x)) { falla = "Arena no responde"; }
@@ -233,7 +240,17 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
         foreach (var (clave, _) in _originales.Where(x => x.Value.Cancion == cancion).ToArray()) _originales.Remove(clave);
     }
 
-    public void OlvidarCierres() => _cerrar.Clear();
+    /// <summary>Dice en el registro qué videos quedan abiertos porque su cue no pide cerrarlos.</summary>
+    public void ContarAbiertos(string? cancion, HashSet<long> ocupadas)
+    {
+        foreach (var (capa, x) in _sinCerrar.Where(x => cancion is null || x.Value.Cancion == cancion).ToArray())
+        {
+            _sinCerrar.Remove(capa);
+            if (!ocupadas.Contains(capa)) anotar(Nivel.Info, $"{x.Nombre}: queda abierto, su cue no tiene marcado cerrarlo al terminar");
+        }
+    }
+
+    public void OlvidarCierres() { _cerrar.Clear(); _sinCerrar.Clear(); }
 
     /// <summary>El reloj se detuvo o saltó: todo lo que cambió la app vuelve a como estaba.</summary>
     public Task DevolverTodo() { CancelarEsperas(); return Devolver(_ => true, []); }

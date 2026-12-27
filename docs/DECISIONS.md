@@ -63,3 +63,5 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D058 | La tarjeta ASIO se lee en un programa aparte, para que las pausas de memoria de CueLine no le hagan perder audio. Es el mismo ejecutable con `--lector`; si se cae, CueLine lo abre de nuevo, y si se cae CueLine, se cierra solo | APPROVED |
 | D059 | La salida de audio existe solo para el simulador: se abre al reproducir y se cierra al cortar. En show, CueLine solo recibe SMPTE por la tarjeta y le habla a Arena por su API; Arena recibe el SMPTE directo de SoundGrid | APPROVED |
 | D060 | Un cuadro de SMPTE que no tenga 80 bits justos se descarta: es la unión de dos pedazos | APPROVED |
+| D061 | Cada salto pequeño se investiga un segundo después: el registro dice si la tarjeta no entregó audio, si se perdió en CueLine o si ya venía dañado, y guarda medio segundo de audio. Reemplaza la causa inmediata de D056 | APPROVED |
+| D062 | El registro dice qué pasó con cada video al terminar su canción: cerrado, ya no estaba activo, no está en Arena o su cue no pide cerrarlo | APPROVED |

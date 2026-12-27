@@ -382,12 +382,20 @@ public partial class MainWindow : Window
         int dias = _c.DiasDeRegistro().Length;
         void Guardar(bool todos)
         {
-            var d = new SaveFileDialog { Title = "Guardar registro", Filter = "Texto (*.txt)|*.txt", FileName = todos ? "CueLine registro completo.txt" : $"CueLine registro {DateTime.Now:yyyy-MM-dd}.txt" };
+            // con saltos, el registro va comprimido junto con sus audios
+            int audios = _c.RecortesDe(todos).Length;
+            string tipo = audios > 0 ? "zip" : "txt";
+            var d = new SaveFileDialog
+            {
+                Title = "Guardar registro", DefaultExt = tipo,
+                Filter = audios > 0 ? "Registro y audio de los saltos (*.zip)|*.zip|Solo texto (*.txt)|*.txt" : "Texto (*.txt)|*.txt",
+                FileName = (todos ? "CueLine registro completo" : $"CueLine registro {DateTime.Now:yyyy-MM-dd}") + "." + tipo
+            };
             if (d.ShowDialog(this) != true) return;
             try
             {
                 _c.ExportarRegistro(d.FileName, todos, $"{App.Nombre} {_version.Version}. Computador: {Environment.MachineName}");
-                AvisoVentana.Decir(this, "Registro guardado", "Quedó en la carpeta que elegiste.");
+                AvisoVentana.Decir(this, "Registro guardado", d.FileName.EndsWith(".zip") ? $"Quedó en la carpeta que elegiste, con el audio de {audios} salto{(audios == 1 ? "" : "s")}." : "Quedó en la carpeta que elegiste.");
             }
             catch (Exception x) when (x is IOException or UnauthorizedAccessException) { AvisoVentana.Decir(this, "No se pudo exportar", x.Message); }
         }
