@@ -124,4 +124,15 @@ En Windows, con una tarjeta ASIO de mentira de 128 x 128 canales en bloques de 2
 - Si se cae el lector, CueLine lo abre de nuevo; si se cae CueLine, el lector se cierra.
 - Horas falsas en 4.000 cortes de audio: de 912 a 12. Las que quedan son cortes que miden casi justo un cuadro.
 - 190 de 190 pruebas, y actualización por internet correcta.
-- [ ] Con la LV1: 20 minutos en el modo nuevo y 20 en el anterior, contando sus errores de red.
+- [x] Con la LV1 en el modo nuevo: ver abajo. El modo anterior no se probó.
+
+### Prueba con SoundGrid y Arena reales (Product Owner, 2026-12-26, desde las 18:00)
+Datos de su registro y de su reporte. Bloques de 512 muestras a 48 kHz, 69 minutos de señal en 32 tramos.
+- [x] LV1 sin errores de red (reporte). Antes de la prueba la tarjeta pasó de 64 a 4 canales, así que no se puede separar cuánto ayudó eso y cuánto la 0.7.5.
+- [x] 30 lanzamientos automáticos, todos bien, y ninguna falla.
+- [x] Corte, regreso y cambio de canción con el SMPTE en marcha.
+- [x] La tarjeta cambió su configuración y CueLine la abrió de nuevo en menos de medio segundo.
+- [x] Grabar cues con la barra espaciadora (reporte).
+- [x] En pausa, 1 cuadro de diferencia con Arena; eran 3 (reporte).
+- [ ] **7 saltos de 1 o 2 cuadros**, uno cada 10 minutos; en el show eran 27, uno cada 2 minutos. No afectaron ningún lanzamiento. El registro dice que el audio ya venía cortado, pero con bloques de 10,7 ms el aviso de entrega tarde empieza en 23 ms y no detecta la pérdida de un solo bloque: la causa sigue sin confirmar.
+- [ ] **Cierre al terminar:** el mismo video se cerró en unas pasadas y en otras no. El registro no dice por qué cuando no lo cierra. Puede que ya no estuviera activo o que se cambiara la opción.
