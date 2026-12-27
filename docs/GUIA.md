@@ -52,7 +52,7 @@ Para llevar un cue a otras canciones, abre su menú y elige **Copiar a otra canc
 
 ### Grabar cues
 
-- Arrastra el nombre de un cue en la línea para correrlo. Con un toque abres su ajuste, cuadro a cuadro.
+- Arrastra el nombre de un cue en la línea para correrlo, o su marca si el nombre no se ve porque hay otro muy cerca. Con un toque abres su ajuste, cuadro a cuadro.
 - **Listo** conserva lo grabado. **Descartar** deja la canción como estaba al entrar. **Esc** pregunta, si hubo cambios.
 
 ### Opciones útiles

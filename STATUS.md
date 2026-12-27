@@ -4,10 +4,10 @@
 - Para la 1.0 falta: 2 horas seguidas de SMPTE por SoundGrid. Las fallas a propósito pasaron el 2026-12-27.
 - Próxima acción: la prueba de 2 horas con la 0.7.7.
 - En paralelo, rama `android-tablet`: app de tablet en modo demo. La 0.3 fue probada y aceptada por el Product Owner en su tablet (2026-12-25). La 0.4.1 trae los ajustes de línea gráfica (D052) y las actualizaciones desde la app (D053); pendiente su prueba en la tablet.
-- En paralelo, rama `renovacion-pc`: CueLine Beta 0.7.8, la renovación completa del PC con los ajustes de D052 y las actualizaciones de D053. La 0.7.0 corrió de fondo en un show real: ver [validación](docs/VALIDATION.md).
+- En paralelo, rama `renovacion-pc`: CueLine Beta 0.7.9, la renovación completa del PC con los ajustes de D052 y las actualizaciones de D053. La 0.7.0 corrió de fondo en un show real: ver [validación](docs/VALIDATION.md).
 - La 0.7.5 pasó su prueba con SoundGrid, LV1 y Arena reales: sin errores de red y con 30 lanzamientos correctos.
 - La 0.7.7 agrega «Queda activa» (D063 a D065), probada por el Product Owner con Arena real.
-- La 0.7.8 agrega deshacer, descartar y arrastrar en la grabación, copiar cues y duplicar acciones (D066 a D069). No cambia la lectura del SMPTE ni los lanzamientos: la prueba de 2 horas puede hacerse con la 0.7.7.
+- La 0.7.9 agrega deshacer, descartar y arrastrar en la grabación, copiar cues y duplicar acciones (D066 a D069). No cambia la lectura del SMPTE ni los lanzamientos: la prueba de 2 horas puede hacerse con la 0.7.7.
 - Saltos pequeños: el audio llega incompleto desde SoundGrid o su driver, no se pierde en CueLine. No han afectado lanzamientos.
 - Si algo toca el motor en `main`, hay que llevarlo también a `renovacion-pc`.
 - Después de la 1.0: servidor en el computador y unión con la tablet (1.1).

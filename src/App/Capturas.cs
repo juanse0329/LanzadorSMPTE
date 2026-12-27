@@ -433,6 +433,13 @@ internal static class Capturas
             if (Tc.Parse(corrido).Segundos(30) <= Tc.Parse(arrastra.Desfase).Segundos(30)) throw new InvalidOperationException("Arrastrar no corrió el cue");
             Tecla(0x5A, true); await Task.Delay(400);
             if (c.BuscarCue(arrastra.Id)!.Desfase != arrastra.Desfase) throw new InvalidOperationException("Ctrl+Z no devolvió el cue arrastrado");
+            // uno sin nombre a la vista, porque está muy junto a otro, se toma por su marca
+            var oculto = c.Show.Canciones.First(x => x.Id == "b").Cues.First(q => q.Pendiente && gr.Linea.Lugar(q.Id) is null);
+            var marcaDe = gr.Linea.Barra(oculto.Id)!.Value;
+            aqui = gr.Linea.PointToScreen(new Point(marcaDe.X + marcaDe.Width / 2, marcaDe.Y + marcaDe.Height * .7));
+            await Llevar(160);
+            c.Anotar(Nivel.Info, $"Tomado por su marca: de +{oculto.Desfase} a +{c.BuscarCue(oculto.Id)!.Desfase}");
+            if (Tc.Parse(c.BuscarCue(oculto.Id)!.Desfase).Segundos(30) <= Tc.Parse(oculto.Desfase).Segundos(30)) throw new InvalidOperationException("No se pudo arrastrar un cue por su marca");
             // deshacer desde la grabación no toca lo de antes de entrar
             for (int i = 0; i < 12; i++) { Tecla(0x5A, true); await Task.Delay(80); }
             await Task.Delay(300);

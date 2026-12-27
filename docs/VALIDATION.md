@@ -162,3 +162,9 @@ Datos de su registro y de su reporte. 55 minutos de SMPTE por SoundGrid en 22 tr
 - [x] LV1 sin errores, salvo los provocados por las pruebas (reporte).
 - **Saltos pequeños:** 4. Dos coinciden con la apertura de Arena. Los otros dos, aislados, sin afectar lanzamientos. En los 4 audios el hueco es silencio digital exacto, siempre en múltiplos de 32 muestras, y la tarjeta entrega de a 512: el audio ya llegaba incompleto a CueLine, desde SoundGrid o su driver.
 - [ ] **2 horas seguidas** de SMPTE por SoundGrid.
+
+## CueLine Beta 0.7.9 (rama `renovacion-pc`)
+Incluye la 0.7.8, que solo se publicó unos minutos. Arena, tarjeta y SMPTE simulados. 257 de 257 pruebas.
+- En Windows, con teclado y mouse de verdad: Ctrl+Z y Ctrl+Y, arrastrar un cue, cancelar con Esc, descartar, copiar entre canciones y duplicar dos acciones en otro video.
+- «En vivo» muestra las canciones recién abierta la app.
+- [ ] Revisión corta del Product Owner con su show.

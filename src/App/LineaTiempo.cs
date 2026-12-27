@@ -28,6 +28,8 @@ public sealed class LineaTiempo : FrameworkElement
     private List<Ficha> _fichas = [];
     private object? _huella;
     private readonly List<(Rect R, Cue Q)> _zonas = [];
+    /// <summary>La marca de cada cue. Sirve para tomar los que están tan juntos que su nombre no cabe.</summary>
+    private readonly List<(Rect R, Cue Q)> _barras = [];
     private Typeface? _letra, _cifras;
 
     /// <summary>Alto de la línea cuando está completa. Decide cuántas filas de nombres caben.</summary>
@@ -97,6 +99,7 @@ public sealed class LineaTiempo : FrameworkElement
         d.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));
         Repartir();
         _zonas.Clear();
+        _barras.Clear();
         double pie = 54 + (26 - 54) * f, nombres = Math.Clamp(1 - f * 2.2, 0, 1);
         double arriba = Paso * (_fichas.Select(x => x.Carril).DefaultIfEmpty(0).Max() + 1) * (1 - f);
         double y = arriba + 8, alto = Math.Max(6, h - y - pie - 8), x = Math.Clamp(_va / _largo, 0, 1) * w;
@@ -120,6 +123,7 @@ public sealed class LineaTiempo : FrameworkElement
         {
             double fx = Math.Min(k.M.Seg / _largo * w, w - 4), desde = nombres > .3 && k.Carril >= 0 ? Math.Min(Paso * k.Carril + AltoFicha, y - 6) : y - 6;
             d.DrawRectangle(Tono(k.M), null, new Rect(fx, desde, 4, y + alto + 8 - desde));
+            if (Movido is not null) _barras.Add((new Rect(fx - 6, y - 8, 16, alto + 16), k.M.Q));
         }
         if (_va >= 0)
         {
@@ -152,7 +156,7 @@ public sealed class LineaTiempo : FrameworkElement
         }
         if (_mueve is { } donde)
         {
-            var t = T("+" + Tc.DeCuadros(Cuadros(donde), _fps), 20, Tinta, true);
+            var t = T((_apoyado is { } sin && _fichas.Find(k => k.M.Q.Id == sin.Q.Id) is { Carril: < 0 } oculto ? oculto.M.Q.Nombre + "  " : "") + "+" + Tc.DeCuadros(Cuadros(donde), _fps), 20, Tinta, true);
             double tx = Math.Clamp(donde / _largo * w - t.Width / 2 - 10, 0, Math.Max(0, w - t.Width - 20)), ty = y + (alto - t.Height - 10) / 2;
             d.DrawRoundedRectangle(Sigue, null, new Rect(tx, ty, t.Width + 20, t.Height + 10), 8, 8);
             d.DrawText(t, new Point(tx + 10, ty + 5));
@@ -165,6 +169,16 @@ public sealed class LineaTiempo : FrameworkElement
         d.DrawText(der, new Point(w - der.Width, h - der.Height));
     }
 
+    /// <summary>Lo que hay bajo el mouse: primero los nombres y después la marca más cercana.</summary>
+    private (Rect R, Cue Q)? En(Point p)
+    {
+        int i = _zonas.FindLastIndex(z => z.R.Contains(p));
+        if (i >= 0) return _zonas[i];
+        var cerca = _barras.FindAll(z => z.R.Contains(p));
+        return cerca.Count == 0 ? null : cerca.MinBy(z => Math.Abs(z.R.X + z.R.Width / 2 - p.X));
+    }
+
+    internal Rect? Barra(string cue) => _barras.Find(z => z.Q.Id == cue) is { Q: not null } z ? z.R : null;
     /// <summary>Dónde está el nombre de un cue, si cabe en la línea.</summary>
     internal Rect? Lugar(string cue) => _zonas.Find(z => z.Q.Id == cue) is { Q: not null } z ? z.R : null;
 
@@ -173,17 +187,16 @@ public sealed class LineaTiempo : FrameworkElement
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         var p = e.GetPosition(this);
-        int i = _zonas.FindLastIndex(z => z.R.Contains(p));
-        if (i < 0) return;
+        if (En(p) is not { } z) return;
         e.Handled = true;
-        _apoyado = (_zonas[i].Q, _zonas[i].R, p.X);
+        _apoyado = (z.Q, z.R, p.X);
         CaptureMouse();
     }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
         var p = e.GetPosition(this);
-        if (_apoyado is not { } a) { Cursor = _zonas.Exists(z => z.R.Contains(p)) ? Cursors.Hand : null; return; }
+        if (_apoyado is not { } a) { Cursor = En(p) is null ? null : Cursors.Hand; return; }
         double corrido = p.X - a.X;
         if (Movido is null || _mueve is null && Math.Abs(corrido) < Umbral || ActualWidth < 60) return;
         // entre el inicio y el último cuadro de la canción
