@@ -171,9 +171,14 @@ Incluye la 0.7.8, que solo se publicó unos minutos. Arena, tarjeta y SMPTE simu
 
 ## Show real con la Beta 0.7.7 (Product Owner, 2026-12-27, de 02:39 a 03:52)
 Datos de su registro. CueLine en AUTOMÁTICO todo el tiempo, con SoundGrid y Arena reales.
-- [x] 21 canciones, 20 con cues: 39 acciones automáticas, todas bien. Ningún lanzamiento a mano desde CueLine y ningún error.
+- [x] 21 canciones, 20 con cues: 39 acciones automáticas enviadas sin error. Corrección: al menos 2 en modo piano probablemente no se vieron, por la falla que se describe en la 0.7.10. Ningún lanzamiento a mano desde CueLine y ningún error.
 - [x] 58 minutos de SMPTE en 19 tramos, el más largo de 5,8 minutos. Cada vez que la señal volvió, fue al inicio de otra canción: no hubo cortes a mitad de canción.
-- [x] Modo piano en secuencias rápidas de medio segundo: cada clip se soltó o fue reemplazado por el siguiente.
+- [ ] Modo piano en secuencias rápidas de medio segundo: falló, ver 0.7.10.
 - [x] Cambios y escenas guardadas durante el show, sin efecto en los lanzamientos.
 - Saltos pequeños: 2, sin cue cerca. Otra vez silencio digital exacto en múltiplos de 32 muestras, antes de llegar a CueLine.
 - No sustituye la prueba de 2 horas seguidas, salvo que el Product Owner lo decida.
+
+## CueLine Beta 0.7.10 (rama `renovacion-pc`)
+- Falla reportada por el Product Owner con la 0.7.9 y Arena real: en una capa de efectos en piano, algunos clips dejaban de lanzarse hasta activarlos a mano. En su registro aparecen como «no hubo que soltarlo, ya no estaba activo».
+- Reproducida con Arena simulado: respondían 4 de 8 lanzamientos seguidos. Corregida: 8 de 8. 263 de 263 pruebas.
+- [ ] Repetir con Arena real.

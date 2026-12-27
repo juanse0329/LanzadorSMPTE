@@ -498,21 +498,45 @@ using (var falso = new ArenaFalso(puerto))
     Limpio();
     var cuenta = System.Diagnostics.Stopwatch.StartNew();
     await c.Ejecutor.Ejecutar(Mano(piano));
-    Es(Hechas() == "+Cancion B@21" && pi.Activo && c.Notas()[0].Texto.Contains("presionado, por 0.6 s"), "piano: lo deja presionado: " + c.Notas()[0].Texto);
-    Es(await Hasta(() => !pi.Activo, 2000) && Hechas() == "+Cancion B@21,-Cancion B@21" && cuenta.ElapsedMilliseconds is > 560 and < 900, $"piano: lo suelta a los 0,6 s ({cuenta.ElapsedMilliseconds} ms)");
-    await Task.Delay(500); Es(Hechas() == "+Cancion B@21,-Cancion B@21" && c.Notas().Any(n => n.Texto == "Cancion B: soltado (cumplió sus 0.6 s)"), "piano: no limpia nada más");
+    Es(Hechas() == "-Cancion B@21,+Cancion B@21" && pi.Activo && c.Notas()[0].Texto.Contains("presionado, por 0.6 s"), "piano: lo deja presionado: " + c.Notas()[0].Texto);
+    Es(await Hasta(() => !pi.Activo, 2000) && Hechas() == "-Cancion B@21,+Cancion B@21,-Cancion B@21" && cuenta.ElapsedMilliseconds is > 560 and < 900, $"piano: lo suelta a los 0,6 s ({cuenta.ElapsedMilliseconds} ms)");
+    await Task.Delay(500); Es(Hechas() == "-Cancion B@21,+Cancion B@21,-Cancion B@21" && c.Notas().Any(n => n.Texto == "Cancion B: soltado (cumplió sus 0.6 s)"), "piano: no limpia nada más");
     Limpio(); await c.Ejecutor.Ejecutar(Mano(normal));
     Es(no.Activo && await Hasta(() => !no.Activo, 2000) && Hechas() == $"Cancion A@{no.Id},layers/by-id/{capaNo}/clear", "normal: clic y después lo quita: " + Hechas());
     Limpio(); lock (falso.Ordenes) falso.Compo.Pars["disparo"].Valor = "Piano";
     await c.Ejecutor.Ejecutar(Mano(normal)); await Hasta(() => !no.Activo, 2000);
-    Es(Hechas() == $"+Cancion A@{no.Id},-Cancion A@{no.Id}", "sigue el modo piano de la composición: " + Hechas());
+    Es(Hechas() == $"-Cancion A@{no.Id},+Cancion A@{no.Id},-Cancion A@{no.Id}", "sigue el modo piano de la composición: " + Hechas());
     lock (falso.Ordenes) falso.Compo.Pars["disparo"].Valor = "Normal";
     Limpio(); falso.SoltarNoSirve = true; await c.Ejecutor.Ejecutar(Mano(piano));
     Es(await Hasta(() => !pi.Activo, 2500) && Hechas().EndsWith("-Cancion B@21,layers/by-id/1/clear"), "si no obedece al soltarlo, limpia su capa"); falso.SoltarNoSirve = false;
-    Limpio(); await c.Ejecutor.Ejecutar(Mano(piano)); lock (falso.Ordenes) { pi.Activo = false; falso.Capas[1][1].Activo = true; }
+    Limpio(); await c.Ejecutor.Ejecutar(Mano(piano)); await Task.Delay(200); lock (falso.Ordenes) { pi.Activo = false; falso.Capas[1][1].Activo = true; }
     await Task.Delay(1000); Es(falso.Capas[1][1].Activo && Hechas() == "+Cancion B@21", "si otro ya lo reemplazó no toca nada");
     Limpio(); await c.Ejecutor.Ejecutar(Mano(piano)); await Task.Delay(400); await c.Ejecutor.Ejecutar(Mano(piano)); await Task.Delay(400);
     Es(pi.Activo && await Hasta(() => !pi.Activo, 1000), "repetirlo empieza la cuenta de nuevo");
+    // en una misma capa de efectos, uno reemplaza al otro antes de soltarse: todos deben volver a responder
+    {
+        ArenaFalso.Clip negro = pi, blanco = falso.Capas[1][1]; blanco.Estilo = "Piano";
+        Destino N = D("clip", negro.Nombre, negro.Id) with { Activa = 0.5 }, B = D("clip", blanco.Nombre, blanco.Id) with { Activa = 0.5 };
+        await Task.Delay(700); Limpio();
+        int respondio = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            await c.Ejecutor.Ejecutar(Mano(N)); if (negro.Activo) respondio++; await Task.Delay(150);
+            await c.Ejecutor.Ejecutar(Mano(B)); if (blanco.Activo && !negro.Activo) respondio++; await Task.Delay(150);
+        }
+        Es(respondio == 8, $"strobes seguidos en la misma capa: respondieron {respondio} de 8: " + Hechas());
+        Es(await Hasta(() => !blanco.Activo, 1500) && !negro.Presionado && !blanco.Presionado, "y ninguno queda presionado");
+        await Task.Delay(400);
+        // lo reemplazaron en Arena, a mano, mientras estaba presionado
+        Limpio(); await c.Ejecutor.Ejecutar(Mano(N)); await Task.Delay(200); lock (falso.Ordenes) { negro.Activo = false; blanco.Activo = true; }
+        await Task.Delay(900); Es(blanco.Activo, "reemplazado a mano: no se toca el otro");
+        await c.Ejecutor.Ejecutar(Mano(N)); Es(negro.Activo && await Hasta(() => !negro.Activo, 1500), "y el primero vuelve a responder");
+        // quedó presionado de antes, y Arena no nota soltar y presionar tan seguido: se insiste
+        await Task.Delay(400); Limpio(); lock (falso.Ordenes) { negro.Presionado = true; falso.Lento = true; }
+        await c.Ejecutor.Ejecutar(Mano(N));
+        Es(await Hasta(() => negro.Activo, 400) && await Hasta(() => c.Notas().Any(n => n.Texto.Contains("no respondió a la primera")), 400), "si no responde, insiste y lo anota: " + Hechas());
+        Es(await Hasta(() => !negro.Activo, 1500) && !negro.Presionado, "y también se suelta"); falso.Lento = false; blanco.Estilo = "Composition Determined"; await Task.Delay(400);
+    }
     Limpio(); await c.Ejecutor.Ejecutar(Mano(piano with { Activa = 0 }));
     Es(Hechas() == "Cancion B@21", "sin tiempo, el clic completo de siempre");
 

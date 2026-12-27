@@ -358,10 +358,54 @@ public sealed class Arena : IDisposable
     private Task<HttpResponseMessage> Tocar(string ruta, bool? presionar, CancellationToken c) =>
         _http.PostAsync(Url(ruta + "/connect"), presionar is { } si ? new StringContent(si ? "true" : "false", System.Text.Encoding.UTF8, "application/json") : null, c);
 
+    // Para Arena, un video en piano sigue presionado hasta que lo suelten, aunque otro ya ocupe su capa. Y uno presionado no responde.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<long, Elemento> _presionados = [];
+    /// <summary>Los que se sabe que quedaron sueltos. De los demás no hay certeza: pudieron quedar presionados antes.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _sueltos = [];
+
+
+    /// <summary>Presiona un video en piano y devuelve la respuesta. Si pudo haber quedado presionado, primero lo suelta.</summary>
+    private async Task<HttpResponseMessage> Presionar(Elemento e, CancellationToken c)
+    {
+        if (!e.Activo && !_sueltos.ContainsKey(e.Ruta)) (await Tocar(e.Ruta, false, c)).Dispose();
+        _sueltos.TryRemove(e.Ruta, out _);
+        if (e.Capa is { } capa) _presionados[capa] = e;
+        return await Tocar(e.Ruta, true, c);
+    }
+
+    /// <summary>Suelta el que estaba presionado en esa capa, porque otro lo va a reemplazar. Se hace antes: al soltar uno en piano, Arena vacía la capa.</summary>
+    private async Task SoltarAnterior(Elemento nuevo, CancellationToken c)
+    {
+        if (nuevo.Capa is not { } capa || !_presionados.TryGetValue(capa, out var viejo) || viejo.Ruta == nuevo.Ruta) return;
+        _presionados.TryRemove(capa, out _);
+        try
+        {
+            // si ya no está activo, lo reemplazaron desde Arena: no se toca lo que haya ahora. Se soltará antes de volver a usarlo
+            if (!(await Consultar(viejo.Ruta)).Activo) return;
+            using var r = await Tocar(viejo.Ruta, false, c);
+            if (r.IsSuccessStatusCode) _sueltos[viejo.Ruta] = true;
+        }
+        catch (Exception x) when (x is HttpRequestException or JsonException or IOException) { }
+    }
+
+    /// <summary>Lo suelta y lo vuelve a presionar, con una pausa para que Arena lo note.</summary>
+    public async Task Insistir(Elemento e)
+    {
+        using var plazo = new CancellationTokenSource(2000);
+        (await Tocar(e.Ruta, false, plazo.Token)).Dispose();
+        await Task.Delay(50, plazo.Token);
+        (await Presionar(e with { Activo = true }, plazo.Token)).Dispose();
+    }
+
     public async Task<string?> Soltar(Elemento e)
     {
         using var plazo = new CancellationTokenSource(2000);
         using var r = await Tocar(e.Ruta, false, plazo.Token);
+        if (r.IsSuccessStatusCode)
+        {
+            _sueltos[e.Ruta] = true;
+            if (e.Capa is { } capa && _presionados.TryGetValue(capa, out var p) && p.Ruta == e.Ruta) _presionados.TryRemove(capa, out _);
+        }
         return r.IsSuccessStatusCode ? null : $"Arena respondió {(int)r.StatusCode}";
     }
 
@@ -390,7 +434,8 @@ public sealed class Arena : IDisposable
                 try
                 {
                     using var plazo = new CancellationTokenSource(2000);
-                    using var r = await Tocar(e.Ruta, piano ? true : null, plazo.Token);
+                    if (e.Kind == "clip") await SoltarAnterior(e, plazo.Token);
+                    using var r = piano ? await Presionar(e, plazo.Token) : await Tocar(e.Ruta, null, plazo.Token);
                     (bien, texto) = r.IsSuccessStatusCode ? (true, piano ? "presionado" : "lanzado") : (false, $"Arena respondió {(int)r.StatusCode}");
                 }
                 catch (HttpRequestException) { texto = "Arena no responde"; }

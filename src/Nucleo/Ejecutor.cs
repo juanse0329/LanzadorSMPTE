@@ -87,7 +87,8 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
                     if (r.Destino.Activa > 0 || r.Piano)
                     {
                         double dura = r.Destino.Activa > 0 ? r.Destino.Activa : l.Cancion == "" ? 3 : double.PositiveInfinity;
-                        _activos[$"capa {capa}"] = Vigencia(l, r.Destino, hace, dura) with { Piano = r.Piano };
+                        var activo = _activos[$"capa {capa}"] = Vigencia(l, r.Destino, hace, dura) with { Piano = r.Piano };
+                        if (r.Piano && r.Bien) _ = Confirmar(capa, activo);
                         _cerrar.Remove(capa); _sinCerrar.Remove(capa);
                         continue;
                     }
@@ -309,6 +310,25 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
         anotar(Nivel.Bien, $"{a.D.Name}: soltado ({porque})");
         _ = Comprobar(e, capa, a.D.Name);
         return null;
+    }
+
+    /// <summary>Mira si Arena de verdad activó un video en piano. Si no, insiste una vez y lo deja anotado.</summary>
+    private async Task Confirmar(long capa, Activo a)
+    {
+        bool Vigente() => _activos.TryGetValue($"capa {capa}", out var x) && ReferenceEquals(x, a);
+        try
+        {
+            await Task.Delay(80);
+            if (!Vigente() || Arena.Buscar(arena.Actual, a.D).E is not { } e || await arena.SigueActivo(e) || !Vigente()) return;
+            await arena.Insistir(e);
+            // si mientras tanto cumplió su tiempo, que no quede presionado
+            if (!Vigente()) { if (_activos.ContainsKey($"capa {capa}")) return; await arena.Soltar(e); return; }
+            await Task.Delay(80);
+            if (!Vigente()) return;
+            bool ya = await arena.SigueActivo(e);
+            if (Vigente()) anotar(ya ? Nivel.Info : Nivel.Aviso, ya ? $"{a.D.Name}: no respondió a la primera, se volvió a presionar" : $"{a.D.Name}: se presionó dos veces y Arena no lo muestra activo");
+        }
+        catch (Exception x) when (Fallo(x)) { anotar(Nivel.Aviso, $"{a.D.Name}: no se pudo comprobar que quedó activo"); }
     }
 
     /// <summary>Si al soltarlo sigue activo, limpia su capa: nada debe quedar presionado.</summary>

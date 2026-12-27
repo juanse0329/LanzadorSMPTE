@@ -8,7 +8,7 @@ namespace LanzadorSmpte.Pruebas;
 /// <summary>Imita la API de Arena que usa la app. No reemplaza las pruebas con Arena real.</summary>
 public sealed class ArenaFalso : IDisposable
 {
-    public sealed class Clip { public long Id; public string Nombre = ""; public bool Activo; public string Estilo = "Composition Determined"; public Dictionary<string, Par> Pars = []; }
+    public sealed class Clip { public long Id; public string Nombre = ""; public bool Activo, Presionado; public DateTime Suelto; public string Estilo = "Composition Determined"; public Dictionary<string, Par> Pars = []; }
     public sealed class Par { public long Id; public string Tipo = "ParamRange"; public object Valor = 1.0; public double Max = 1, Factor = 100; public string Sufijo = "%"; public string[]? Opciones; }
     private static long _siguiente = 900000;
     public static Par Rango(double v, double max = 1, double factor = 100, string sufijo = "%") => new() { Id = _siguiente++, Valor = v, Max = max, Factor = factor, Sufijo = sufijo };
@@ -40,6 +40,8 @@ public sealed class ArenaFalso : IDisposable
     public int LecturasCompletas, Relleno, Demora;
     public bool ConWebSocket = true;
     public bool Fallar;              // responde con error, como si se estuviera cerrando
+    /// <summary>Si se suelta y se presiona casi a la vez, no alcanza a notarlo.</summary>
+    public bool Lento;
     public bool SoltarNoSirve;       // un piano que no obedece al soltarlo
     /// <summary>Modo de disparo de la composición.</summary>
     public readonly Clip Compo = new() { Id = -1, Pars = { ["disparo"] = new() { Id = 777, Tipo = "ParamChoice", Valor = "Normal", Opciones = ["Normal", "Piano", "Toggle"] } } };
@@ -150,8 +152,16 @@ public sealed class ArenaFalso : IDisposable
                     {
                         bool piano = (x.Estilo == "Composition Determined" ? (string)Compo.Pars["disparo"].Valor : x.Estilo) == "Piano";
                         Ordenes.Add((orden == "true" ? "+" : orden == "false" ? "-" : "") + x.Nombre + "@" + x.Id);
-                        if (orden != "false") foreach (var k in Capas.FirstOrDefault(q => q.Contains(x)) ?? []) k.Activo = false;
-                        x.Activo = piano ? orden == "true" || SoltarNoSirve : orden != "false" || x.Activo;
+                        // como el Arena real: uno que quedó presionado no vuelve a responder hasta que lo suelten
+                        bool toque = orden != "false" && !x.Presionado && !(Lento && DateTime.UtcNow - x.Suelto < TimeSpan.FromMilliseconds(20));
+                        if (toque)
+                        {
+                            foreach (var k in Capas.FirstOrDefault(q => q.Contains(x)) ?? []) k.Activo = false;
+                            x.Activo = !piano || orden == "true" || SoltarNoSirve;
+                        }
+                        if (orden == "false" && piano && !SoltarNoSirve) x.Activo = false;
+                        if (orden == "false" && x.Presionado) x.Suelto = DateTime.UtcNow;
+                        if (orden == "true" ? toque : true) x.Presionado = orden == "true";
                     }
                     c.Response.StatusCode = 204;
                 }
