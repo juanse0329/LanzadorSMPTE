@@ -535,6 +535,14 @@ using (var falso = new ArenaFalso(puerto))
     c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:01:15"));
     Es(await Hasta(() => Val(pi, "opacidad") == 0.1, 3000) && await Hasta(() => Val(pi, "opacidad") == 0.5, 3000) && Suena() is > 2.95 and < 3.3, $"efecto a mitad: vuelve al valor del cue anterior ({Suena():0.00})");
     c.Simulador.Cortar(); Es(await Hasta(() => Val(pi, "opacidad") == 1, 8000), "y al cortar, al original");
+    // al volver la señal no se relanza un video que otro cue ya había reemplazado
+    c.BorrarCue("base"); await Parar(); string otroB = falso.Capas[1][1].Nombre; long idB = falso.Capas[1][1].Id;
+    Cue2(D("clip", "Cancion B", 21) with { Volver = true });
+    c.GuardarCue(cb.Id, new Cue { Id = "tapa", Desfase = "00:00:02", Targets = [D("clip", otroB, idB)] });
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:15")); Es(await Hasta(() => falso.Capas[1][1].Activo, 4000), "el segundo cue ocupa la capa");
+    c.Simulador.Cortar(); await Task.Delay(6000); lock (falso.Ordenes) falso.Ordenes.Clear();
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:03:00")); await Task.Delay(1500);
+    Es(falso.Capas[1][1].Activo && !Hechas().Contains("Cancion B@21"), "al volver la señal no relanza el video ya reemplazado: " + Hechas());
     // al cerrar la app
     Limpio(); c.PonerAutomatico(false); await c.Ejecutor.Ejecutar(Mano(piano with { Activa = 60 })); await c.DevolverControles();
     Es(!pi.Activo, "al cerrar la app nada queda presionado");

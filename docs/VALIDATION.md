@@ -146,7 +146,7 @@ Audio, tarjeta y Arena simulados. 202 de 202 pruebas en Windows.
 - El Product Owner cree que cerró a mano los videos que no aparecían cerrados, sin estar seguro. Desde esta versión lo dice el registro.
 
 ## CueLine Beta 0.7.7 (rama `renovacion-pc`)
-Arena y SMPTE simulados. 236 pruebas, 34 nuevas.
+Arena y SMPTE simulados. 236 de 236 pruebas en Windows, y 238 de 238 fuera de Windows con dos agregadas después. Ventana del editor revisada en capturas.
 - Piano, normal y control: a los segundos pedidos por el SMPTE, con pausa, corte, salto, regreso, entrada a mitad y BLOQUEADO.
 - Un show con el formato de la 0.7.6 abre con las mismas acciones.
 - Corregido: al volver la señal después de un corte largo se podía relanzar un video que otro cue ya había reemplazado.
