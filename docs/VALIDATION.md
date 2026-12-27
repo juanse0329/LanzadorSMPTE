@@ -150,4 +150,15 @@ Arena y SMPTE simulados. 236 de 236 pruebas en Windows, y 238 de 238 fuera de Wi
 - Piano, normal y control: a los segundos pedidos por el SMPTE, con pausa, corte, salto, regreso, entrada a mitad y BLOQUEADO.
 - Un show con el formato de la 0.7.6 abre con las mismas acciones.
 - Corregido: al volver la señal después de un corte largo se podía relanzar un video que otro cue ya había reemplazado.
-- [ ] **Con Arena real: el modo piano.** Que se quede presionado y se suelte. La forma de pedirlo sale de la documentación y el foro de Resolume, no de una prueba.
+- [x] Con Arena real: ver abajo.
+
+### Prueba con SoundGrid y Arena reales (Product Owner, 2026-12-27, de 00:00 a 02:00)
+Datos de su registro y de su reporte. 55 minutos de SMPTE por SoundGrid en 22 tramos, el más largo de 16 minutos, y 5 minutos con el simulador.
+- [x] Piano: se presiona y se suelta a su tiempo, a mano y con SMPTE, también en BLOQUEADO. Nunca hubo que limpiar la capa.
+- [x] Clip normal por 6 s y opacidad con regreso suave.
+- [x] Al detenerse el SMPTE, lo activo se quita a los 5 segundos.
+- [x] Ningún lanzamiento falló.
+- [x] Cerrar y abrir Arena, cerrar y abrir CueLine, desconectar el cable: todo volvió (reporte). El registro muestra a Arena reconectada en 8 s.
+- [x] LV1 sin errores, salvo los provocados por las pruebas (reporte).
+- **Saltos pequeños:** 4. Dos coinciden con la apertura de Arena. Los otros dos, aislados, sin afectar lanzamientos. En los 4 audios el hueco es silencio digital exacto, siempre en múltiplos de 32 muestras, y la tarjeta entrega de a 512: el audio ya llegaba incompleto a CueLine, desde SoundGrid o su driver.
+- [ ] **2 horas seguidas** de SMPTE por SoundGrid.
