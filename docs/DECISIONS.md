@@ -65,3 +65,6 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D060 | Un cuadro de SMPTE que no tenga 80 bits justos se descarta: es la unión de dos pedazos | APPROVED |
 | D061 | Cada salto pequeño se investiga un segundo después: el registro dice si la tarjeta no entregó audio, si se perdió en CueLine o si ya venía dañado, y guarda medio segundo de audio. Reemplaza la causa inmediata de D056 | APPROVED |
 | D062 | El registro dice qué pasó con cada video al terminar su canción: cerrado, ya no estaba activo, no está en Arena o su cue no pide cerrarlo | APPROVED |
+| D063 | Cada acción de video o control dice cuánto queda activa: hasta que otra la cambie, durante unos segundos o hasta el final de la canción. Al cumplirse, el video en piano se suelta, el normal se quita y el control vuelve al valor que tenía, de golpe o en unos segundos. Los segundos los cuenta el SMPTE; a mano, el computador | APPROVED |
+| D064 | Lo que ya está activo por un tiempo se suelta también en BLOQUEADO. Los cues existentes quedan igual | APPROVED |
+| D065 | No se avisa de canciones sin cue al pasar a AUTOMÁTICO | APPROVED |

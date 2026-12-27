@@ -66,6 +66,16 @@ Una acción ya cargada se puede abrir, cambiar y guardar en su mismo lugar, sin 
 - **Cerrar el video al terminar:** ocurre al salir de la canción o al devolverla antes de su cue. Si se pierde la señal, a los 5 segundos (0.5.0); si vuelve en el mismo punto, se lanza de nuevo. Si la canción que sigue ocupa esa capa, o ya la reemplazó otro video, no se toca.
 - **Vista acoplada:** sigue la esquina inferior derecha de Arena, se esconde al minimizarla o al pasar a otro programa y no toma el teclado. Suelta, queda fija siempre visible. No es un panel dentro de Arena: tapa lo que tenga debajo.
 
+### Queda activa (0.7.7)
+- Los segundos cuentan desde que empieza la acción, incluida su transición. Una pausa corta del SMPTE no cuenta como tiempo.
+- Entrar a mitad de canción: se activa por lo que falta; si ya pasó, no se activa y el registro lo dice.
+- Señal detenida 5 segundos, salto, cambio de canción o de escena, o cierre normal de CueLine: se suelta. Nada queda presionado.
+- Si otro video ya ocupó la capa, u otra acción cambió el control, no se toca.
+- Piano: se presiona y se suelta con `connect` en `true` y `false`. El modo se lee del video o, si no tiene propio, de la composición. Si al soltarlo sigue activo, se limpia su capa.
+- Un video en piano marcado «Hasta el final de la canción» queda presionado hasta ese momento.
+- Si Arena no responde al soltar, se avisa y se reintenta cuando responda.
+- No aplica a columnas, grupos ni otras acciones.
+
 ### CueLine (0.6.0)
 - **Línea gráfica:** colores, tipografías y movimientos de la guía, definidos en `src/App/Tema.xaml` y `Efectos.cs`. Tipografías incluidas en el programa (licencia OFL). Logo vectorial en `docs/cueline.svg`.
 - **Avisos propios:** al salir de una escena con cambios se elige Guardar, No guardar o Cancelar. Esc cancela.

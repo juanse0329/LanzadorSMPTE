@@ -47,13 +47,20 @@
           <Button x:Name="BotonProbar" Content="Probar ahora" Click="AlProbar" ToolTip="Lo hace ya mismo en Arena"/>
           <Button x:Name="BotonAnadir" Content="Añadir al cue" Style="{StaticResource BotonMarcado}" Click="AlAnadir" Margin="8,0,0,0"/>
         </StackPanel>
-        <StackPanel Orientation="Horizontal">
+        <WrapPanel VerticalAlignment="Center">
           <TextBlock x:Name="Indicacion" Text="Elige dónde, qué efecto u opción y qué control." VerticalAlignment="Center" Foreground="{StaticResource Suave}"/>
           <StackPanel x:Name="PanelValor" Margin="0,0,14,0"><TextBlock x:Name="TituloValor" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/>
             <Grid><TextBox x:Name="Valor" Width="190" HorizontalAlignment="Left" AutomationProperties.Name="Valor"/><ComboBox x:Name="Lista" Width="190" HorizontalAlignment="Left" AutomationProperties.Name="Valor"/></Grid></StackPanel>
           <StackPanel x:Name="PanelTiempo" Margin="0,0,14,0"><TextBlock x:Name="TituloTiempo" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/><TextBox x:Name="Tiempo" Text="0" Width="110" AutomationProperties.Name="Segundos"/></StackPanel>
-          <CheckBox x:Name="Volver" VerticalAlignment="Bottom" Margin="0,0,0,2"><TextBlock x:Name="TextoVolver" FontSize="12"/></CheckBox>
-        </StackPanel>
+          <StackPanel x:Name="PanelQueda" Orientation="Horizontal">
+            <StackPanel Margin="0,0,14,0"><TextBlock Text="Queda activa" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/>
+              <ComboBox x:Name="Queda" Width="236" SelectedIndex="0" SelectionChanged="AlElegirQueda" HorizontalAlignment="Left" AutomationProperties.Name="Queda activa">
+                <ComboBoxItem Content="Hasta que otra la cambie"/><ComboBoxItem Content="Durante unos segundos"/><ComboBoxItem Content="Hasta el final de la canción"/>
+              </ComboBox></StackPanel>
+            <StackPanel x:Name="PanelCuantos" Margin="0,0,14,0"><TextBlock Text="Segundos" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/><TextBox x:Name="Cuantos" Text="6" Width="90" ToolTip="Se cuentan desde que empieza, con el SMPTE" AutomationProperties.Name="Segundos que queda activa"/></StackPanel>
+            <StackPanel x:Name="PanelRegreso" Margin="0,0,14,0"><TextBlock Text="Vuelve en (segundos)" Style="{StaticResource Etiqueta}" Margin="0,0,0,4"/><TextBox x:Name="Regreso" Text="0" Width="130" ToolTip="Cuánto tarda en volver al valor que tenía. Con 0 vuelve de golpe" AutomationProperties.Name="Vuelve en, segundos"/></StackPanel>
+          </StackPanel>
+        </WrapPanel>
       </DockPanel>
     </Border>
     <DockPanel Grid.Row="4" Margin="0,14,0,0">

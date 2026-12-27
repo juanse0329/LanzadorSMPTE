@@ -28,15 +28,24 @@ public sealed record Destino
     public double Segundos { get; init; }
     /// <summary>Al terminar la canción: volver al valor original o, si lanza un video, cerrarlo.</summary>
     public bool Volver { get; init; }
+    /// <summary>Segundos que queda activa, contados desde que empieza. Cero = hasta que otra la cambie, o hasta el final si Volver.</summary>
+    public double Activa { get; init; }
+    /// <summary>Lo que tarda un control en volver al valor que tenía. Cero = de golpe.</summary>
+    public double Vuelve { get; init; }
+
+    /// <summary>Hay que deshacerla en algún momento.</summary>
+    [System.Text.Json.Serialization.JsonIgnore] public bool Termina => Volver || Activa > 0;
+
+    private string Regreso => (Activa > 0 ? $", por {Activa:0.##} s, y volver" : Volver ? ", y volver al final" : "") + (Termina && Vuelve > 0 ? $" en {Vuelve:0.##} s" : "");
 
     public string Describir() => Accion switch
     {
-        "lanzar" => Volver ? "lanzar, y cerrar al terminar" : "lanzar",
+        "lanzar" => Activa > 0 ? $"lanzar por {Activa:0.##} s" : Volver ? "lanzar, y cerrar al terminar" : "lanzar",
         "seleccionar" => "seleccionar",
         "limpiar" => "limpiar",
         "cambiar" => "cambiar a este deck",
         "apagar" => "apagar todo",
-        "poner" => $"{Control} a {Muestra}" + (Segundos > 0 ? $" en {Segundos:0.##} s" : "") + (Volver ? ", y volver al final" : ""),
+        "poner" => $"{Control} a {Muestra}" + (Segundos > 0 ? $" en {Segundos:0.##} s" : "") + Regreso,
         "esperar" => $"esperar {Segundos:0.##} s",
         "bloquear" => "bloquear el automático",
         "cue" => $"ejecutar «{Name}»",
@@ -62,7 +71,7 @@ public sealed record Cue
         foreach (var d in Targets)
         {
             if (d.Accion == "esperar") espera += d.Segundos;
-            total = Math.Max(total, espera + (d.Accion == "poner" ? d.Segundos : d.Accion == "cue" ? buscar(d.Texto ?? "")?.Dura(_ => null) ?? 0 : 0));
+            total = Math.Max(total, espera + (d.Activa > 0 ? d.Activa : d.Accion == "poner" ? d.Segundos : d.Accion == "cue" ? buscar(d.Texto ?? "")?.Dura(_ => null) ?? 0 : 0));
         }
         return total;
     }
@@ -110,6 +119,8 @@ public sealed record Lanzamiento(string Nombre, IReadOnlyList<Paso> Pasos, strin
     public string Cancion { get; init; } = "";
     /// <summary>La canción se devolvió: hay que deshacer los valores que cambiaron cues posteriores.</summary>
     public bool Atras { get; init; }
+    /// <summary>Segundo del SMPTE en que se decidió. Nulo si fue a mano: el tiempo lo cuenta el computador.</summary>
+    public double? Hora { get; init; }
     /// <summary>Es la continuación de un cue, después de una espera.</summary>
     public bool Diferido { get; init; }
     /// <summary>Volvió la señal: se ponen otra vez los controles, sin relanzar videos.</summary>

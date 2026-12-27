@@ -100,6 +100,8 @@ public sealed class Control : IDisposable
     public Ejecutor Ejecutor { get; }
     private sealed record Fin(string Cancion, bool Natural);
     private sealed record Olvido;
+    private sealed record Vencidos;
+    private volatile bool _venciendo;
     private sealed record Devolucion(bool Pedida, TaskCompletionSource? Lista = null);
     public Simulador Simulador { get; } = new();
     public Show Show { get; private set; } = new();
@@ -123,6 +125,7 @@ public sealed class Control : IDisposable
         _ = Task.Run(EscribirRegistro);
         _ = Task.Run(AtenderLanzamientos);
         _ = Task.Run(PrepararSiguiente);
+        _ = Task.Run(VigilarActivos);
         Cargar();
         Show = Ordenada(Show);
         Comparar();
@@ -503,11 +506,20 @@ public sealed class Control : IDisposable
         await foreach (var x in _lanzar.Reader.ReadAllAsync(_fin.Token))
         {
             bool auto = Monitor.Con(m => m.Automatico);
-            if (x is Olvido) { Ejecutor.OlvidarCierres(); continue; }
+            if (x is Olvido) { await Ejecutor.OlvidarCierres(); continue; }
+            if (x is Vencidos)
+            {
+                // también bloqueado: lo que ya se activó cumple su tiempo
+                try { await Ejecutor.Vencer(Monitor.Con(m => m.Ultimo)); }
+                catch (Exception e) { Anotar(Nivel.Error, $"Al soltar lo que cumplió su tiempo: {e.Message}"); }
+                _venciendo = false;
+                continue;
+            }
             if (x is Devolucion v)
             {
                 try
                 {
+                    await (v.Pedida ? Ejecutor.SoltarTodo("se devolvió todo") : Ejecutor.SoltarDe(null, [], "se detuvo el SMPTE"));
                     if (auto || v.Pedida) await Ejecutor.DevolverTodo(); else Ejecutor.CancelarEsperas();
                     if (auto && !v.Pedida) await Ejecutor.Cerrar(Ejecutor.TomarCierres(null, []));     // se detuvo el reloj
                     if (auto && !v.Pedida) Ejecutor.ContarAbiertos(null, []);
@@ -521,11 +533,12 @@ public sealed class Control : IDisposable
                 // bloqueado = nada sale solo, tampoco los valores originales
                 try
                 {
-                    if (!auto) { Ejecutor.CancelarEsperas(); continue; }
-                    await (f.Natural ? Ejecutor.Terminar(f.Cancion) : Ejecutor.DevolverTodo());
-                    // si la canción que sigue ya va a ocupar esa capa, no se cierra: así no queda en negro
+                    if (!auto) { Ejecutor.CancelarEsperas(); await Ejecutor.SoltarDe(f.Cancion, [], "se salió de la canción"); continue; }
                     _lanzar.Reader.TryPeek(out var sigue);
                     HashSet<long> ocupadas = sigue is Lanzamiento { Motivo: "automático" } s ? Ejecutor.Capas(s.Pasos) : [];
+                    await Ejecutor.SoltarDe(f.Cancion, ocupadas, f.Natural ? "terminó la canción" : "se salió de la canción");
+                    await (f.Natural ? Ejecutor.Terminar(f.Cancion) : Ejecutor.DevolverTodo());
+                    // si la canción que sigue ya va a ocupar esa capa, no se cierra: así no queda en negro
                     var cierres = Ejecutor.TomarCierres(f.Cancion, ocupadas);
                     Ejecutor.ContarAbiertos(f.Cancion, ocupadas);
                     if (cierres.Count > 0) _ = Ejecutor.Cerrar(cierres);
@@ -543,6 +556,18 @@ public sealed class Control : IDisposable
                 Anotar(Nivel.Error, $"«{l.Nombre}»: error inesperado, {e.Message}");
             }
             if (l.Pasos.Count > 0 && !l.SoloControles) UltimoLanzamiento = (l.Nombre, bien, DateTime.Now);
+        }
+    }
+
+    /// <summary>Mira la hora mientras haya algo activo por un tiempo.</summary>
+    private async Task VigilarActivos()
+    {
+        while (!_fin.IsCancellationRequested)
+        {
+            await Task.Delay(Ejecutor.HayActivos ? 10 : 50, _fin.Token);
+            if (_venciendo || !Ejecutor.HayActivos || !Ejecutor.HayVencidos(Monitor.Con(m => m.Ultimo))) continue;
+            _venciendo = true;
+            _lanzar.Writer.TryWrite(new Vencidos());
         }
     }
 

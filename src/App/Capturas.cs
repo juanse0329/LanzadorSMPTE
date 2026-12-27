@@ -150,7 +150,12 @@ internal static class Capturas
             ed.Controles.SelectedIndex = 1;
             ed.Valor.Text = "120 %";
             ed.Tiempo.Text = "2";
-            ed.Volver.IsChecked = true;
+            ed.Queda.SelectedIndex = 1;
+            ed.Cuantos.Text = "1";
+            ed.Regreso.Text = "1.5";
+            ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            if (!ed.Falla.Text.Contains("al menos ese tiempo")) throw new InvalidOperationException("Dejó una acción más corta que su transición: " + ed.Falla.Text);
+            ed.Cuantos.Text = "6";
             ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await Task.Delay(300);
             Foto(v, "editor");
@@ -160,13 +165,13 @@ internal static class Capturas
             ed.Elegidos.SelectedIndex = antes - 1;
             ed.BotonEditar.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await Task.Delay(1000);
-            if (ed.Valor.Text != "120 %" || ed.Tiempo.Text != "2" || ed.Volver.IsChecked != true) throw new InvalidOperationException($"Editar no cargó los valores: {ed.Valor.Text}, {ed.Tiempo.Text}");
+            if (ed.Valor.Text != "120 %" || ed.Tiempo.Text != "2" || ed.Queda.SelectedIndex != 1 || ed.Cuantos.Text != "6" || ed.Regreso.Text.Replace(',', '.') != "1.5") throw new InvalidOperationException($"Editar no cargó los valores: {ed.Valor.Text}, {ed.Tiempo.Text}");
             ed.Valor.Text = "80";
             Foto(v, "editando");
             ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await Task.Delay(300);
             string final = ed.Elegidos.Items[antes - 1]!.ToString()!;
-            if (ed.Elegidos.Items.Count != antes || !final.Contains("80 %")) throw new InvalidOperationException("Editar no reemplazó la acción: " + final);
+            if (ed.Elegidos.Items.Count != antes || !final.Contains("80 %") || !final.Contains("por 6 s, y volver en 1")) throw new InvalidOperationException("Editar no reemplazó la acción: " + final);
             // reemplazar el video de una acción: cambia el elemento y se conserva lo que hacía
             async Task Cambiar(int accion, string por, string hace)
             {
@@ -184,6 +189,22 @@ internal static class Capturas
             }
             await Cambiar(0, "Ciudad de noche", "lanzar");
             await Cambiar(antes - 1, "Ciudad de noche", "80 %");
+            // un video por unos segundos, y uno hasta el final
+            ed.Elementos.SelectedIndex = 0;
+            await Task.Delay(600);
+            ed.Queda.SelectedIndex = 1;
+            ed.Cuantos.Text = "30";
+            await Task.Delay(200);
+            Foto(v, "queda-video");
+            ed.Queda.IsDropDownOpen = true;
+            await Task.Delay(400);
+            ed.Queda.IsDropDownOpen = false;
+            ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            string breve = ed.Elegidos.Items[^1]!.ToString()!;
+            if (!breve.EndsWith("lanzar por 30 s")) throw new InvalidOperationException("No guardó los segundos del video: " + breve);
+            ed.Queda.SelectedIndex = 2;
+            ed.BotonAnadir.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            if (!ed.Elegidos.Items[^1]!.ToString()!.Contains("al terminar")) throw new InvalidOperationException("No guardó cerrar al final: " + ed.Elegidos.Items[^1]);
             ed.Tipo.SelectedIndex = 2;
             ed.Close();
             await Task.Delay(500);

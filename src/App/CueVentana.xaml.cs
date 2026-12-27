@@ -27,7 +27,7 @@ public partial class CueVentana : Hoja
     private bool _cargando, _leyendo;
     private Quiere? _quiere;
     /// <summary>Lo que debe quedar elegido cuando lleguen los controles de otro elemento.</summary>
-    private sealed record Quiere(string? Ruta, string Control, string Accion, string? Cue, string Valor, string Tiempo, bool Volver);
+    private sealed record Quiere(string? Ruta, string Control, string Accion, string? Cue, string Valor, string Tiempo, int Queda, string Cuantos, string Regreso);
     private readonly ObservableCollection<Elegido> _elegidos;
 
     public CueVentana(Control control, string cancion, Cue? cue)
@@ -96,7 +96,7 @@ public partial class CueVentana : Hoja
         // al reemplazar un video, grupo o capa por otro se conserva lo que hacía
         if (_editando is null) _quiere = null;
         else if (!_leyendo && Controles.SelectedItem is Opcion o)
-            _quiere = new(o.P?.Ruta, o.Texto, o.Accion?.Accion ?? "poner", o.Accion?.Texto, o.P?.Tipo is "si" or "lista" ? Lista.SelectedItem as string ?? "" : Valor.Text, Tiempo.Text, Volver.IsChecked == true);
+            _quiere = new(o.P?.Ruta, o.Texto, o.Accion?.Accion ?? "poner", o.Accion?.Texto, o.P?.Tipo is "si" or "lista" ? Lista.SelectedItem as string ?? "" : Valor.Text, Tiempo.Text, Queda.SelectedIndex, Cuantos.Text, Regreso.Text);
         _ = Reemplazar();
     }
 
@@ -117,7 +117,7 @@ public partial class CueVentana : Hoja
         Controles.ScrollIntoView(o);
         if (p is not null) { Valor.Text = q.Valor; Lista.SelectedItem = q.Valor; }
         Tiempo.Text = q.Tiempo;
-        Volver.IsChecked = q.Volver;
+        (Queda.SelectedIndex, Cuantos.Text, Regreso.Text) = (q.Queda, q.Cuantos, q.Regreso);
         Falla.Text = "";
         return true;
     }
@@ -196,8 +196,9 @@ public partial class CueVentana : Hoja
         PanelTiempo.Visibility = V(p?.Tipo == "rango" || espera);
         TituloTiempo.Text = espera ? "Esperar (segundos)" : "En (segundos)";
         bool video = o?.Accion is { Accion: "lanzar", Kind: "clip" };
-        Volver.Visibility = V(p is not null || video);
-        TextoVolver.Text = video ? "Cerrar el video\nal terminar la canción" : "Volver al valor original\nal terminar la canción";
+        PanelQueda.Visibility = V(p is not null || video);
+        PanelQueda.Margin = new(0, p is null ? 0 : 10, 0, 0);
+        MostrarQueda();
         if (video) Indicacion.Visibility = Visibility.Collapsed;
         BotonAnadir.IsEnabled = BotonProbar.IsEnabled = o is not null;
         BotonProbar.Visibility = V(!espera);
@@ -208,23 +209,40 @@ public partial class CueVentana : Hoja
         Lista.SelectedItem = p.Mostrar(p.Numero, p.Texto);
     }
 
+    private void AlElegirQueda(object s, RoutedEventArgs e) => MostrarQueda();
+
+    /// <summary>Los segundos solo aparecen cuando hacen falta.</summary>
+    private void MostrarQueda()
+    {
+        if (PanelRegreso is null) return;
+        PanelCuantos.Visibility = Queda.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+        // volver poco a poco solo tiene sentido en un control con recorrido, no en un sí o no
+        PanelRegreso.Visibility = Queda.SelectedIndex > 0 && (Controles?.SelectedItem as Opcion)?.P?.Tipo == "rango" ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private Destino Armar()
     {
         if (Controles.SelectedItem is not Opcion o || Elementos.SelectedItem is not Elemento x) throw new FormatException("Elige primero un control.");
-        double Seg(double min) => double.TryParse(Tiempo.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v)
+        double Seg(double min, TextBox? de = null) => double.TryParse((de ?? Tiempo).Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v)
             && v >= min && v <= 600 ? v : throw new FormatException($"Escribe los segundos, entre {min:0.#} y 600.");
-        if (o.Accion is { } a) return a.Accion == "esperar" ? a with { Segundos = Seg(0.1) } : a is { Accion: "lanzar", Kind: "clip" } ? a with { Volver = Volver.IsChecked == true } : a;
+        Destino Durar(Destino d)
+        {
+            if (Queda.SelectedIndex == 1) d = d with { Activa = Seg(0.1, Cuantos) }; else if (Queda.SelectedIndex == 2) d = d with { Volver = true };
+            if (d.Termina && PanelRegreso.Visibility == Visibility.Visible) d = d with { Vuelve = Seg(0, Regreso) };
+            return d.Activa > 0 && d.Activa < d.Segundos ? throw new FormatException($"Tarda {d.Segundos:0.##} s en llegar al valor: debe quedar activa al menos ese tiempo.") : d;
+        }
+        if (o.Accion is { } a) return a.Accion == "esperar" ? a with { Segundos = Seg(0.1) } : a is { Accion: "lanzar", Kind: "clip" } ? Durar(a) : a;
         var p = o.P!;
         double? n = null;
         string? t = null;
         if (p.Tipo == "si") n = Lista.SelectedItem as string == "Sí" ? 1 : 0;
         else if (p.Tipo == "lista") t = Lista.SelectedItem as string ?? throw new FormatException("Elige un valor de la lista.");
         else (n, t) = p.Entender(Valor.Text);
-        return new Destino
+        return Durar(new Destino
         {
             Kind = x.Kind, Name = x.Name, Parent = x.Parent, Id = x.Id, Capa = x.Capa, Accion = "poner", Ruta = p.Ruta, Control = p.Grupo == "General" ? p.Nombre : $"{p.Grupo}, {p.Nombre}",
-            Numero = n, Texto = t, Muestra = p.Mostrar(n, t), Segundos = p.Tipo == "rango" ? Seg(0) : 0, Volver = Volver.IsChecked == true
-        };
+            Numero = n, Texto = t, Muestra = p.Mostrar(n, t), Segundos = p.Tipo == "rango" ? Seg(0) : 0
+        });
     }
 
     private void Hacer(Action<Destino> f)
@@ -271,7 +289,8 @@ public partial class CueVentana : Hoja
         var d = x.D;
         Editando(x);
         bool lista = d.Texto is not null && d.Accion == "poner";
-        _quiere = new(d.Accion == "poner" ? d.Ruta : null, d.Control ?? "", d.Accion, d.Accion == "cue" ? d.Texto : null, lista ? d.Texto! : d.Muestra ?? "", d.Segundos.ToString("0.##"), d.Volver);
+        _quiere = new(d.Accion == "poner" ? d.Ruta : null, d.Control ?? "", d.Accion, d.Accion == "cue" ? d.Texto : null, lista ? d.Texto! : d.Muestra ?? "", d.Segundos.ToString("0.##"),
+            d.Activa > 0 ? 1 : d.Volver ? 2 : 0, d.Activa > 0 ? d.Activa.ToString("0.##") : "6", d.Vuelve.ToString("0.##"));
         _cargando = true;
         try
         {

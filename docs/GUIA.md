@@ -44,9 +44,14 @@ Para cambiar una acción, elígela en la lista, pulsa **Editar**, haz el cambio 
 
 ### Opciones útiles
 
-- **Cerrar el video al terminar la canción:** aparece al lanzar un video.
-- **Volver al valor original al terminar la canción:** aparece al cambiar un control, como la opacidad.
+- **Queda activa:** cuánto dura la acción. Aparece al lanzar un video o al cambiar un control.
+  - **Hasta que otra la cambie:** se queda así.
+  - **Durante unos segundos:** al cumplirse, un video en modo piano se suelta, uno normal se quita y un control vuelve al valor que tenía antes. Los segundos los cuenta el SMPTE desde que empieza la acción; si lanzas a mano, los cuenta el computador.
+  - **Hasta el final de la canción:** lo mismo, al salir de la canción.
+- **Vuelve en (segundos):** el control vuelve poco a poco. Con 0 vuelve de golpe.
 - **En (segundos):** el cambio ocurre poco a poco durante ese tiempo.
+- Si entras a mitad de canción, lo que dura unos segundos se activa solo por lo que le falta. Si su tiempo ya pasó, no se activa.
+- En BLOQUEADO, lo que ya estaba activo termina a su tiempo.
 - **Desactivar:** el cue se queda en la lista, pero no se lanza.
 
 ## Ensayar con el simulador

@@ -144,3 +144,10 @@ Audio, tarjeta y Arena simulados. 202 de 202 pruebas en Windows.
 - El modo nuevo volvió a dar 0 saltos y 0 bloques perdidos en 45 segundos; el anterior, 4 saltos y 13 bloques.
 - [ ] Con la LV1: causa de los saltos que quedan.
 - El Product Owner cree que cerró a mano los videos que no aparecían cerrados, sin estar seguro. Desde esta versión lo dice el registro.
+
+## CueLine Beta 0.7.7 (rama `renovacion-pc`)
+Arena y SMPTE simulados. 236 pruebas, 34 nuevas.
+- Piano, normal y control: a los segundos pedidos por el SMPTE, con pausa, corte, salto, regreso, entrada a mitad y BLOQUEADO.
+- Un show con el formato de la 0.7.6 abre con las mismas acciones.
+- Corregido: al volver la señal después de un corte largo se podía relanzar un video que otro cue ya había reemplazado.
+- [ ] **Con Arena real: el modo piano.** Que se quede presionado y se suelte. La forma de pedirlo sale de la documentación y el foro de Resolume, no de una prueba.

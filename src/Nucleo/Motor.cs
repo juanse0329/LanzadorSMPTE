@@ -171,8 +171,9 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
         if (regreso && !otra && !atras && Automatico)
         {
             // el reloj se había detenido y los controles volvieron a su original: se ponen como iban
-            var antes = tramo.Cues.Where(q => _hechos.Contains(q.Cue.Id) && toca?.Contains(q) != true && Hora_(tramo, q) <= t && q.Cue.Targets.Any(d => d.Accion != "lanzar" || d.Volver)).ToArray();
-            if (antes.Length > 0) lanzar(new(tramo.C.Nombre, Pasos(tramo, antes, t), "volvió la señal", true) { Cancion = tramo.C.Id, SoloControles = true });
+            // van todos los cues que ya pasaron: el que reemplazó a otro también cuenta para saber qué quedaba puesto
+            var antes = tramo.Cues.Where(q => _hechos.Contains(q.Cue.Id) && toca?.Contains(q) != true && Hora_(tramo, q) <= t).ToArray();
+            if (antes.Any(q => q.Cue.Targets.Any(d => d.Accion != "lanzar" || d.Termina))) lanzar(new(tramo.C.Nombre, Pasos(tramo, antes, t), "volvió la señal", true) { Cancion = tramo.C.Id, Hora = t, SoloControles = true });
         }
         if (toca is null && !(atras && !otra)) return;
         if (toca is not null || atras) (Vuelta, CueBloqueado) = (Vuelta + 1, !Automatico);
@@ -180,7 +181,7 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
         string nombre = toca.Count == 0 ? tramo.C.Nombre : Nombre(tramo.C, toca[^1].Cue);
         if (Automatico)
             lanzar(new(nombre, Pasos(tramo, toca, t),
-                "automático", toca.Count > 1) { Cancion = tramo.C.Id, Atras = atras && !otra });
+                "automático", toca.Count > 1) { Cancion = tramo.C.Id, Hora = t, Atras = atras && !otra });
         else if (toca.Count > 0) anotar(Nivel.Aviso, $"BLOQUEADO: no se lanzó «{nombre}»");
     }
 

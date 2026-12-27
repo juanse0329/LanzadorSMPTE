@@ -444,6 +444,115 @@ using (var falso = new ArenaFalso(puerto))
     c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:04:00"));
     Es(await Hasta(() => Veces() == 2, 3000), "y si vuelve la señal lo lanza de nuevo");
     c.Simulador.Cortar();
+
+    // ---------- Queda activa: acciones que duran unos segundos ----------
+    await Hasta(() => c.Monitor.Estado().SinSenal, 2000); await Task.Delay(5500);
+    c.PonerAutomatico(false);
+    ArenaFalso.Clip pi, no;
+    lock (falso.Ordenes)
+    {
+        falso.Capas[1][0] = pi = new() { Id = 21, Nombre = "Cancion B", Estilo = "Piano", Pars = ArenaFalso.Video() };
+        no = falso.Capas[0].First(k => k.Nombre == "Cancion A");
+    }
+    await c.Arena.Actualizar();
+    void Limpio() { lock (falso.Ordenes) { foreach (var k in falso.Capas.SelectMany(x => x)) k.Activo = false; falso.Ordenes.Clear(); } }
+    string Hechas() { lock (falso.Ordenes) return string.Join(",", falso.Ordenes); }
+    Lanzamiento Mano(params Destino[] ds) => Lz(false, ds);
+    Destino piano = D("clip", "Cancion B", 21) with { Activa = 0.6 }, normal = D("clip", "Cancion A", no.Id) with { Activa = 0.6 };
+    int capaNo = falso.Capas.FindIndex(x => x.Contains(no));
+    Limpio();
+    var cuenta = System.Diagnostics.Stopwatch.StartNew();
+    await c.Ejecutor.Ejecutar(Mano(piano));
+    Es(Hechas() == "+Cancion B@21" && pi.Activo && c.Notas()[0].Texto.Contains("presionado, por 0.6 s"), "piano: lo deja presionado: " + c.Notas()[0].Texto);
+    Es(await Hasta(() => !pi.Activo, 2000) && Hechas() == "+Cancion B@21,-Cancion B@21" && cuenta.ElapsedMilliseconds is > 560 and < 900, $"piano: lo suelta a los 0,6 s ({cuenta.ElapsedMilliseconds} ms)");
+    await Task.Delay(500); Es(Hechas() == "+Cancion B@21,-Cancion B@21" && c.Notas().Any(n => n.Texto == "Cancion B: soltado (cumplió sus 0.6 s)"), "piano: no limpia nada más");
+    Limpio(); await c.Ejecutor.Ejecutar(Mano(normal));
+    Es(no.Activo && await Hasta(() => !no.Activo, 2000) && Hechas() == $"Cancion A@{no.Id},layers/by-id/{capaNo}/clear", "normal: clic y después lo quita: " + Hechas());
+    Limpio(); lock (falso.Ordenes) falso.Compo.Pars["disparo"].Valor = "Piano";
+    await c.Ejecutor.Ejecutar(Mano(normal)); await Hasta(() => !no.Activo, 2000);
+    Es(Hechas() == $"+Cancion A@{no.Id},-Cancion A@{no.Id}", "sigue el modo piano de la composición: " + Hechas());
+    lock (falso.Ordenes) falso.Compo.Pars["disparo"].Valor = "Normal";
+    Limpio(); falso.SoltarNoSirve = true; await c.Ejecutor.Ejecutar(Mano(piano));
+    Es(await Hasta(() => !pi.Activo, 2500) && Hechas().EndsWith("-Cancion B@21,layers/by-id/1/clear"), "si no obedece al soltarlo, limpia su capa"); falso.SoltarNoSirve = false;
+    Limpio(); await c.Ejecutor.Ejecutar(Mano(piano)); lock (falso.Ordenes) { pi.Activo = false; falso.Capas[1][1].Activo = true; }
+    await Task.Delay(1000); Es(falso.Capas[1][1].Activo && Hechas() == "+Cancion B@21", "si otro ya lo reemplazó no toca nada");
+    Limpio(); await c.Ejecutor.Ejecutar(Mano(piano)); await Task.Delay(400); await c.Ejecutor.Ejecutar(Mano(piano)); await Task.Delay(400);
+    Es(pi.Activo && await Hasta(() => !pi.Activo, 1000), "repetirlo empieza la cuenta de nuevo");
+    Limpio(); await c.Ejecutor.Ejecutar(Mano(piano with { Activa = 0 }));
+    Es(Hechas() == "Cancion B@21", "sin tiempo, el clic completo de siempre");
+
+    fx = pi; lock (falso.Ordenes) pi.Pars["opacidad"].Valor = 0.8;
+    await c.Ejecutor.Ejecutar(Mano(Pon("clip", "Cancion B", 21, "Opacidad", 0.2) with { Activa = 0.6 }));
+    Es(Val(pi, "opacidad") == 0.2 && await Hasta(() => Val(pi, "opacidad") == 0.8, 2000), "un control vuelve al valor que tenía, no al inicial");
+    falso.Recorrido.Clear();
+    await c.Ejecutor.Ejecutar(Mano(Pon("clip", "Cancion B", 21, "Opacidad", 0.2) with { Activa = 0.5, Vuelve = 0.8 })); await Task.Delay(900);
+    Es(Val(pi, "opacidad") is > 0.25 and < 0.75 && await Hasta(() => Val(pi, "opacidad") == 0.8, 2000) && falso.Recorrido.Count > 10, $"vuelve en los segundos pedidos: {falso.Recorrido.Count} pasos");
+    await c.Ejecutor.Ejecutar(Mano(Pon("clip", "Cancion B", 21, "Opacidad", 0.2) with { Activa = 0.5 })); await c.Ejecutor.Ejecutar(Mano(Pon("clip", "Cancion B", 21, "Opacidad", 0.4) with { Activa = 0.7 }));
+    Es(await Hasta(() => Val(pi, "opacidad") == 0.8, 2000), "dos seguidas vuelven al valor de antes de la primera");
+    await c.Ejecutor.Ejecutar(Mano(Pon("clip", "Cancion B", 21, "Opacidad", 0.2) with { Activa = 0.4 })); await c.Ejecutor.Ejecutar(Mano(Pon("clip", "Cancion B", 21, "Opacidad", 0.6))); await Task.Delay(700);
+    Es(Val(pi, "opacidad") == 0.6, "si otra acción cambió el control, manda la última");
+    await c.Ejecutor.Ejecutar(Mano(Pon("clip", "Cancion B", 21, "Opacidad", 0.3, volver: true) with { Vuelve = 0.6 }));
+    falso.Recorrido.Clear(); await c.Ejecutor.Terminar("s1"); await Hasta(() => Val(pi, "opacidad") == 0.8, 2000);
+    Es(Val(pi, "opacidad") == 0.8 && falso.Recorrido.Count > 8, "al terminar la canción también vuelve suave");
+
+    // con el SMPTE: un piano de 2 s que empieza al segundo 1
+    void Cue2(params Destino[] ds) => c.GuardarCue(cb.Id, new Cue { Id = "ci", Desfase = "00:00:01", Targets = [.. ds] });
+    foreach (var q in c.Show.Canciones.First(x => x.Id == cb.Id).Cues.Where(q => q.Id != "ci").ToArray()) c.BorrarCue(q.Id);
+    double Suena() => (c.Monitor.Estado().Hora ?? default).Segundos(30) - 7200;
+    async Task<bool> Parar() { c.Simulador.Cortar(); await Hasta(() => c.Monitor.Estado().SinSenal, 2000); await Task.Delay(5300); Limpio(); return true; }
+    piano = piano with { Activa = 2 };
+    Cue2(piano); c.PonerAutomatico(true); Limpio();
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:00"));
+    Es(await Hasta(() => pi.Activo, 3000), "automático: presiona"); double entro = Suena();
+    Es(await Hasta(() => !pi.Activo, 3000) && Suena() is > 2.95 and < 3.25, $"automático: suelta por el SMPTE, de {entro:0.00} a {Suena():0.00}");
+    // una pausa corta no cuenta como tiempo
+    await Parar(); c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:00")); await Hasta(() => Suena() > 1.5 && pi.Activo, 4000);
+    c.Simulador.Cortar(); await Task.Delay(2500); Es(pi.Activo, "si el reloj se detiene un momento, sigue presionado");
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:01:20")); Es(await Hasta(() => !pi.Activo, 4000) && Suena() is > 2.95 and < 3.25, $"y termina a su hora ({Suena():0.00})");
+    // corte largo y salto
+    await Parar(); c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:15")); await Hasta(() => pi.Activo, 4000);
+    c.Simulador.Cortar(); Es(await Hasta(() => !pi.Activo, 7000), "si se corta la señal lo suelta a los 5 segundos");
+    await Parar(); c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:15")); await Hasta(() => pi.Activo, 4000);
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("06:00:00:00")); Es(await Hasta(() => !pi.Activo, 1500), "si salta a otra parte lo suelta enseguida");
+    // entrar a mitad
+    await Parar(); c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:01:20")); Es(await Hasta(() => pi.Activo, 2000) && await Hasta(() => !pi.Activo, 3000) && Suena() is > 2.95 and < 3.25, "a mitad: solo por lo que falta");
+    await Parar(); c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:04:00")); await Task.Delay(1500); Es(Hechas() == "" && c.Notas().Any(n => n.Texto.Contains("no se activó")), "si su tiempo ya pasó no lo activa: " + Hechas());
+    // devolver el reloj a antes del cue
+    await Parar(); c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:15")); await Hasta(() => pi.Activo, 4000);
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:00")); Es(await Hasta(() => !pi.Activo, 900) && await Hasta(() => pi.Activo, 2500), "al devolver el SMPTE lo suelta, y a su hora vuelve");
+    // bloqueado
+    c.PonerAutomatico(false); Es(await Hasta(() => !pi.Activo, 4000) && Suena() is > 2.95 and < 3.25, "bloqueado: lo que ya estaba cumple su tiempo");
+    await Parar(); c.PonerAutomatico(true); c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:15")); await Hasta(() => pi.Activo, 4000); c.PonerAutomatico(false);
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("06:00:00:00")); Es(await Hasta(() => !pi.Activo, 1500), "bloqueado y con salto: tampoco queda presionado");
+    // piano hasta el final de la canción
+    c.PonerAutomatico(true); await Parar(); Cue2(piano with { Activa = 0, Volver = true });
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:00:15")); await Hasta(() => pi.Activo, 4000); await Task.Delay(2500);
+    Es(pi.Activo, "piano hasta el final: sigue presionado"); c.Simulador.Iniciar(48000, 30, Tc.Parse("06:00:00:00")); Es(await Hasta(() => !pi.Activo, 1500), "y lo suelta al salir de la canción");
+    // un efecto, entrando a mitad: primero lo que quedaba puesto y encima lo que dura unos segundos
+    await Parar(); lock (falso.Ordenes) pi.Pars["opacidad"].Valor = 1.0;
+    c.GuardarCue(cb.Id, new Cue { Id = "base", Desfase = "00:00:00", Targets = [Pon("clip", "Cancion B", 21, "Opacidad", 0.5)] });
+    Cue2(Pon("clip", "Cancion B", 21, "Opacidad", 0.1) with { Activa = 2 });
+    c.Simulador.Iniciar(48000, 30, Tc.Parse("02:00:01:15"));
+    Es(await Hasta(() => Val(pi, "opacidad") == 0.1, 3000) && await Hasta(() => Val(pi, "opacidad") == 0.5, 3000) && Suena() is > 2.95 and < 3.3, $"efecto a mitad: vuelve al valor del cue anterior ({Suena():0.00})");
+    c.Simulador.Cortar(); Es(await Hasta(() => Val(pi, "opacidad") == 1, 8000), "y al cortar, al original");
+    // al cerrar la app
+    Limpio(); c.PonerAutomatico(false); await c.Ejecutor.Ejecutar(Mano(piano with { Activa = 60 })); await c.DevolverControles();
+    Es(!pi.Activo, "al cerrar la app nada queda presionado");
+    // Arena se cae mientras está presionado
+    await c.Ejecutor.Ejecutar(Mano(piano with { Activa = 0.5 })); falso.Fallar = true; await Task.Delay(1500); Es(pi.Activo, "sin Arena no puede soltarlo"); falso.Fallar = false;
+    Es(await Hasta(() => !pi.Activo, 5000), "y lo suelta cuando responde");
+
+    // un show guardado con la 0.7.6 se abre igual
+    string v076 = Path.Combine(carpeta, "v076.json");
+    File.WriteAllText(v076, """
+    {"version":2,"canciones":[{"id":"s","nombre":"Uno","inicio":"01:00:00:00","cues":[{"id":"q","desfase":"00:00:00:00","targets":[
+      {"kind":"clip","accion":"lanzar","name":"A","id":1,"segundos":0,"volver":false},{"kind":"clip","accion":"lanzar","name":"B","id":2,"segundos":0,"volver":true},
+      {"kind":"clip","accion":"poner","name":"A","id":1,"ruta":"r","control":"Transform, Scale","numero":1.2,"muestra":"120 %","segundos":2,"volver":true}]}]}]}
+    """);
+    var de076 = Archivo.Leer(v076).Canciones[0].Cues[0].Targets;
+    Es(string.Join("|", de076.Select(d => d.Describir())) == "lanzar|lanzar, y cerrar al terminar|Transform, Scale a 120 % en 2 s, y volver al final" && de076.All(d => d is { Activa: 0, Vuelve: 0 }), "un show de la 0.7.6 abre igual");
+    Archivo.Guardar(v076, new Show { Canciones = [new Cancion { Cues = [new Cue { Targets = [piano with { Activa = 6, Vuelve = 1.5 }] }] }] });
+    Es(Archivo.Leer(v076).Canciones[0].Cues[0].Targets[0] is { Activa: 6, Vuelve: 1.5 } g6 && g6.Describir() == "lanzar por 6 s" && new Cue { Targets = [g6] }.Dura(_ => null) == 6, "guarda los segundos, y el llenado dura lo mismo");
 }
 {
     using var falso = new ArenaFalso(puerto + 1) { ConWebSocket = false };
