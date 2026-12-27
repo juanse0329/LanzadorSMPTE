@@ -4,7 +4,7 @@
 - Para la 1.0 faltan: 2 horas seguidas con SoundGrid y ensayo completo, que incluye las fallas de la hoja de contingencia.
 - Próxima acción: aclarar los dos puntos de abajo y hacer el ensayo.
 - En paralelo, rama `android-tablet`: app de tablet en modo demo. La 0.3 fue probada y aceptada por el Product Owner en su tablet (2026-12-25). La 0.4.1 trae los ajustes de línea gráfica (D052) y las actualizaciones desde la app (D053); pendiente su prueba en la tablet.
-- En paralelo, rama `renovacion-pc`: CueLine Beta 0.7.5, la renovación completa del PC con los ajustes de D052 y las actualizaciones de D053. La 0.7.0 corrió de fondo en un show real: ver [validación](docs/VALIDATION.md).
+- En paralelo, rama `renovacion-pc`: CueLine Beta 0.7.6, la renovación completa del PC con los ajustes de D052 y las actualizaciones de D053. La 0.7.0 corrió de fondo en un show real: ver [validación](docs/VALIDATION.md).
 - La 0.7.5 pasó su prueba con SoundGrid, LV1 y Arena reales: sin errores de red y con 30 lanzamientos correctos.
 - Por aclarar antes de la 1.0: 7 saltos pequeños en 69 minutos y videos que no siempre se cierran al terminar.
 - Si algo toca el motor en `main`, hay que llevarlo también a `renovacion-pc`.

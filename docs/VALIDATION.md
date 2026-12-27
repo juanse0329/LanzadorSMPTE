@@ -136,3 +136,11 @@ Datos de su registro y de su reporte. Bloques de 512 muestras a 48 kHz, 69 minut
 - [x] En pausa, 1 cuadro de diferencia con Arena; eran 3 (reporte).
 - [ ] **7 saltos de 1 o 2 cuadros**, uno cada 10 minutos; en el show eran 27, uno cada 2 minutos. No afectaron ningún lanzamiento. El registro dice que el audio ya venía cortado, pero con bloques de 10,7 ms el aviso de entrega tarde empieza en 23 ms y no detecta la pérdida de un solo bloque: la causa sigue sin confirmar.
 - [ ] **Cierre al terminar:** el mismo video se cerró en unas pasadas y en otras no. El registro no dice por qué cuando no lo cierra. Puede que ya no estuviera activo o que se cambiara la opción.
+
+## CueLine Beta 0.7.6 (rama `renovacion-pc`)
+Audio, tarjeta y Arena simulados. 202 de 202 pruebas en Windows.
+- Con una tarjeta de mentira que pierde un bloque a propósito cada 4 segundos: 5 saltos, los 5 bien explicados y con su audio guardado.
+- Se distinguen tres casos: la tarjeta no entregó un bloque, llegó con un hueco y llegó con un pedazo de menos. También con entregas irregulares de hasta 4 ms.
+- El modo nuevo volvió a dar 0 saltos y 0 bloques perdidos en 45 segundos; el anterior, 4 saltos y 13 bloques.
+- [ ] Con la LV1: causa de los saltos que quedan.
+- El Product Owner cree que cerró a mano los videos que no aparecían cerrados, sin estar seguro. Desde esta versión lo dice el registro.
