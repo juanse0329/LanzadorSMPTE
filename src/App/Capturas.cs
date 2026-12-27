@@ -408,6 +408,7 @@ internal static class Capturas
             await Task.Delay(400);
             if (c.BuscarCue(marca.Id)!.Desfase == marca.Desfase) throw new InvalidOperationException("Ajustar no movió el cue un cuadro");
             // arrastrar un cue en la línea, con el mouse de verdad
+            (v.Left, v.Top) = (0, 0);      // la ventana es más ancha que la pantalla de la prueba: que lo que se toca quede a la vista
             await Task.Delay(300);
             var arrastra = c.Show.Canciones.First(x => x.Id == "b").Cues.First(q => q.Pendiente && gr.Linea.Lugar(q.Id) is not null);
             var lugar = gr.Linea.Lugar(arrastra.Id)!.Value;
