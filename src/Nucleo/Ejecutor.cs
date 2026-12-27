@@ -240,13 +240,13 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
         foreach (var (clave, _) in _originales.Where(x => x.Value.Cancion == cancion).ToArray()) _originales.Remove(clave);
     }
 
-    /// <summary>Dice en el registro qué videos quedan abiertos porque su cue no pide cerrarlos.</summary>
+    /// <summary>Dice en el registro qué videos no se cierran porque su cue no pide cerrarlos.</summary>
     public void ContarAbiertos(string? cancion, HashSet<long> ocupadas)
     {
         foreach (var (capa, x) in _sinCerrar.Where(x => cancion is null || x.Value.Cancion == cancion).ToArray())
         {
             _sinCerrar.Remove(capa);
-            if (!ocupadas.Contains(capa)) anotar(Nivel.Info, $"{x.Nombre}: queda abierto, su cue no tiene marcado cerrarlo al terminar");
+            if (!ocupadas.Contains(capa)) anotar(Nivel.Info, $"{x.Nombre}: no se cierra, su cue no tiene marcado cerrarlo al terminar");
         }
     }
 

@@ -363,9 +363,10 @@ using (var falso = new ArenaFalso(puerto))
     Es(Limpiezas() == previas, "si ya lo reemplazó otro no limpia la capa");
     Es(c.Notas()[0].Texto == "Cancion B: no hubo que cerrarlo, ya no estaba activo", "dice que ya no estaba activo: " + c.Notas()[0].Texto);
     await c.Ejecutor.Ejecutar(Lz(false, conCierre with { Volver = false }));
-    c.Ejecutor.ContarAbiertos("otra", []); Es(!c.Notas()[0].Texto.Contains("queda abierto"), "solo cuenta los de esa canción");
-    c.Ejecutor.ContarAbiertos("s1", []); Es(c.Notas()[0].Texto.StartsWith("Cancion B: queda abierto") && Limpiezas() == previas, "dice que el cue no pide cerrarlo");
-    c.Ejecutor.ContarAbiertos("s1", []); Es(c.Notas().Count(n => n.Texto.Contains("queda abierto")) == 1, "lo dice una sola vez");
+    int NoCierra() => c.Notas().Count(n => n.Texto == "Cancion B: no se cierra, su cue no tiene marcado cerrarlo al terminar");
+    c.Ejecutor.ContarAbiertos("otra", []); Es(NoCierra() == 0, "solo cuenta los de esa canción");
+    c.Ejecutor.ContarAbiertos("s1", []); Es(NoCierra() == 1 && Limpiezas() == previas, "dice que el cue no pide cerrarlo");
+    c.Ejecutor.ContarAbiertos("s1", []); Es(NoCierra() == 1, "lo dice una sola vez");
     lock (falso.Ordenes) falso.Capas[1][0].Activo = false;
     // el registro comprimido lleva los audios de los saltos
     c.Monitor.AlRecortar!(new Recorte(DateTime.Now, Tc.Parse("01:02:03:04"), new float[24000], 48000));
