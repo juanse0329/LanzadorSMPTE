@@ -168,3 +168,12 @@ Incluye la 0.7.8, que solo se publicó unos minutos. Arena, tarjeta y SMPTE simu
 - En Windows, con teclado y mouse de verdad: Ctrl+Z y Ctrl+Y, arrastrar un cue, cancelar con Esc, descartar, copiar entre canciones y duplicar dos acciones en otro video.
 - «En vivo» muestra las canciones recién abierta la app.
 - [ ] Revisión corta del Product Owner con su show.
+
+## Show real con la Beta 0.7.7 (Product Owner, 2026-12-27, de 02:39 a 03:52)
+Datos de su registro. CueLine en AUTOMÁTICO todo el tiempo, con SoundGrid y Arena reales.
+- [x] 21 canciones, 20 con cues: 39 acciones automáticas, todas bien. Ningún lanzamiento a mano desde CueLine y ningún error.
+- [x] 58 minutos de SMPTE en 19 tramos, el más largo de 5,8 minutos. Cada vez que la señal volvió, fue al inicio de otra canción: no hubo cortes a mitad de canción.
+- [x] Modo piano en secuencias rápidas de medio segundo: cada clip se soltó o fue reemplazado por el siguiente.
+- [x] Cambios y escenas guardadas durante el show, sin efecto en los lanzamientos.
+- Saltos pequeños: 2, sin cue cerca. Otra vez silencio digital exacto en múltiplos de 32 muestras, antes de llegar a CueLine.
+- No sustituye la prueba de 2 horas seguidas, salvo que el Product Owner lo decida.
