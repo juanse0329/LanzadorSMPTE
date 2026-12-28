@@ -202,7 +202,7 @@ class Recorrido {
             d.executeShellCommand("wm size 960x600"); Thread.sleep(2500); foto("51-pequena")
             tocar(nombre("Escena Show demo")); texto("Rehacer"); foto("52-pequena-deshacer"); d.pressBack(); falta("Escenas")
             tocar(nombre("Buscar y ordenar canciones")); texto("Por hora SMPTE"); Thread.sleep(800); foto("54-pequena-buscar"); tocar(texto("Cerrar"))
-            tocar(nombre("Más de Canción demo 2")); tocar(texto("Grabar cues…")); texto("Listo"); Thread.sleep(1000); foto("53-pequena-grabar"); tocar(texto("Listo"))
+            tocar(nombre("Más de Canción demo 1")); tocar(texto("Grabar cues…")); texto("Listo"); Thread.sleep(1000); foto("53-pequena-grabar"); tocar(texto("Listo"))
         } finally { d.executeShellCommand("wm size 1280x800") }
     }
 
