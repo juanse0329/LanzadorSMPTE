@@ -99,7 +99,8 @@ class Recorrido {
         seFue(By.textStartsWith("Sin conexión con"), "No reconectó")
 
         // editar un cue
-        tocar(texto("Demo")); tocar(texto("Cortar el SMPTE de la consola")); Thread.sleep(2000)      // la lista se acomoda al detenerse el reloj
+        tocar(texto("Demo")); tocar(texto("Cortar el SMPTE de la consola")); Thread.sleep(2000)
+        d.swipe(400, 330, 400, 640, 30); Thread.sleep(1500)      // si el emulador va lento ya sonó «Final» y la lista escondió «Coro»
         tocar(nombre("Más de Coro")); tocar(texto("Editar…"))
         tocar(hallar(By.descStartsWith("Editar Video «Luces rojas»: Transform"), "acción")); Thread.sleep(600); foto("10-editar-cue")
         tocar(texto("Guardar cue")); falta("Guardar cue")
