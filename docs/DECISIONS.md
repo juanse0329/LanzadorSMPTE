@@ -90,3 +90,4 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | T10 | Tablet 0.7.0, para el PC 1.1: el PIN se pide en el computador con «Agregar tablet» (D085) y la tablet respeta «Solo ver»: apaga sus controles y sigue mostrando todo (D086) | APPROVED |
 | T11 | Tablet 0.7.1: la tablet completa los cuadros entre avisos del computador para que la hora corra pareja. Solo cambia lo que se ve. En vivo, cada cue tiene «Desactivar» o «Activar» al lado de «Lanzar» (D089) | APPROVED |
 | T12 | Tablet 0.7.2: usa la misma entrada nueva del PC (D076), dibujada con trazos y sin archivo de video. Los resplandores se dibujan una sola vez al abrir y cada cuadro solo los descubre, para no exigirle a la tablet | APPROVED |
+| T13 | Tablet 0.7.3: busca versiones nuevas cada 20 minutos y se publica sin repetir pruebas (D090) | APPROVED |

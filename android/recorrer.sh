@@ -5,6 +5,8 @@ sleep 3
 A=android/app/build/outputs/apk
 adb install -r -t $A/debug/app-debug.apk; adb install -r -t $A/androidTest/debug/app-debug-androidTest.apk
 adb logcat -c
+# a veces el emulador arranca sin wifi, y la prueba de conexión lo necesita
+adb shell svc wifi enable; for i in $(seq 45); do adb shell cmd wifi status | grep -q "Wifi is connected" && break; sleep 2; done; adb shell cmd wifi status | head -4
 adb logcat -v time > registro-android.txt 2>&1 &
 timeout 1500 adb shell am instrument -w com.cueline.tablet.demo.test/androidx.test.runner.AndroidJUnitRunner | tee resultado.txt
 mkdir -p fotos; timeout 120 adb pull /sdcard/Android/data/com.cueline.tablet.demo/files/fotos/. fotos/
