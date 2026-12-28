@@ -45,6 +45,8 @@ import cueline.nucleo.Orden
 import cueline.nucleo.Parametro
 import cueline.nucleo.Servidor
 import cueline.nucleo.Tc
+import cueline.nucleo.coincide
+import cueline.nucleo.ordenadas
 import kotlinx.coroutines.launch
 
 private val PALETA = listOf("#5FD38A", "#4DB6E5", "#7C8CF8", "#C77DFF", "#F472B6", "#FF7B6E", "#F2B84B", "#C5D24B", "#A0A9B0")
@@ -124,12 +126,17 @@ fun CopiarCue(sesion: Sesion, e: Estado, cancion: String, q: Cue, fps: Int) {
     val capas = LocalCapas.current
     val elegidas = remember { mutableStateListOf<String>() }
     var falla by remember { mutableStateOf("") }
-    val otras = remember { orden(e.show.canciones.filter { it.id != cancion }) }
+    val otras = remember { ordenadas(e.show.canciones.filter { it.id != cancion }, e.show.orden) }
+    var busca by remember { mutableStateOf("") }
     Titulo(if (q.nombre == "") "Copiar el cue" else "Copiar «${q.nombre}»")
     Espacio(6.dp)
     Texto(if (otras.isEmpty()) "No hay otras canciones en esta escena." else "Queda a +${q.desfase} del inicio de cada canción, con las mismas acciones.", 15, color = Tono.suave, lineas = 3)
-    Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
-        otras.forEach { c ->
+    if (otras.isNotEmpty()) { Espacio(10.dp); Campo("", busca, guia = "Buscar canción") { busca = it } }
+    // las elegidas siguen elegidas aunque la búsqueda las esconda: por eso el botón dice cuántas son
+    val vistas = otras.filter { coincide(it, busca) }
+    if (vistas.isEmpty() && otras.isNotEmpty()) { Espacio(10.dp); Texto("Ninguna canción con ese nombre.", 15, color = Tono.suave) }
+    Column(Modifier.heightIn(max = 300.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+        vistas.forEach { c ->
             val cabe = c.cabe(q.desfase, e.fines[c.id], fps)
             if (cabe) Interruptor(c.nombre + if (c.activa) "" else ", desactivada", c.id in elegidas, Modifier.fillMaxWidth()) { if (it) elegidas.add(c.id) else elegidas.remove(c.id) }
             else Box(Modifier.heightIn(min = 48.dp), Alignment.CenterStart) { Texto("${c.nombre}, termina antes: no cabe", 15, color = Tono.suave, lineas = 2) }
@@ -139,7 +146,7 @@ fun CopiarCue(sesion: Sesion, e: Estado, cancion: String, q: Cue, fps: Int) {
     Espacio(10.dp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Boton("Cancelar", Modifier.weight(1f)) { capas.cerrar() }
-        Boton("Copiar", Modifier.weight(1f), Estilo.Lleno, elegidas.isNotEmpty()) { sesion.pedir(Orden.CopiarCue(q.id, elegidas.toList()), { falla = it }) { capas.cerrar() } }
+        Boton(if (elegidas.size > 1) "Copiar a ${elegidas.size}" else "Copiar", Modifier.weight(1f), Estilo.Lleno, elegidas.isNotEmpty()) { sesion.pedir(Orden.CopiarCue(q.id, elegidas.toList()), { falla = it }) { capas.cerrar() } }
     }
 }
 
@@ -331,7 +338,7 @@ fun ColumnScope.EditorCue(servidor: Servidor, sesion: Sesion, cancion: String, a
                 if (video || h.p != null) {
                     Espacio(8.dp)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Selector("Queda activa", QUEDA[queda], Modifier.weight(3f)) { capas.elegir("Queda activa", QUEDA.mapIndexed { i, t -> Opcion(t, if (i == 1) "Los cuenta el SMPTE. A mano, el computador" else "", i == queda) { queda = i } }) }
+                        Selector("Queda activa", QUEDA[queda], Modifier.weight(3f)) { capas.elegir("Queda activa", QUEDA.mapIndexed { i, t -> Opcion(t, if (i == 1) "Los cuenta el SMPTE. A mano, el computador" else if (i == 0 && video) "En piano, se suelta al salir de la canción" else "", i == queda) { queda = i } }) }
                         if (queda == 1) Campo("Segundos", cuantos, Modifier.weight(1f), tipo = KeyboardType.Decimal) { cuantos = it }
                     }
                     if (queda > 0 && h.p?.tipo == "rango") { Espacio(8.dp); Campo("Vuelve en (segundos)", regreso, Modifier.fillMaxWidth(), tipo = KeyboardType.Decimal) { regreso = it } }

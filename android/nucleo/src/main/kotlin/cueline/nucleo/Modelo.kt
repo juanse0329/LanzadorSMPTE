@@ -129,10 +129,29 @@ data class Show(
     val canciones: List<Cancion> = emptyList(),
     val escenas: List<Escena> = emptyList(),
     val escenaActual: String = "",
+    /** Cómo se ve la lista de canciones: "hora", "nombre" o "duracion". */
+    val orden: String = "hora",
 ) {
     val escena: Escena get() = escenas.first { it.id == escenaActual }
     /** La copia de trabajo es distinta de la escena guardada. El orden de la lista no cuenta. */
     val sinGuardar: Boolean get() = huella(canciones) != huella(escena.canciones)
     fun cue(id: String): Cue? = canciones.firstNotNullOfOrNull { c -> c.cues.find { it.id == id } }
     private fun huella(cs: List<Cancion>) = cs.sortedBy { it.id }.map { c -> c.copy(cues = c.cues.sortedBy { it.id }) }
+}
+
+/** Las canciones en el orden elegido. Las que no tienen final van al último cuando se ordena por duración. */
+fun ordenadas(cs: List<Cancion>, orden: String = "hora"): List<Cancion> {
+    fun hora(c: Cancion) = Tc.leer(c.inicio).segundos(30)
+    return when (orden) {
+        "nombre" -> { val abc = java.text.Collator.getInstance(java.util.Locale("es")).apply { strength = java.text.Collator.SECONDARY }; cs.sortedWith(Comparator<Cancion> { a, b -> abc.compare(a.nombre.trim(), b.nombre.trim()) }.thenBy { hora(it) }) }
+        "duracion" -> cs.sortedWith(compareBy({ c -> c.duracion?.takeIf { it.isNotBlank() }?.let { Tc.leer(it).segundos(30) } ?: Double.MAX_VALUE }, { hora(it) }))
+        else -> cs.sortedWith(compareBy({ hora(it) }, { !it.activa }))
+    }
+}
+
+/** Busca en el nombre sin fijarse en tildes ni mayúsculas. Si se escriben números, también por la hora de inicio. */
+fun coincide(c: Cancion, busca: String): Boolean {
+    fun plano(s: String) = java.text.Normalizer.normalize(s, java.text.Normalizer.Form.NFD).replace(Regex("\\p{Mn}+"), "").lowercase()
+    val q = plano(busca.trim())
+    return q in plano(c.nombre) || q != "" && q[0].isDigit() && (c.inicio.startsWith(q) || c.inicio.replace(":", "").startsWith(q))
 }

@@ -181,6 +181,11 @@ class Recorrido {
         tocar(nombre("Más de Coro")); tocar(texto("Copiar a otra canción…")); texto("Copiar «Coro»"); tocar(encima("Canción demo 2")); foto("46-copiar"); tocar(texto("Copiar")); falta("Copiar «Coro»")
         empieza("Deshacer: copiar")
 
+        // buscar y ordenar canciones
+        tocar(nombre("Buscar y ordenar canciones")); Thread.sleep(500); d.executeShellCommand("input text 0102"); falta("Canción demo 1"); texto("Canción demo 2"); foto("55-buscar")
+        tocar(texto("Ver todas")); texto("Canción demo 1"); tocar(nombre("Buscar y ordenar canciones")); tocar(texto("Por hora SMPTE")); foto("56-ordenar"); tocar(encima("Por duración")); texto("Por duración"); Thread.sleep(500); foto("57-ordenadas")
+        tocar(texto("Por duración")); tocar(encima("Por hora SMPTE")); tocar(texto("Cerrar"))
+
         // en la grabación, arrastrar un cue y descartar
         tocar(nombre("Más de Canción demo 2")); tocar(texto("Grabar cues…")); texto("Listo"); Thread.sleep(1500)
         val de = nombre("Cue Destello").visibleCenter
@@ -195,7 +200,8 @@ class Recorrido {
         d.pressBack(); texto("¿Guardar lo grabado?"); foto("50-guardar"); tocar(texto("Seguir grabando")); tocar(empieza("Deshacer: ")); Thread.sleep(1000); d.pressBack(); falta("Listo")
         try {
             d.executeShellCommand("wm size 960x600"); Thread.sleep(2500); foto("51-pequena")
-            tocar(nombre("Escena Show demo")); texto("Rehacer"); foto("52-pequena-deshacer"); tocar(texto("Cerrar"))
+            tocar(nombre("Escena Show demo")); texto("Rehacer"); foto("52-pequena-deshacer"); d.pressBack(); falta("Escenas")
+            tocar(nombre("Buscar y ordenar canciones")); texto("Por hora SMPTE"); Thread.sleep(800); foto("54-pequena-buscar"); tocar(texto("Cerrar"))
             tocar(nombre("Más de Canción demo 2")); tocar(texto("Grabar cues…")); texto("Listo"); Thread.sleep(1000); foto("53-pequena-grabar"); tocar(texto("Listo"))
         } finally { d.executeShellCommand("wm size 1280x800") }
     }

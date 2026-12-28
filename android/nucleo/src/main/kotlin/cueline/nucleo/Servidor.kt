@@ -65,6 +65,8 @@ sealed interface Orden {
     data class Rehacer(val desde: Long = 0) : Orden
     /** Deja una canción como en esa copia. */
     data class Restaurar(val antes: Cancion) : Orden
+    /** Cómo se ve la lista de canciones: "hora", "nombre" o "duracion". */
+    data class Ordenar(val como: String) : Orden
     /** Agrega las canciones y escenas de un show guardado. Omite las que caen a una hora ya ocupada. */
     data class Importar(val canciones: List<Cancion>, val escenas: List<Escena>) : Orden
     data object GuardarEscena : Orden

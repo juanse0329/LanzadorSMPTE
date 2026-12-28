@@ -42,6 +42,16 @@ class Pruebas {
         n++; cuadros(5); assertEquals(1, m.saltos)
     }
 
+    @Test fun buscaYOrdenaComoElComputador() {
+        fun k(id: String, n: String, ini: String, dur: String?) = Cancion(id, n, "#4DB6E5", ini, dur, cues = emptyList())
+        val ks = listOf(k("1", "Última", "03:00:00:00", "00:02:00:00"), k("2", "amanecí", "01:00:00:00", null), k("3", "Ángel", "02:00:00:00", "00:04:00:00"), k("4", "Niño", "00:30:00:00", "00:03:00:00"))
+        fun en(como: String) = ordenadas(ks, como).joinToString("") { it.id }
+        assertEquals("4231", en("hora")); assertEquals("2341", en("nombre")); assertEquals("1432", en("duracion"))
+        fun b(q: String) = ks.filter { coincide(it, q) }.joinToString("") { it.id }
+        assertEquals(listOf("2", "1", "3", "4", "", "4", "3", "1234"), listOf("AMANECI", "ultima", "ngel", "nino", "zz", "0030", "02:00", " ").map(::b))
+        val antes = e.show.canciones; bien(Orden.Ordenar("nombre")); assertEquals("nombre", e.show.orden); assertEquals(antes, e.show.canciones); assertNull(e.deshace)
+    }
+
     private fun cueDe(vararg d: Destino, id: String = "x", desfase: String = "00:00:02:00") = Orden.GuardarCue("a", Cue(id, "X", desfase, targets = d.toList()))
     private val luz = Demo.elementos.first { it.kind == "clip" }.let { Destino("clip", "lanzar", it.name, id = it.id) }
 

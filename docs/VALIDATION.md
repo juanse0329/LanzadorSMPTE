@@ -86,6 +86,7 @@ Todo simulado, en emulador: 17 pruebas del núcleo y el recorrido completo.
 - [ ] En la tablet del Product Owner.
 
 ## Tablet, demo 0.5.0 (rama `android-tablet`)
-Todo simulado, en emulador: 21 pruebas del núcleo y el recorrido completo, que ahora incluye tiempo activo, duplicar acciones a otro video, copiar a otra canción, deshacer y rehacer, arrastrar un cue y descartar una grabación.
+Todo simulado, en emulador: 22 pruebas del núcleo y el recorrido completo, que ahora incluye tiempo activo, duplicar acciones a otro video, copiar a otra canción, deshacer y rehacer, arrastrar un cue, descartar una grabación, y buscar y ordenar canciones.
+- El modo demo no sabe qué videos están en piano: no simula que se suelten al salir de la canción (D070).
 - El comportamiento de los clips en piano y de los controles que regresan se probó con Arena real solo en el PC.
 - [ ] En la tablet del Product Owner.

@@ -194,6 +194,7 @@ object Trazo {
     const val derecha = "M9 6l6 6-6 6"
     const val subir = "M6 14l6-6 6 6"
     const val quitar = "M6 6l12 12M18 6L6 18"
+    const val buscar = "M10.5 4a6.5 6.5 0 1 0 0 13a6.5 6.5 0 1 0 0-13M15.5 15.5L20 20"
     const val deshacer = "M9 14l-5-5 5-5M4 9h10a6 6 0 0 1 0 12h-3"
     const val rehacer = "M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"
     const val puntos = "M5.5 12h.01M12 12h.01M18.5 12h.01"

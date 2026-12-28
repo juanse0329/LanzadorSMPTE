@@ -173,6 +173,7 @@ class ServidorDemo(
                 val suyos = o.antes.cues.map { it.id }.toSet()
                 editar("descartar lo grabado en «${o.antes.nombre}»") { cs -> cs.map { c -> if (c.id == o.antes.id) o.antes else c.copy(cues = c.cues.filter { it.id !in suyos }) } }
             }
+            is Orden.Ordenar -> aplicar(s.copy(orden = o.como))
             is Orden.Importar -> {
                 (o.canciones + o.escenas.flatMap { it.canciones }).forEach { it.revisar() }
                 val horas = s.canciones.map { Tc.leer(it.inicio) }.toMutableSet()

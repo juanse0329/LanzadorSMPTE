@@ -1,5 +1,9 @@
 package cueline.tablet
 
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.foundation.layout.offset
@@ -77,7 +81,9 @@ import cueline.nucleo.Reloj
 import cueline.nucleo.Servidor
 import cueline.nucleo.ServidorDemo
 import cueline.nucleo.Tc
+import cueline.nucleo.coincide
 import cueline.nucleo.colorDeCuenta
+import cueline.nucleo.ordenadas
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlin.math.ceil
@@ -89,7 +95,8 @@ fun <T> Servidor.ver(f: (Reloj) -> T): State<T> {
     return flujo.collectAsState(f(reloj.value))
 }
 
-fun orden(cs: List<Cancion>) = cs.sortedWith(compareBy({ Tc.leer(it.inicio).segundos(30) }, { !it.activa }))
+fun orden(cs: List<Cancion>) = ordenadas(cs)      // por hora, como en En vivo
+val ORDENES = listOf("hora" to "Por hora SMPTE", "nombre" to "Por orden alfabético", "duracion" to "Por duración")
 fun cuenta(n: Int, uno: String, varios: String) = if (n == 1) "1 $uno" else "$n $varios"
 fun falta(s: Double): String = if (s >= 60) "${s.toInt() / 60} min ${s.toInt() % 60} s" else "${ceil(s).toInt()} s"
 
@@ -234,11 +241,16 @@ private fun Canciones(servidor: ServidorDemo, sesion: Sesion, e: Estado, avance:
     val aMano = remember { mutableStateMapOf<String, Boolean>() }        // lo que se abre o cierra mientras suena una canción
     val plegadas = remember { mutableStateMapOf<String, Boolean>() }     // lo que se dejó plegado en la vista general
     val lista = rememberLazyListState()
-    val canciones = remember(e.show.canciones) { orden(e.show.canciones) }
-    LaunchedEffect(foco) { aMano.clear(); val i = canciones.indexOfFirst { it.id == foco }; lista.animateScrollToItem(maxOf(0, i)) }
+    var buscando by remember { mutableStateOf(false) }
+    var busca by remember { mutableStateOf("") }
+    val canciones = remember(e.show.canciones, e.show.orden, busca) { ordenadas(e.show.canciones, e.show.orden).filter { coincide(it, busca) } }
+    // si empieza a sonar otra canción, la búsqueda se quita sola: en el show nada debe quedar escondido
+    LaunchedEffect(foco) { if (foco != null && busca != "") { busca = ""; buscando = false; withFrameNanos { } }; aMano.clear(); val i = ordenadas(e.show.canciones, e.show.orden).indexOfFirst { it.id == foco }; lista.animateScrollToItem(maxOf(0, i)) }
 
-    BarraEscena(servidor, sesion, e, alSalir, alReiniciar)
-    if (canciones.isEmpty()) Texto("Todavía no hay canciones. Agrega una con su hora SMPTE y después ponle cues, o importa un show guardado.", 17, color = Tono.suave, lineas = 5, modifier = Modifier.padding(top = 14.dp))
+    BarraEscena(servidor, sesion, e, buscando, { buscando = !buscando; busca = "" }, alSalir, alReiniciar)
+    if (buscando) Buscador(sesion, e, busca, { busca = it }) { buscando = false; busca = "" }
+    if (busca != "" && canciones.isEmpty()) Texto("Ninguna canción con ese nombre o esa hora.", 17, color = Tono.suave, lineas = 2, modifier = Modifier.padding(top = 14.dp))
+    else if (canciones.isEmpty()) Texto("Todavía no hay canciones. Agrega una con su hora SMPTE y después ponle cues, o importa un show guardado.", 17, color = Tono.suave, lineas = 5, modifier = Modifier.padding(top = 14.dp))
     LazyColumn(Modifier.hastaElBorde(margen).fillMaxSize().desvanecido(14.dp, margen).rebote(), lista, PaddingValues(top = 14.dp, bottom = margen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items(canciones, { it.id }) { c ->
             val abierta = if (foco == null) plegadas[c.id] != true else aMano[c.id] ?: (c.id == foco)
@@ -248,7 +260,22 @@ private fun Canciones(servidor: ServidorDemo, sesion: Sesion, e: Estado, avance:
 }
 
 @Composable
-private fun BarraEscena(servidor: ServidorDemo, sesion: Sesion, e: Estado, alSalir: () -> Unit, alReiniciar: () -> Unit) {
+private fun Buscador(sesion: Sesion, e: Estado, busca: String, alBuscar: (String) -> Unit, alCerrar: () -> Unit) {
+    val capas = LocalCapas.current
+    val foco = remember { FocusRequester() }
+    LaunchedEffect(Unit) { foco.requestFocus() }
+    BackHandler(!capas.hay, alCerrar)
+    Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Campo("", busca, Modifier.weight(1f).focusRequester(foco), guia = "Buscar canción", alCambiar = alBuscar)
+        Selector("", ORDENES.first { it.first == e.show.orden }.second, Modifier.width(212.dp)) {
+            capas.elegir("Ordenar las canciones", ORDENES.map { (como, t) -> Opcion(t, if (como == "duracion") "Las que no tienen final, de últimas" else "", como == e.show.orden) { sesion.pedir(Orden.Ordenar(como)) } })
+        }
+        Boton(if (busca == "") "Cerrar" else "Ver todas", alTocar = alCerrar)
+    }
+}
+
+@Composable
+private fun BarraEscena(servidor: ServidorDemo, sesion: Sesion, e: Estado, buscando: Boolean, alBuscar: () -> Unit, alSalir: () -> Unit, alReiniciar: () -> Unit) {
     val capas = LocalCapas.current
     val ctx = LocalContext.current
     val act = LocalActualizador.current
@@ -259,13 +286,14 @@ private fun BarraEscena(servidor: ServidorDemo, sesion: Sesion, e: Estado, alSal
             sesion.pedir(o) { capas.decir("Show importado", "Quedó en la escena actual, solo en esta tablet. Al cerrar la demo se borra.") }
         } catch (x: Falla) { capas.decir("No se pudo importar", x.message!!) } catch (_: java.io.IOException) { capas.decir("No se pudo importar", "No se pudo abrir el archivo.") }
     }
-    BoxWithConstraints { val cabe = maxWidth >= 640.dp; Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    BoxWithConstraints { val cabe = maxWidth >= 720.dp; Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(Modifier.height(48.dp).toque("Escena ${e.show.escena.nombre}") { menuEscenas(capas, servidor, sesion, e, !cabe) { elegir.launch(arrayOf("*/*")) } }.vidrioFino().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Texto(e.show.escena.nombre, 16, FontWeight.SemiBold); Icono(Trazo.abajo, 18.dp)
         }
         if (e.show.sinGuardar) Boton("Guardar", estilo = Estilo.Aviso) { sesion.pedir(Orden.GuardarEscena) } else Texto("Guardado", 15, color = Tono.suave)
         Box(Modifier.weight(1f))
         Boton(servidor.equipo.nombre) { menuDemo(capas, servidor, act, alSalir, alReiniciar) }
+        BotonIcono(Trazo.buscar, if (buscando) "Cerrar la búsqueda" else "Buscar y ordenar canciones", alTocar = alBuscar)
         if (cabe) BotonesDeshacer(sesion, e, true)
         Boton("+ Canción") { capas.abrir(560.dp) { EditorCancion(servidor, sesion, null) } }
     } }
