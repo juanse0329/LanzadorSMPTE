@@ -61,7 +61,7 @@ private fun Entrada(servidor: Servidor, sesion: Sesion, e: Estado) {
     Texto(e.estadoEntrada, 15, color = Tono.suave, lineas = 2)
     Selector("Tarjeta", actual?.nombre ?: "Elegir") { tarjetas(capas, "Tarjeta de entrada", e.entradas, actual) { sesion.pedir(Orden.UsarEntrada(it)) } }
     if (actual != null && actual.api != "SIM") Paso("Canal del SMPTE", actual.canal, 1..512) { sesion.pedir(Orden.UsarEntrada(actual.copy(canal = it))) }
-    Boton("Buscar tarjetas", Modifier.fillMaxWidth()) { sesion.pedir(Orden.BuscarTarjetas) }
+    Boton("Buscar tarjetas", Modifier.fillMaxWidth(), activo = !e.soloVer) { sesion.pedir(Orden.BuscarTarjetas) }
     Espacio(4.dp)
     val cortes by servidor.ver { it.perdidas }
     val saltos by servidor.ver { it.saltos }
@@ -73,7 +73,7 @@ private fun Entrada(servidor: Servidor, sesion: Sesion, e: Estado) {
     }
     val tardes by servidor.ver { it.tardes to it.mayorTardanza }
     if (tardes.first > 0) Texto("El audio llegó tarde ${cuenta(tardes.first, "vez", "veces")}. La peor, ${tardes.second} ms.", 15, color = Tono.ambar, lineas = 2)
-    Boton("Contar de nuevo", Modifier.fillMaxWidth()) { sesion.pedir(Orden.ReiniciarConteo) }
+    Boton("Contar de nuevo", Modifier.fillMaxWidth(), activo = !e.soloVer) { sesion.pedir(Orden.ReiniciarConteo) }
 }
 
 @Composable
@@ -94,8 +94,8 @@ private fun Simulador(sesion: Sesion, e: Estado, demo: Boolean) {
     }
     if (falla != "") Texto(falla, 15, color = Tono.falla, lineas = 3)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Boton("Reproducir", Modifier.weight(1f), Estilo.Marcado) { falla = ""; sesion.pedir(Orden.Reproducir(desde, fps), { falla = it }) }
-        Boton("Cortar", Modifier.weight(1f), activo = m.encendido) { sesion.pedir(Orden.Cortar) }
+        Boton("Reproducir", Modifier.weight(1f), Estilo.Marcado, !e.soloVer) { falla = ""; sesion.pedir(Orden.Reproducir(desde, fps), { falla = it }) }
+        Boton("Cortar", Modifier.weight(1f), activo = m.encendido && !e.soloVer) { sesion.pedir(Orden.Cortar) }
     }
     Texto("El SMPTE es un chillido fuerte. Verifica que ese canal no salga por los parlantes." + if (demo) " En la demo no suena nada." else " Suena en el computador, no en la tablet.", 14, color = Tono.ambar, lineas = 5)
 }
@@ -113,8 +113,8 @@ private fun Arena(sesion: Sesion, e: Estado) {
         Texto(e.estadoArena, 16, FontWeight.SemiBold, if (e.arenaConectado) Tono.verdeClaro else Tono.falla, lineas = 3)
         Texto("Deck ${e.deck}: ${e.elementos.count { it.kind == "clip" }} videos, ${e.elementos.count { it.kind == "column" }} columnas", 15, color = Tono.suave, lineas = 2)
     }
-    Boton("Leer composición de nuevo", Modifier.fillMaxWidth()) { sesion.pedir(Orden.LeerArena) }
-    Boton("Devolver controles a su original", Modifier.fillMaxWidth()) { sesion.pedir(Orden.DevolverControles) }
+    Boton("Leer composición de nuevo", Modifier.fillMaxWidth(), activo = !e.soloVer) { sesion.pedir(Orden.LeerArena) }
+    Boton("Devolver controles a su original", Modifier.fillMaxWidth(), activo = !e.soloVer) { sesion.pedir(Orden.DevolverControles) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Campo("IP de Arena", ip, Modifier.weight(1.6f), mono = true, tipo = KeyboardType.Uri) { ip = it.trim() }
         Campo("Puerto", puerto, Modifier.weight(1f), mono = true, tipo = KeyboardType.Number) { puerto = it }

@@ -34,7 +34,7 @@ class Recorrido {
     }
     private fun hallar(s: BySelector, que: String): UiObject2 {
         var o: UiObject2? = null
-        if (!esperar(30000) { o = d.findObject(s); o != null }) { foto("error"); throw AssertionError("No apareció: $que") }
+        if (!esperar(30000) { o = d.findObject(s); o != null }) { foto("error-" + que.filter(Char::isLetterOrDigit)); throw AssertionError("No apareció: $que") }
         return o!!
     }
     private fun seFue(s: BySelector, que: String) { if (!esperar(12000) { !d.hasObject(s) }) { foto("error"); throw AssertionError("Sigue: $que") } }
@@ -99,7 +99,7 @@ class Recorrido {
         seFue(By.textStartsWith("Sin conexión con"), "No reconectó")
 
         // editar un cue
-        tocar(texto("Demo")); tocar(texto("Cortar el SMPTE de la consola"))
+        tocar(texto("Demo")); tocar(texto("Cortar el SMPTE de la consola")); Thread.sleep(2000)      // la lista se acomoda al detenerse el reloj
         tocar(nombre("Más de Coro")); tocar(texto("Editar…"))
         tocar(hallar(By.descStartsWith("Editar Video «Luces rojas»: Transform"), "acción")); Thread.sleep(600); foto("10-editar-cue")
         tocar(texto("Guardar cue")); falta("Guardar cue")
@@ -247,7 +247,7 @@ class Recorrido {
 
         // se apaga el servidor y vuelve; después el computador olvida la tablet
         pc("apagar"); hallar(By.textStartsWith("Sin conexión con"), "aviso de conexión"); foto("70-real-sin-conexion"); pc("encender"); seFue(By.textStartsWith("Sin conexión con"), "No reconectó")
-        pc("apagar"); tocar(texto("Cambiar de servidor")); nombre("Entrar a Demo"); pc("encender"); tocar(nombre("Entrar a PC de prueba")); texto("Canción uno"); Thread.sleep(1000)
+        pc("apagar"); tocar(texto("Cambiar de servidor")); nombre("Entrar a Demo"); pc("encender"); Thread.sleep(2000); tocar(nombre("Entrar a PC de prueba")); texto("Canción uno"); Thread.sleep(1000)
         pc("olvidar"); hallar(By.textStartsWith("Se cerró la conexión con"), "aviso de olvido"); Thread.sleep(500); foto("71-olvidada"); tocar(texto("Entendido"))
         nombre("Entrar a PC de prueba"); Thread.sleep(3500); foto("72-conocido"); tocar(nombre("Entrar a PC de prueba")); texto("PIN de PC de prueba")
     }
