@@ -81,3 +81,4 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | T02 | Para la 1.1, el PC envía a la tablet la hora que muestra (un cuadro más, D055) y las entregas de audio tarde | APPROVED |
 | T03 | La firma de la tablet se guarda cifrada en la publicación `tablet`. La clave es el secreto `CLAVE_FIRMA`, que crea el Product Owner en GitHub | APPROVED |
 | T04 | Tablet 0.5.0: se iguala a la 1.0 del PC (D063, D064, D066, D067, D068 y D072). La búsqueda se abre con un botón, porque la tablet no tiene teclado. No aplican a la tablet el diagnóstico de audio, la prueba de piano con Arena ni el modo anterior de la tarjeta. Las decisiones propias de la tablet llevan T: T01 a T03 eran D061 a D063 en esta rama | APPROVED |
+| T05 | Tablet 0.7.0, para el PC 1.1: el PIN se pide en el computador con «Agregar tablet» (D085) y la tablet respeta «Solo ver»: apaga sus controles y sigue mostrando todo (D086) | APPROVED |

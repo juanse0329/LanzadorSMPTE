@@ -40,6 +40,8 @@ data class Estado(
     val enlace: Enlace = Enlace.Conectado,
     /** Por qué no hay conexión, si se sabe. */
     val porque: String = "",
+    /** El computador solo la deja mirar. */
+    val soloVer: Boolean = false,
     val show: Show,
     val simulador: Simulador = Simulador(),
     val entradas: List<Conexion> = emptyList(), val salidas: List<Conexion> = emptyList(),
@@ -51,7 +53,10 @@ data class Estado(
     val ultimo: Lanzado? = null, val notas: List<Nota> = emptyList(),
     /** Número del último cambio hecho a mano, y lo que se desharía o reharía ahora. */
     val paso: Long = 0, val deshace: Cambio? = null, val rehace: Cambio? = null,
-)
+) {
+    /** Puede dar órdenes ahora. */
+    val manda get() = enlace == Enlace.Conectado && !soloVer
+}
 
 /** Todo lo que la tablet le puede pedir al computador. Un pedido por la red será uno de estos. */
 sealed interface Orden {

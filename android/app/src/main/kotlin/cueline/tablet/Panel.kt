@@ -153,6 +153,7 @@ fun Panel(servidor: Servidor, sesion: Sesion, alSalir: () -> Unit, alReiniciar: 
         Column(Modifier.fillMaxSize().padding(margen), verticalArrangement = Arrangement.spacedBy(if (bajo) 10.dp else 18.dp)) {
             Cabecera(servidor, sesion, e, if (bajo) 60.dp else 84.dp, angosto) { enVivo = true }
             if (e.enlace != Enlace.Conectado) AvisoEnlace(e, servidor.equipo.nombre)
+            else if (e.soloVer) Texto("Esta tablet solo puede ver. Se cambia en el computador, en la pestaña App.", 15, FontWeight.SemiBold, Tono.ambar, lineas = 2)
             val quieto = e.enlace != Enlace.Conectado
             Box(Modifier.weight(1f)) {
                 var pestana by remember { mutableIntStateOf(0) }
@@ -203,7 +204,7 @@ fun BotonArmar(servidor: Servidor, sesion: Sesion, ancho: Dp, alto: Dp, activo: 
     val s = if (auto) Estilo.Lleno else Estilo.Aviso
     Column(Modifier.size(ancho, alto).toque(null, activo) { sesion.pedir(Orden.Automatico(!auto)) }.vidrioFino(s.fondo, 12.dp), Arrangement.Center, Alignment.CenterHorizontally) {
         Texto(if (auto) "Automático" else "Bloqueado", 23, FontWeight.Bold, s.tinta)
-        if (alto > 64.dp) Texto(if (auto) "Toca para bloquear" else "Toca para activar", 14, color = s.tinta)
+        if (alto > 64.dp && activo) Texto(if (auto) "Toca para bloquear" else "Toca para activar", 14, color = s.tinta)
     }
 }
 
@@ -248,7 +249,7 @@ private fun Cabecera(servidor: Servidor, sesion: Sesion, e: Estado, alto: Dp, an
     }
     Row(Modifier.height(alto).toque("En vivo", true, alEnVivo).vidrioFino(radio = 12.dp).padding(horizontal = 20.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { Icono(Trazo.expandir, color = Tono.verde); if (!angosto) Texto("En vivo", 18, FontWeight.SemiBold) }
     Espacio(12.dp)
-    BotonArmar(servidor, sesion, if (angosto) 160.dp else 226.dp, alto, e.enlace == Enlace.Conectado)
+    BotonArmar(servidor, sesion, if (angosto) 160.dp else 226.dp, alto, e.manda)
 }
 
 // ---------- canciones y cues ----------

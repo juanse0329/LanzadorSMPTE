@@ -94,7 +94,7 @@ fun Grabar(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, alSalir: (
             }
         }
     }
-    val conectado = e.enlace == Enlace.Conectado
+    val conectado = e.manda
     val inicio = Tc.leer(c.inicio)
     val marcados = remember { mutableStateListOf<String>() }      // lo marcado en esta grabación, en orden
     val nuevos = marcados.filter { id -> c.cues.any { it.id == id } }      // uno puede haberse borrado o deshecho
@@ -148,7 +148,7 @@ fun Grabar(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, alSalir: (
                 Boton("Descartar", alto = alto, activo = hayCambios && conectado) { capas.preguntar("¿Descartar lo grabado?", "«${alEntrar.nombre}» queda como estaba al entrar.", "Descartar", true) { descartar() } }
                 Boton("Listo", alto = alto, estilo = Estilo.Marcado, alTocar = alSalir)
             }
-            if (!conectado) AvisoEnlace(e, servidor.equipo.nombre)
+            if (e.enlace != Enlace.Conectado) AvisoEnlace(e, servidor.equipo.nombre)
             Row(Modifier.fillMaxWidth().vidrio().luz(color(c.color), ancho = 220.dp).padding(if (bajo) 16.dp else 28.dp, if (bajo) 4.dp else 10.dp), Arrangement.spacedBy(28.dp), Alignment.CenterVertically) {
                 HoraSmpte(servidor, if (bajo) 38 else 62)
                 Box(Modifier.weight(1f))
@@ -160,7 +160,7 @@ fun Grabar(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, alSalir: (
             Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(hueco)) {
                 Marcados(servidor, sesion, c, nuevos, Modifier.weight(1f).fillMaxHeight())
                 Column(Modifier.width(anchoBoton).fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
-                    BotonMarcar(puede, if (puede) "También con la barra espaciadora" else if (!conectado) "Sin conexión" else if (sin) "Esperando SMPTE" else "El reloj está fuera de esta canción", Modifier.weight(1f).fillMaxWidth()) { marcar() }
+                    BotonMarcar(puede, if (puede) "También con la barra espaciadora" else if (e.soloVer) "Esta tablet solo puede ver" else if (!conectado) "Sin conexión" else if (sin) "Esperando SMPTE" else "El reloj está fuera de esta canción", Modifier.weight(1f).fillMaxWidth()) { marcar() }
                     Boton("Deshacer la última marca", Modifier.fillMaxWidth(), activo = nuevos.isNotEmpty() && conectado) { nuevos.lastOrNull()?.let { x -> sesion.pedir(Orden.BorrarCue(x)) } }
                 }
             }

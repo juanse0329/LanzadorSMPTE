@@ -240,6 +240,11 @@ class Recorrido {
         check("De la tablet" in pc("cue q2") && "\"Capa\":0" in pc("cue q2")) { pc("cue q2") }
         tocar(empieza("Deshacer: ")); texto("Del computador")
 
+        // el computador la deja en solo ver: no manda, pero sigue mirando; y se lo devuelve
+        val ordenes = pc("ordenes"); pc("permiso ver"); hallar(By.textStartsWith("Esta tablet solo puede ver"), "aviso de solo ver"); Thread.sleep(800); foto("73-solo-ver")
+        texto("Bloqueado").parent.click(); Thread.sleep(1200); check(pc("automatico") == "False" && pc("ordenes") == ordenes) { "Mandó con solo ver" }
+        pc("permiso todo"); seFue(By.textStartsWith("Esta tablet solo puede ver"), "No recuperó el control")
+
         // se apaga el servidor y vuelve; después el computador olvida la tablet
         pc("apagar"); hallar(By.textStartsWith("Sin conexión con"), "aviso de conexión"); foto("70-real-sin-conexion"); pc("encender"); seFue(By.textStartsWith("Sin conexión con"), "No reconectó")
         pc("olvidar"); hallar(By.textStartsWith("Se cerró la conexión con"), "aviso de olvido"); Thread.sleep(500); foto("71-olvidada"); tocar(texto("Entendido"))

@@ -85,6 +85,24 @@ class PruebasRed {
         s.cerrar()
     }
 
+    @Test fun soloVerNoToca() = conPc {
+        val s = entrar(Red(Recuerdo(), "Tablet V"))
+        assertEquals(false, s.e.soloVer); assertTrue(s.e.manda)
+        pc("permiso ver"); hasta("solo ver") { s.e.soloVer && !s.e.manda }
+        val antes = pc("ordenes")
+        for (o in listOf(Orden.Lanzar("q1"), Orden.Automatico(true), Orden.BorrarCue("q1"), Orden.Cortar)) assertTrue("solo puede ver" in assertIs<Respuesta.No>(s.ordenar(o)).porque, "$o")
+        s.bien(Orden.Ordenar("nombre")); s.bien(Orden.Ordenar("hora"))      // es de la tablet, no del show
+        assertEquals(antes, pc("ordenes")); assertEquals("False", pc("automatico"))
+        pc("permiso todo"); hasta("control completo") { s.e.manda }
+        s.bien(Orden.AlternarCue("q9")); s.bien(Orden.AlternarCue("q9"))
+        s.cerrar()
+    }
+
+    @Test fun sinAgregarNoEntra() = conPc {
+        val r = Red(Recuerdo(), "Tablet W"); val s = entrar(r); s.cerrar()      // gasta el PIN: ya no hay ninguno vigente
+        assertTrue("Agregar tablet" in assertIs<Llegada.No>(Red(Recuerdo(), "Tablet X").entrar("127.0.0.1", puerto!!, "123456")).porque)
+    }
+
     @Test fun editaSinPisarANadie() = conPc {
         val s = entrar(Red(Recuerdo(), "Tablet C"))
         hasta("aprendido") { s.e.show.cue("q2")!!.targets[0].id != null }
