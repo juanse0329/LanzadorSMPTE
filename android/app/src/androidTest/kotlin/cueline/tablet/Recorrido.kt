@@ -7,12 +7,6 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Canvas
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
-import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -60,10 +54,10 @@ class Recorrido {
 
     /** Instantes fijos de la entrada, para revisar el dibujo sin depender de la velocidad del emulador. */
     @Test fun entrada() {
-        val e = Entrada()
+        val e = Entrada().apply { preparar(1280, 800) }
         for (t in listOf(.2, .45, .62, 1.12)) {
             val b = Bitmap.createBitmap(1280, 800, Bitmap.Config.ARGB_8888); b.eraseColor(0xFF0B1611.toInt())
-            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(b.asImageBitmap()), Size(1280f, 800f)) { with(e) { mostrar(t) } }
+            e.mostrar(android.graphics.Canvas(b), 1280, 800, t)
             File(carpeta, "00-entrada-${(t * 100).toInt()}.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
             check(b.getPixel(640, 780) == 0xFF0B1611.toInt() && (0 until 1280 step 4).any { x -> (0 until 800 step 4).any { y -> b.getPixel(x, y) != 0xFF0B1611.toInt() } }) { "No dibujó en $t" }
         }
