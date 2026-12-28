@@ -89,7 +89,7 @@ class ServidorRed internal constructor(private val red: Red, equipo: Equipo, pri
                 is Red.Llamada.Dentro -> { equipo = x.equipo; return x.linea }
                 is Red.Llamada.No -> {
                     if (x.motivo in listOf("clave", "version")) {
-                        _estado.update { it.copy(enlace = Enlace.Fuera, porque = if (x.motivo == "clave") "El computador ya no reconoce esta tablet. Para volver a entrar, pulsa «Agregar tablet» en su pestaña App." else x.porque) }
+                        _estado.update { it.copy(enlace = Enlace.Fuera, porque = if (x.motivo == "clave") "El computador ya no reconoce esta tablet. Para volver a entrar hace falta un PIN: pulsa «Agregar tablet» en su pestaña App." else x.porque) }
                         return null
                     }
                     perdido(if (x.motivo in listOf("lleno", "apagado", "otro")) x.porque else "")
