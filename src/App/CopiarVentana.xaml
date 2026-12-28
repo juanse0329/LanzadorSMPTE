@@ -3,7 +3,9 @@
   <StackPanel>
     <TextBlock x:Name="Encabezado" Style="{StaticResource TituloVentana}" TextTrimming="CharacterEllipsis" Margin="0,0,0,4"/>
     <TextBlock x:Name="Ayuda" Foreground="{StaticResource Suave}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-    <ScrollViewer MaxHeight="340" local:Deslizador.Suave="True"><StackPanel x:Name="Lista"/></ScrollViewer>
+    <TextBox x:Name="Busca" Tag="Buscar canción" TextChanged="AlFiltrar" AutomationProperties.Name="Buscar canción" Margin="0,0,0,8"/>
+    <TextBlock x:Name="Ninguna" Text="Ninguna canción con ese nombre." Foreground="{StaticResource Suave}" Visibility="Collapsed" Margin="0,4,0,4"/>
+    <ScrollViewer Height="300" local:Deslizador.Suave="True"><StackPanel x:Name="Lista"/></ScrollViewer>
     <TextBlock x:Name="Falla" Foreground="{StaticResource Falla}" TextWrapping="Wrap" Margin="0,8,0,0"/>
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
       <Button Content="Cancelar" Click="AlCancelar"/><Button x:Name="BotonCopiar" Content="Copiar" IsEnabled="False" Style="{StaticResource BotonLleno}" Click="AlCopiar" local:Ventanas.Principal="True" Margin="8,0,0,0"/>

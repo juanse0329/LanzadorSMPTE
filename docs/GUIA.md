@@ -46,6 +46,12 @@ Para repetir acciones en otro video, elígelas en la lista (con Ctrl o Shift, va
 
 Para llevar un cue a otras canciones, abre su menú y elige **Copiar a otra canción…**. Queda a la misma distancia del inicio.
 
+### Buscar y ordenar canciones
+
+- **Buscar:** con el panel a la vista, escribe parte del nombre o la hora de inicio. La lista se filtra sola. **Esc** o **Ver todas** la devuelve completa, y también se quita cuando empieza a sonar otra canción. No busca mientras escribes en un campo.
+- **Ordenar:** el botón de las tres líneas, junto a «Importar…». Por hora SMPTE, orden alfabético o duración. Las canciones sin hora final quedan de últimas al ordenar por duración.
+- «En vivo» y la vista acoplada siempre van por hora.
+
 ### Deshacer
 
 **Ctrl+Z** deshace el último cambio en canciones y cues, y **Ctrl+Y** lo rehace. En el editor de un cue, deshace los cambios de su lista de acciones. No deshace lo que ya pasó en Arena y nunca lanza nada. Se olvida al cambiar de escena o cerrar CueLine.
@@ -58,7 +64,7 @@ Para llevar un cue a otras canciones, abre su menú y elige **Copiar a otra canc
 ### Opciones útiles
 
 - **Queda activa:** cuánto dura la acción. Aparece al lanzar un video o al cambiar un control.
-  - **Hasta que otra la cambie:** se queda así.
+  - **Hasta que otra la cambie:** se queda así. Un video en modo piano queda presionado hasta que entre otro en su capa o termine la canción.
   - **Durante unos segundos:** al cumplirse, un video en modo piano se suelta, uno normal se quita y un control vuelve al valor que tenía antes. Los segundos los cuenta el SMPTE desde que empieza la acción; si lanzas a mano, los cuenta el computador.
   - **Hasta el final de la canción:** lo mismo, al salir de la canción.
 - **Vuelve en (segundos):** el control vuelve poco a poco. Con 0 vuelve de golpe.

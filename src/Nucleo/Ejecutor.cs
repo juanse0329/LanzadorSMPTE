@@ -80,10 +80,10 @@ public sealed class Ejecutor(Arena arena, Action<Nivel, string> anotar, Func<str
                 {
                     var (r, hace) = (hechos[k], ahora[i + k].Hace);
                     bien &= Contar(l, r.Destino, r.Bien ? null : r.Texto, r.Texto + (r.Destino.Activa > 0 ? $", por {r.Destino.Activa - hace:0.#} s" : ""));
-                    if (!r.Bien && !(r.Dudoso && r.Destino.Termina) || Arena.Buscar(arena.Actual, r.Destino).E is not { Kind: "clip", Capa: { } capa }) continue;
+                    if (!r.Bien && !(r.Dudoso && (r.Destino.Termina || r.Piano)) || Arena.Buscar(arena.Actual, r.Destino).E is not { Kind: "clip", Capa: { } capa }) continue;
                     _usos.AddOrUpdate(capa, 1, (_, n) => n + 1);
                     _activos.TryRemove($"capa {capa}", out _);       // lo que hubiera ahí ya fue reemplazado
-                    // uno en piano que dura hasta el final también queda presionado; al probarlo suelto se suelta a los 3 segundos
+                    // uno en piano sin segundos también queda presionado, hasta que otro lo cambie o se salga de la canción; al probarlo suelto se suelta a los 3 segundos
                     if (r.Destino.Activa > 0 || r.Piano)
                     {
                         double dura = r.Destino.Activa > 0 ? r.Destino.Activa : l.Cancion == "" ? 3 : double.PositiveInfinity;

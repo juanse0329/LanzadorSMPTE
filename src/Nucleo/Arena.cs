@@ -412,13 +412,13 @@ public sealed class Arena : IDisposable
     /// <summary>Dice si ese mismo video sigue activo.</summary>
     public async Task<bool> SigueActivo(Elemento e) => (await Consultar(e.Ruta)).Activo;
 
-    /// <summary>Lanza en orden videos y columnas. Los de modo piano que tienen un final quedan presionados.</summary>
+    /// <summary>Lanza en orden videos y columnas. Los de modo piano quedan presionados: hay que soltarlos.</summary>
     public async Task<List<Resultado>> Lanzar(IReadOnlyList<Destino> destinos)
     {
         // Primero se verifica todo en paralelo y luego se lanza seguido, para que salgan juntos.
         var listos = (await Task.WhenAll(destinos.Select(async d =>
         {
-            try { var (e, falla) = await Verificar(d); return (D: d, E: e, Falla: falla, Piano: d.Termina && e is not null && await EsPiano(e)); }
+            try { var (e, falla) = await Verificar(d); return (D: d, E: e, Falla: falla, Piano: e is not null && await EsPiano(e)); }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or IOException)
             { return (D: d, E: null, Falla: "Arena no responde", Piano: false); }
         }))).ToList();

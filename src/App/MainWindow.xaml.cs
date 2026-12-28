@@ -203,7 +203,17 @@ public partial class MainWindow : Window
     {
         NombreEscena.Text = _c.Escena.Nombre;
         Vacio.Visibility = _c.Show.Canciones.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Fila.Igualar(_filas, _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).ThenBy(c => !c.Activa).Select(c =>
+        // si empieza a sonar otra canción, la búsqueda se quita sola: en el show nada debe quedar escondido
+        if (_escenario.Foco != _focoBusca) { _focoBusca = _escenario.Foco; if (_focoBusca is not null) _busca = ""; }
+        var lista = Control.Ordenadas(_c.Show.Canciones, _c.Show.Orden).ToArray();
+        if (_busca != "")
+        {
+            lista = Array.FindAll(lista, c => Control.Coincide(c, _busca));
+            TextoBusca.Text = _busca;
+            CuentaBusca.Text = lista.Length switch { 0 => "ninguna canción", 1 => "1 canción", var n => $"{n} canciones" };
+        }
+        AvisoBusca.Visibility = _busca != "" ? Visibility.Visible : Visibility.Collapsed;
+        Fila.Igualar(_filas, lista.Select(c =>
         {
             var filas = FilasDe(c, e, comp, out int malos);
             int faltan = c.Cues.Count(q => q.Pendiente);
@@ -213,6 +223,53 @@ public partial class MainWindow : Window
                 malos > 0 && comp is not null ? new Linea($"{cuenta}, {malos} por revisar", B("Falla")) : new Linea(cuenta + (faltan > 0 ? $", {faltan} por completar" : ""), B(faltan > 0 ? "Aviso" : "Suave")),
                 c.Activa ? 1 : 0.55, c.Id == _escenario.Foco ? Visibility.Visible : Visibility.Collapsed), _escenario.Abierta(c.Id) ? Array.ConvertAll(filas, f => (f.Cue.Id, (object)f)) : []);
         }).ToArray());
+    }
+
+    // ---------- buscar y ordenar ----------
+    private string _busca = "";
+    private string? _focoBusca;
+
+    private void Buscar(string texto)
+    {
+        _busca = texto.TrimStart();
+        var e = _c.Monitor.Estado();
+        PintarCanciones(e, _c.Arena.Actual);
+        if (_busca != "") Rodillo.ScrollToTop();
+    }
+
+    /// <summary>Se busca escribiendo, sin abrir nada. No cuenta si se escribe en un campo o en una lista desplegable.</summary>
+    private bool PuedeBuscar => _finIntro is null && _pagina is null && !Ventanas.Hay &&
+        System.Windows.Input.Keyboard.FocusedElement is not (System.Windows.Controls.Primitives.TextBoxBase or ComboBox or ComboBoxItem);
+
+    protected override void OnPreviewTextInput(System.Windows.Input.TextCompositionEventArgs e)
+    {
+        if (PuedeBuscar && e.Text is [var x, ..] && (char.IsLetterOrDigit(x) || _busca != "" && !char.IsControl(x)))
+        {
+            Buscar(_busca + e.Text);
+            e.Handled = true;
+        }
+        base.OnPreviewTextInput(e);
+    }
+
+    /// <summary>Teclas de una búsqueda en curso.</summary>
+    private bool TeclaBusca(System.Windows.Input.Key k)
+    {
+        if (_busca == "" || !PuedeBuscar) return false;
+        switch (k)
+        {
+            case System.Windows.Input.Key.Escape: Buscar(""); return true;
+            case System.Windows.Input.Key.Back: Buscar(_busca[..^1]); return true;
+            case System.Windows.Input.Key.Space: Buscar(_busca + " "); return true;      // que no oprima el último botón tocado
+            default: return false;
+        }
+    }
+
+    private void AlVerTodas(object s, RoutedEventArgs e) => Buscar("");
+
+    private void AlOrden(object s, RoutedEventArgs e)
+    {
+        (string, Action) O(string texto, string como) => (texto + (_c.Show.Orden == como ? ", en uso" : ""), () => { _c.Ordenar(como); Rodillo.ScrollToTop(); });
+        Menu(s, "Ordenar las canciones", O("Por hora SMPTE", "hora"), O("Por orden alfabético", "nombre"), O("Por duración", "duracion"));
     }
 
     // ---------- acciones ----------
@@ -267,6 +324,7 @@ public partial class MainWindow : Window
     {
         if (_finIntro is not null) { CerrarIntro(); e.Handled = true; }
         else if (Ventanas.Hay) e.Handled = Ventanas.Tecla(e);
+        else if (TeclaBusca(e.Key)) e.Handled = true;
         else if (_pagina is Grabar g && g.Tecla(e)) e.Handled = true;
         else if (e.Key == System.Windows.Input.Key.Escape && _pagina is not null) { if (_pagina is Grabar q) q.Salir(); else SalirDePagina(); e.Handled = true; }
         else if (_pagina is null && Hoja.Deshace(e) is not 0 and var d) { if (d > 0) _c.Deshacer(); else _c.Rehacer(); e.Handled = true; }
