@@ -130,9 +130,13 @@ internal class Entrada {
         val py = floatArrayOf(369f, 369f, 283f, 283f, 197f, 197f, 369f, 369f, 283f, 283f, 369f, 369f)
         val s = DoubleArray(px.size).also { for (i in 1 until px.size) it[i] = it[i - 1] + abs(px[i] - px[i - 1]) + abs(py[i] - py[i - 1]) }
         // los bordes caen en un píxel exacto, para que entre un pedazo y otro no se note la unión
-        fun px(x: Float) = (x * e + dx).roundToInt(); fun py(y: Float) = (y * e + dy).roundToInt()
+        fun pixelX(x: Float) = (x * e + dx).roundToInt()
+        fun pixelY(y: Float) = (y * e + dy).roundToInt()
         fun lamina(x0: Float, y0: Float, x1: Float, y1: Float, dibujar: Canvas.() -> Unit): Lamina {
-            val ax = px(x0); val ay = py(y0); val bx = max(px(x1), ax + 1); val by = max(py(y1), ay + 1)
+            val ax = pixelX(x0)
+            val ay = pixelY(y0)
+            val bx = max(pixelX(x1), ax + 1)
+            val by = max(pixelY(y1), ay + 1)
             val b = Bitmap.createBitmap(bx - ax, by - ay, Bitmap.Config.ARGB_8888)
             Canvas(b).apply { translate(dx - ax, dy - ay); scale(e, e); dibujar() }
             b.prepareToDraw()
