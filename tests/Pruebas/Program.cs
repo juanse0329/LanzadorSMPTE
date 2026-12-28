@@ -458,6 +458,17 @@ using (var falso = new ArenaFalso(puerto))
     Es(await Hasta(() => falso.Ordenes.Count == 2, 4000) && falso.Ordenes.SequenceEqual(["Cancion A@13", "Final@101"]), "automático: " + string.Join(",", falso.Ordenes));
     c.Simulador.Silencio = true; await Task.Delay(700);
     Es(!c.Monitor.Estado().SinSenal, "silencio no corta el timecode");
+    // el nivel que se muestra: con el simulador como entrada sigue el volumen; con una tarjeta, es el que llega
+    {
+        var antesEntrada = c.Show.Entrada; double antesDb = c.Show.SalidaDb;
+        c.Cambiar(s => s with { Entrada = new("SIM", "Simulador", 1) });
+        Es(c.Monitor.Estado().Nivel == 0, "en silencio el nivel queda vacío");
+        c.Simulador.Silencio = false; c.Simulador.Db = 0; float lleno = c.Monitor.Estado().Nivel; c.Simulador.Db = -20; float bajo = c.Monitor.Estado().Nivel;
+        Es(lleno > .3 && bajo > 0 && Math.Abs(bajo / lleno - .1) < .03 && !c.Monitor.Estado().SinSenal, $"el nivel sigue el volumen: {lleno} y {bajo}");
+        c.Cambiar(s => s with { Entrada = new("ASIO", "Una tarjeta", 1) }); c.Simulador.Db = -40;
+        Es(c.Monitor.Estado().Nivel > .3, "con una tarjeta el volumen de salida no cambia el nivel");
+        c.Cambiar(s => s with { Entrada = antesEntrada, SalidaDb = antesDb }); c.Simulador.Silencio = true;
+    }
     // de punta a punta: un efecto cambia y, al cortar el simulador, vuelve
     lock (falso.Ordenes) { falso.Capas[1][0].Pars = ArenaFalso.Video(); fx = falso.Capas[1][0]; }
     c.GuardarCue(cb.Id, new Cue { Id = "ef", Desfase = "00:00:01", Targets = [Pon("clip", "Cancion B", 21, "Opacidad", 0.25)] });

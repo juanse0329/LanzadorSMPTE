@@ -114,7 +114,7 @@ public sealed class Control : IDisposable
     {
         _carpeta = carpeta;
         Directory.CreateDirectory(carpeta);
-        Monitor = new Monitor(l => _lanzar.Writer.TryWrite(l), Anotar);
+        Monitor = new Monitor(l => _lanzar.Writer.TryWrite(l), Anotar) { Volumen = () => Show?.Entrada?.Api != "SIM" ? 1 : Simulador.Silencio ? 0 : (float)Math.Pow(10, Simulador.Db / 20) };
         Monitor.AlRecortar = x => _ = Task.Run(() => GuardarRecorte(x));
         Arena = new Arena(Anotar);
         Arena.Cambio += Aprender;

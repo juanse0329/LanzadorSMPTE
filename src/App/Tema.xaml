@@ -180,7 +180,10 @@
           <TextBlock Text="{Binding V.Nombre}" FontSize="20" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
           <ItemsControl ItemsSource="{Binding V.Detalles}" Focusable="False"><ItemsControl.ItemTemplate><DataTemplate><TextBlock Text="{Binding Texto}" Foreground="{Binding Color}" FontSize="15" TextTrimming="CharacterEllipsis"/></DataTemplate></ItemsControl.ItemTemplate></ItemsControl>
         </StackPanel>
-        <local:BotonSostenido Grid.Column="2" Content="Lanzar" Width="124" Height="48" VerticalAlignment="Center" IsEnabled="{Binding V.Listo}" ToolTip="Mantener presionado para lanzar"/>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button Content="{Binding V.Alternar}" Tag="alternar" Width="112" Height="48" Margin="0,0,8,0" ToolTip="Un cue desactivado no se lanza en automático"/>
+          <local:BotonSostenido Content="Lanzar" Width="124" Height="48" IsEnabled="{Binding V.Listo}" ToolTip="Mantener presionado para lanzar"/>
+        </StackPanel>
       </Grid>
     </Grid>
   </DataTemplate>
