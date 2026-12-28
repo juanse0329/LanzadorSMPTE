@@ -42,6 +42,54 @@ class Pruebas {
         n++; cuadros(5); assertEquals(1, m.saltos)
     }
 
+    private fun cueDe(vararg d: Destino, id: String = "x", desfase: String = "00:00:02:00") = Orden.GuardarCue("a", Cue(id, "X", desfase, targets = d.toList()))
+    private val luz = Demo.elementos.first { it.kind == "clip" }.let { Destino("clip", "lanzar", it.name, id = it.id) }
+
+    @Test fun quedaActivaPorElSmpte() {
+        bien(cueDe(luz.copy(activa = 3.0), luz.copy(accion = "poner", ruta = "video/opacity", control = "Opacidad", numero = .5, muestra = "50 %", activa = 4.0, vuelve = 1.0)))
+        assertEquals("lanzar por 3 s", luz.copy(activa = 3.0).describir())
+        assertEquals("Opacidad a 50 %, por 4 s, y volver en 1 s", e.show.cue("x")!!.targets[1].describir())
+        assertEquals(4.0, e.show.cue("x")!!.dura { null })
+        bien(Orden.Automatico(true)); s.consola(true, "00:59:58:00"); pasar(5.5)
+        bien(Orden.Automatico(false))      // bloqueado también se suelta a su tiempo
+        assertFalse(dijo("${luz.name}: quitado")); pasar(2.0)
+        assertTrue(dijo("${luz.name}: quitado (cumplió sus 3 s)")); assertFalse(dijo("vuelve al valor que tenía")); pasar(1.2)
+        assertTrue(dijo("Opacidad: vuelve al valor que tenía (cumplió sus 4 s)"))
+    }
+
+    @Test fun quedaActivaEnPausaTardeYAMano() {
+        bien(cueDe(luz.copy(activa = 30.0)))
+        bien(Orden.Automatico(true)); s.consola(true, "00:59:58:00"); pasar(5.0); s.consola(false); pasar(4.0)
+        assertFalse(dijo("quitado")); pasar(2.0); assertTrue(dijo("quitado (se detuvo el SMPTE)"))
+        // entrar tarde: ya se le pasó el tiempo
+        bien(cueDe(luz.copy(activa = 1.0))); s.consola(true, "00:58:00:00"); pasar(1.0); s.consola(true, "01:00:06:00"); pasar(1.0); assertTrue(dijo("no se activó, sus 1 s ya habían pasado"))
+        // a mano cuenta el reloj de la tablet
+        s.consola(false); pasar(12.0); bien(Orden.Lanzar("x")); pasar(.8); assertFalse(dijo("cumplió sus 1 s")); pasar(.4); assertTrue(dijo("quitado (cumplió sus 1 s)"))
+    }
+
+    @Test fun deshaceYRehaceSinLanzar() {
+        val antes = e.show.canciones
+        bien(Orden.BorrarCue("a2")); bien(Orden.MoverCue("a3", "00:00:20:00")); val medio = e.show.canciones; val paso = e.paso
+        bien(Orden.AlternarCue("a1")); assertEquals("desactivar el cue «Entrada»", e.deshace!!.que)
+        bien(Orden.Deshacer(paso)); assertEquals(medio, e.show.canciones)
+        bien(Orden.Deshacer(paso)); assertEquals(medio, e.show.canciones, "no pasa del límite")
+        bien(Orden.Deshacer()); bien(Orden.Deshacer()); assertEquals(antes, e.show.canciones); assertNull(e.deshace); assertNull(e.ultimo)
+        bien(Orden.Rehacer()); bien(Orden.Rehacer()); assertEquals(medio, e.show.canciones); assertEquals("desactivar el cue «Entrada»", e.rehace!!.que)
+        bien(Orden.DuplicarCue("a1")); assertNull(e.rehace)
+        bien(Orden.CrearEscena("Otra", false)); assertNull(e.deshace)
+    }
+
+    @Test fun copiaUnCueYRestauraUnaCancion() {
+        bien(Orden.AlternarCue("a2")); bien(Orden.CopiarCue("a2", listOf("b", "c")))
+        for (id in listOf("b", "c")) { val q = e.show.canciones.first { it.id == id }.cues.last(); assertEquals("Verso", q.nombre); assertTrue(q.activo && q.id != "a2"); assertEquals("00:00:10:00", q.desfase) }
+        bien(Orden.GuardarCancion(e.show.canciones.first { it.id == "b" }.copy(duracion = "00:00:40:00")))
+        bien(Orden.MoverCue("a2", "00:00:50:00")); assertIs<Respuesta.No>(o(Orden.CopiarCue("a2", listOf("b"))))
+        val antes = e.show.canciones.first { it.id == "b" }
+        bien(Orden.GuardarCue("b", Cue(nombre = "Cue 1", desfase = "00:00:05:00"))); bien(Orden.MoverCue("b3", "00:00:30:00"))
+        bien(Orden.Restaurar(antes)); assertEquals(antes, e.show.canciones.first { it.id == "b" })
+        bien(Orden.Deshacer()); assertEquals("00:00:30:00", e.show.cue("b3")!!.desfase)
+    }
+
     @Test fun abreBloqueadoYNoLanza() {
         assertFalse(r.automatico)
         s.consola(true); pasar(8.0)

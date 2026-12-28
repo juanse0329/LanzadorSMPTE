@@ -19,13 +19,22 @@ data class Destino(
     val texto: String? = null,
     val muestra: String? = null,
     val segundos: Double = 0.0,
+    /** Al terminar la canción: volver al valor original o, si lanza un video, cerrarlo. */
     val volver: Boolean = false,
+    /** Segundos que queda activa desde que empieza. Cero = hasta que otra la cambie, o hasta el final si volver. */
+    val activa: Double = 0.0,
+    /** Lo que tarda un control en volver al valor que tenía. Cero = de golpe. */
+    val vuelve: Double = 0.0,
 ) {
+    /** Hay que deshacerla en algún momento. */
+    val termina: Boolean get() = volver || activa > 0
+    private fun regreso() = (if (activa > 0) ", por ${corto(activa)} s, y volver" else if (volver) ", y volver al final" else "") + (if (termina && vuelve > 0) " en ${corto(vuelve)} s" else "")
+
     fun describir(): String = when (accion) {
-        "lanzar" -> if (volver) "lanzar, y cerrar al terminar" else "lanzar"
+        "lanzar" -> if (activa > 0) "lanzar por ${corto(activa)} s" else if (volver) "lanzar, y cerrar al terminar" else "lanzar"
         "cambiar" -> "cambiar a este deck"
         "apagar" -> "apagar todo"
-        "poner" -> "$control a $muestra" + (if (segundos > 0) " en ${corto(segundos)} s" else "") + (if (volver) ", y volver al final" else "")
+        "poner" -> "$control a $muestra" + (if (segundos > 0) " en ${corto(segundos)} s" else "") + regreso()
         "esperar" -> "esperar ${corto(segundos)} s"
         "bloquear" -> "bloquear el automático"
         "cue" -> "ejecutar «$name»"
@@ -67,9 +76,10 @@ data class Cue(
         var total = 1.0
         for (d in targets) {
             if (d.accion == "esperar") espera += d.segundos
-            total = maxOf(total, espera + when (d.accion) {
-                "poner" -> d.segundos
-                "cue" -> buscar(d.texto ?: "")?.dura { null } ?: 0.0
+            total = maxOf(total, espera + when {
+                d.activa > 0 -> d.activa
+                d.accion == "poner" -> d.segundos
+                d.accion == "cue" -> buscar(d.texto ?: "")?.dura { null } ?: 0.0
                 else -> 0.0
             })
         }
@@ -86,6 +96,13 @@ data class Cancion(
     val activa: Boolean = true,
     val cues: List<Cue> = emptyList(),
 ) {
+    /** Dice si a esa distancia del inicio la canción todavía suena. fin: la hora final, en segundos, si se conoce. */
+    fun cabe(desfase: String, fin: Int?, fps: Int): Boolean {
+        val s = Tc.leer(desfase).segundos(fps)
+        val dura = duracion?.takeIf { it.isNotBlank() }?.let { Tc.leer(it).segundos(fps) }
+        return (dura == null || s < dura) && (fin == null || s < fin - Tc.leer(inicio).segundos(fps))
+    }
+
     fun revisar() {
         Tc.leer(inicio)
         val dura = duracion?.takeIf { it.isNotBlank() }?.let { Tc.leer(it).segundos(30) }

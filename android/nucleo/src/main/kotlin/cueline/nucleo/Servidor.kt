@@ -26,6 +26,9 @@ data class Lanzado(val nombre: String, val bien: Boolean, val hora: String)
 data class Parametro(val ruta: String, val grupo: String, val nombre: String, val tipo: String, val valor: Double, val min: Double = 0.0, val max: Double = 1.0, val factor: Double = 100.0, val unidad: String = "%")
 data class Elemento(val kind: String, val id: Long?, val name: String, val donde: String, val parent: String = "")
 
+/** Un cambio en canciones o cues que se puede deshacer o rehacer. */
+data class Cambio(val numero: Long, val que: String)
+
 data class Estado(
     val enlace: Enlace = Enlace.Conectado,
     val show: Show,
@@ -37,6 +40,8 @@ data class Estado(
     val fallas: Map<String, List<String?>> = emptyMap(),
     val fines: Map<String, Int> = emptyMap(),
     val ultimo: Lanzado? = null, val notas: List<Nota> = emptyList(),
+    /** Número del último cambio hecho a mano, y lo que se desharía o reharía ahora. */
+    val paso: Long = 0, val deshace: Cambio? = null, val rehace: Cambio? = null,
 )
 
 /** Todo lo que la tablet le puede pedir al computador. Un pedido por la red será uno de estos. */
@@ -51,6 +56,15 @@ sealed interface Orden {
     data class BorrarCue(val id: String) : Orden
     data class DuplicarCue(val id: String) : Orden
     data class AlternarCue(val id: String) : Orden
+    /** Cambia la hora de un cue dentro de su canción. */
+    data class MoverCue(val id: String, val desfase: String) : Orden
+    /** Copia un cue a otras canciones, a la misma distancia del inicio. Las copias quedan activas. */
+    data class CopiarCue(val id: String, val canciones: List<String>) : Orden
+    /** Solo edita: nunca lanza. desde: no pasa de ese cambio hacia atrás. */
+    data class Deshacer(val desde: Long = 0) : Orden
+    data class Rehacer(val desde: Long = 0) : Orden
+    /** Deja una canción como en esa copia. */
+    data class Restaurar(val antes: Cancion) : Orden
     /** Agrega las canciones y escenas de un show guardado. Omite las que caen a una hora ya ocupada. */
     data class Importar(val canciones: List<Cancion>, val escenas: List<Escena>) : Orden
     data object GuardarEscena : Orden

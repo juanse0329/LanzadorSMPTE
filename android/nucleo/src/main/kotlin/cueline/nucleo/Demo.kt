@@ -54,7 +54,7 @@ object Demo {
             Cancion("b", "Canción demo 2", "#F472B6", "01:02:00:00", cues = listOf(
                 Cue("b1", "Entrada", targets = listOf(video(3))),
                 Cue("b2", "Puente", "00:00:20:00", activo = false, targets = listOf(video(4))),
-                Cue("b3", "Destello", "00:00:35:00", targets = listOf(video(5), Destino("app", "esperar", "Esperar", segundos = 2.0), Destino("layer", "limpiar", "Luces", id = 102))),
+                Cue("b3", "Destello", "00:00:35:00", targets = listOf(video(5).copy(activa = 3.0), Destino("app", "esperar", "Esperar", segundos = 2.0), Destino("layer", "limpiar", "Luces", id = 102))),
             )),
             Cancion("c", "Canción demo 3", "#F2B84B", "02:00:00:00", cues = listOf(
                 Cue("c1", "Entrada lenta", targets = listOf(video(2), poner(2, "video/opacity", "Imagen, Opacidad", 0.2, "20 %", 4.0, false))),

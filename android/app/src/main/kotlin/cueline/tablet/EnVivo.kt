@@ -1,5 +1,17 @@
 package cueline.tablet
 
+import kotlin.math.abs
+import androidx.compose.ui.unit.coerceIn
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
@@ -291,11 +303,14 @@ private fun AhoraYSigue(servidor: Servidor, e: Estado, avance: Animatable<Float,
     }
 }
 
+/** El cue que se está corriendo con el dedo y hasta dónde va, en segundos desde el inicio. */
+private class Arrastre(val cue: String, val total: Double, val seg: Double)
+private class Linea(val fichas: List<Ficha>, val total: Double, val fps: Int, val tope: Double)
 private class Ficha(val q: Cue, val seg: Double, val nombre: String, val carril: Int?, val x: Dp, val ancho: Dp)
 
 /** viva: la canción suena y se ve por dónde va. f: cuánto está encogida. lleno: su alto cuando no lo está. */
 @Composable
-fun LineaDeTiempo(servidor: Servidor, e: Estado, c: Cancion, viva: Boolean, f: Float, lleno: Dp, alTocar: (Cue) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
+fun LineaDeTiempo(servidor: Servidor, e: Estado, c: Cancion, viva: Boolean, f: Float, lleno: Dp, alMover: ((Cue, Long) -> Unit)? = null, alTocar: (Cue) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize()) {
     val reloj = servidor.reloj.collectAsState()
     val inicio = Tc.leer(c.inicio)
     val fps by servidor.ver { it.fps }
@@ -305,7 +320,9 @@ fun LineaDeTiempo(servidor: Servidor, e: Estado, c: Cancion, viva: Boolean, f: F
     // sin hora final, la línea llega un poco después del último cue y crece de a medio minuto si la canción sigue
     val tramoReloj by servidor.ver { r -> r.hora?.let { ((Tc.leer(it).segundos(r.fps) - inicio.segundos(r.fps)) / 30).toInt() } ?: 0 }
     val tramo = if (viva) tramoReloj else 0
-    val total = max(1.0, if (!c.duracion.isNullOrBlank()) fin else kotlin.math.min(fin, max((cues.lastOrNull()?.second ?: 0.0) + 30, (tramo + 2) * 30.0)))
+    var mueve by remember { mutableStateOf<Arrastre?>(null) }
+    // mientras se arrastra, la escala no cambia
+    val total = mueve?.total ?: max(1.0, if (!c.duracion.isNullOrBlank()) fin else kotlin.math.min(fin, max((cues.lastOrNull()?.second ?: 0.0) + 30, (tramo + 2) * 30.0)))
 
     val cueActual by servidor.ver { it.cue }
     val cueSigue by servidor.ver { it.siguiente?.id }
@@ -319,7 +336,7 @@ fun LineaDeTiempo(servidor: Servidor, e: Estado, c: Cancion, viva: Boolean, f: F
     val nombres = (1f - f * 2.2f).coerceIn(0f, 1f)
     val carriles = ((lleno - 58.dp - 46.dp) / (altoFicha + 4.dp)).toInt().coerceIn(1, 3)
     // cada nombre va donde quepa; primero el actual y el siguiente, para que nunca falten
-    val fichas = remember(cues, total, anchoTotal, carriles, actual, sigue) {
+    val quietas = remember(cues, total, anchoTotal, carriles, actual, sigue) {
         val ocupado = List(carriles) { ArrayList<Pair<Dp, Dp>>() }
         cues.sortedBy { (q, _) -> if (q.id == actual) 0 else if (q.id == sigue) 1 else 2 }.map { (q, seg) ->
             val nombre = q.nombre.ifEmpty { "Cue" }
@@ -330,11 +347,53 @@ fun LineaDeTiempo(servidor: Servidor, e: Estado, c: Cancion, viva: Boolean, f: F
             Ficha(q, seg, nombre, carril, x, w)
         }.sortedBy { it.seg }
     }
+    // el que se arrastra va encima de los demás
+    val fichas = mueve?.let { m -> quietas.find { it.q.id == m.cue }?.let { k ->
+        (quietas - k) + Ficha(k.q, m.seg, k.nombre, k.carril, (k.x + anchoTotal * ((m.seg - k.seg) / total).toFloat()).coerceIn(0.dp, (anchoTotal - k.ancho).coerceAtLeast(0.dp)), k.ancho)
+    } } ?: quietas
     val arriba = (altoFicha + 4.dp) * ((fichas.mapNotNull { it.carril }.maxOrNull() ?: 0) + 1) * (1f - f)
     val tonoCancion = color(c.color)
     fun tono(q: Cue, seg: Double) = when { !q.activo -> Color(0xFF3A4540); q.pendiente -> Color(0xFF8A6A2C); q.id == actual -> Tono.verde; q.id == sigue -> Tono.texto; q.id in e.fallas -> Color(0xFF9C4048); seg < va() -> Color(0xFF2E6B4B); else -> Color(0xFF55665D) }
 
-    Box(Modifier.fillMaxSize().drawBehind {
+    // al grabar, los cues se corren arrastrando su nombre, o su marca si el nombre no cabe. Un toque abre su ajuste
+    val sabe by rememberUpdatedState(Linea(quietas, total, fps, if (fin > 0) fin - 1.0 / fps else total))
+    val mover by rememberUpdatedState(alMover)
+    val tocar by rememberUpdatedState(alTocar)
+    val capas = LocalCapas.current
+    val sitio = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    val arrastra = if (alMover == null) Modifier else Modifier.onGloballyPositioned { sitio[0] = it }.pointerInput(Unit) {
+        val paso = (altoFicha + 4.dp).toPx()
+        awaitEachGesture {
+            val dedo = awaitFirstDown()
+            val p = dedo.position
+            val k = sabe.fichas.lastOrNull { it.carril != null && Rect(Offset(it.x.toPx(), paso * it.carril), Size(it.ancho.toPx(), altoFicha.toPx())).contains(p) }
+                ?: sabe.fichas.filter { abs(it.seg / sabe.total * size.width - p.x) < 22.dp.toPx() && p.y > paso }.minByOrNull { abs(it.seg / sabe.total * size.width - p.x) } ?: return@awaitEachGesture
+            dedo.consume()
+            var fuera = false
+            try {
+                while (true) {
+                    val ev = awaitPointerEvent()
+                    val x = ev.changes.firstOrNull { it.id == dedo.id } ?: break
+                    val corrido = x.position.x - p.x
+                    if (!fuera && abs(corrido) > viewConfiguration.touchSlop) fuera = true
+                    if (fuera) mueve = Arrastre(k.q.id, sabe.total, (k.seg + corrido / size.width * sabe.total).coerceIn(0.0, max(0.0, sabe.tope)))
+                    val perdido = x.isConsumed
+                    x.consume()
+                    if (perdido) break
+                    if (x.pressed) continue
+                    val hasta = mueve
+                    if (hasta != null) mover?.invoke(k.q, Math.round(hasta.seg * sabe.fps))
+                    else if ((x.position - p).getDistance() < 24.dp.toPx()) {
+                        sitio[0]?.takeIf { it.isAttached }?.boundsInRoot()?.let { b -> capas.origen = Rect(b.left + k.x.toPx(), b.top + paso * (k.carril ?: 0), b.left + (k.x + k.ancho).toPx(), b.top + paso * (k.carril ?: 0) + altoFicha.toPx()) }
+                        tocar(k.q)
+                    }
+                    break
+                }
+            } finally { mueve = null }
+        }
+    }
+
+    Box(arrastra.fillMaxSize().drawBehind {
         val y = arriba.toPx() + 8.dp.toPx(); val h = size.height - y - pie.toPx() - 8.dp.toPx(); val r = CornerRadius(8.dp.toPx())
         val x = (va() / total).coerceIn(0.0, 1.0).toFloat() * size.width
         drawRoundRect(Tono.hueco, Offset(0f, y), Size(size.width, h), r)
@@ -353,7 +412,13 @@ fun LineaDeTiempo(servidor: Servidor, e: Estado, c: Cancion, viva: Boolean, f: F
         val t = tono(f.q, f.seg)
         val oscura = f.q.id == actual || f.q.id == sigue
         Box(Modifier.offset(f.x, (altoFicha + 4.dp) * f.carril).size(f.ancho, altoFicha).alpha(nombres * if (f.q.activo) 1f else .6f)
-            .toque("Cue ${f.nombre}") { alTocar(f.q) }.vidrioFino(t), Alignment.Center) { Texto(f.nombre, 17, FontWeight.SemiBold, if (oscura && f.q.activo) Tono.tinta else Tono.texto) }
+            .then(if (alMover == null) Modifier.toque("Cue ${f.nombre}") { alTocar(f.q) } else Modifier.semantics { contentDescription = "Cue ${f.nombre}" }).vidrioFino(t), Alignment.Center) { Texto(f.nombre, 17, FontWeight.SemiBold, if (oscura && f.q.activo) Tono.tinta else Tono.texto) }
+    }
+    mueve?.let { m ->
+        val oculto = quietas.find { it.q.id == m.cue }?.takeIf { it.carril == null }?.nombre?.plus("  ") ?: ""
+        Box(Modifier.offset((anchoTotal * (m.seg / total).toFloat() - 90.dp).coerceIn(0.dp, (anchoTotal - 180.dp).coerceAtLeast(0.dp)), arriba + 14.dp).drawBehind { drawRoundRect(Color.White, cornerRadius = CornerRadius(8.dp.toPx())) }.padding(12.dp, 5.dp)) {
+            Texto(oculto + "+" + Tc.deCuadros(Math.round(m.seg * fps), fps), 19, FontWeight.Bold, Tono.tinta, mono = true)
+        }
     }
     // horas bajo la línea, solo las que caben
     var libre = 0.dp

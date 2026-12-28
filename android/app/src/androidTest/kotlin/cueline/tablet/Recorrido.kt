@@ -154,6 +154,51 @@ class Recorrido {
         d.executeShellCommand("wm size 1280x800")
     }
 
+    /** Lo que llegó de la beta del PC: tiempo activo, deshacer, copiar, duplicar, arrastrar y descartar. */
+    @Test fun cambios() {
+        Configurator.getInstance().waitForIdleTimeout = 0
+        val ctx = inst.targetContext
+        fun empieza(t: String) = hallar(By.descStartsWith(t), t)
+        fun encima(t: String): UiObject2 { texto(t); return d.findObjects(By.text(t)).last() }      // el de la ventana, no el de la pantalla de atrás
+        ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        nombre("Entrar a Demo"); Thread.sleep(4500); tocar(nombre("Entrar a Demo")); texto("Bloqueado"); nombre("Deshacer"); nombre("Rehacer")
+
+        // cuánto queda activa una acción
+        tocar(nombre("Más de Coro")); tocar(texto("Editar…"))
+        tocar(empieza("Editar Video «Luces rojas»: Transform")); tocar(nombre("Queda activa: Hasta el final de la canción")); foto("40-queda-activa")
+        tocar(encima("Durante unos segundos")); texto("Segundos"); texto("Vuelve en (segundos)"); Thread.sleep(500); foto("41-segundos")
+        tocar(texto("Guardar cambio")); hallar(By.textContains("por 6 s"), "acción con su tiempo")
+        // duplicar dos y pasarlas a otro video
+        tocar(texto("Duplicar…")); d.findObjects(By.descStartsWith("Marcar ")).also { check(it.size == 2) { "${it.size}" } }.map { it.visibleCenter }.forEach { d.click(it.x, it.y); Thread.sleep(400) }
+        foto("42-elegir"); tocar(texto("Duplicar 2")); texto("Duplicar 2 acciones"); tocar(encima("Partículas")); Thread.sleep(400); foto("43-duplicar"); tocar(texto("Duplicar aquí"))
+        empieza("Editar Video «Partículas»: Transform"); foto("44-duplicadas")
+        tocar(nombre("Deshacer en este cue")); seFue(By.descStartsWith("Editar Video «Partículas»"), "No deshizo en el cue")
+        tocar(nombre("Rehacer en este cue")); empieza("Editar Video «Partículas»: Transform"); tocar(texto("Guardar cue")); falta("Guardar cue")
+        tocar(empieza("Deshacer: editar")); empieza("Rehacer: editar"); Thread.sleep(500); foto("45-deshecho"); tocar(empieza("Rehacer: editar")); empieza("Deshacer: editar")
+
+        // copiar a otra canción
+        tocar(nombre("Más de Coro")); tocar(texto("Copiar a otra canción…")); texto("Copiar «Coro»"); tocar(encima("Canción demo 2")); foto("46-copiar"); tocar(texto("Copiar")); falta("Copiar «Coro»")
+        empieza("Deshacer: copiar")
+
+        // en la grabación, arrastrar un cue y descartar
+        tocar(nombre("Más de Canción demo 2")); tocar(texto("Grabar cues…")); texto("Listo"); Thread.sleep(1500)
+        val de = nombre("Cue Destello").visibleCenter
+        val dedo = Thread { d.swipe(de.x, de.y, de.x + 220, de.y, 160) }
+        dedo.start(); Thread.sleep(1300); foto("47-arrastrando"); dedo.join(); empieza("Deshacer: mover"); Thread.sleep(500); foto("48-corrido")
+        check(nombre("Cue Destello").visibleCenter.x > de.x + 60) { "No se corrió" }
+        tocar(texto("Descartar")); texto("¿Descartar lo grabado?"); foto("49-descartar"); tocar(encima("Descartar")); falta("Listo"); empieza("Deshacer: descartar")
+        // un toque abre su ajuste; Atrás con cambios pregunta, y sin cambios sale
+        tocar(nombre("Más de Canción demo 2")); tocar(texto("Grabar cues…")); Thread.sleep(1500)
+        val otra = nombre("Cue Destello").visibleCenter; check(kotlin.math.abs(otra.x - de.x) < 6) { "No quedó como estaba" }
+        d.click(otra.x, otra.y); texto("+1 cuadro"); tocar(texto("+1 cuadro")); Thread.sleep(500); d.pressBack(); falta("+1 cuadro")
+        d.pressBack(); texto("¿Guardar lo grabado?"); foto("50-guardar"); tocar(texto("Seguir grabando")); tocar(empieza("Deshacer: ")); Thread.sleep(1000); d.pressBack(); falta("Listo")
+        try {
+            d.executeShellCommand("wm size 960x600"); Thread.sleep(2500); foto("51-pequena")
+            tocar(nombre("Escena Show demo")); texto("Rehacer"); foto("52-pequena-deshacer"); tocar(texto("Cerrar"))
+            tocar(nombre("Más de Canción demo 2")); tocar(texto("Grabar cues…")); texto("Listo"); Thread.sleep(1000); foto("53-pequena-grabar"); tocar(texto("Listo"))
+        } finally { d.executeShellCommand("wm size 1280x800") }
+    }
+
     /** Una versión publicada de mentira, en una carpeta de la tablet: la encuentra sola, la descarga y se la entrega a Android. */
     @Test fun actualizar() {
         Configurator.getInstance().waitForIdleTimeout = 0

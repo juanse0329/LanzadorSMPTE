@@ -259,15 +259,16 @@ private fun BarraEscena(servidor: ServidorDemo, sesion: Sesion, e: Estado, alSal
             sesion.pedir(o) { capas.decir("Show importado", "Quedó en la escena actual, solo en esta tablet. Al cerrar la demo se borra.") }
         } catch (x: Falla) { capas.decir("No se pudo importar", x.message!!) } catch (_: java.io.IOException) { capas.decir("No se pudo importar", "No se pudo abrir el archivo.") }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.height(48.dp).toque("Escena ${e.show.escena.nombre}") { menuEscenas(capas, servidor, sesion, e) { elegir.launch(arrayOf("*/*")) } }.vidrioFino().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    BoxWithConstraints { val cabe = maxWidth >= 640.dp; Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.height(48.dp).toque("Escena ${e.show.escena.nombre}") { menuEscenas(capas, servidor, sesion, e, !cabe) { elegir.launch(arrayOf("*/*")) } }.vidrioFino().padding(horizontal = 16.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
             Texto(e.show.escena.nombre, 16, FontWeight.SemiBold); Icono(Trazo.abajo, 18.dp)
         }
         if (e.show.sinGuardar) Boton("Guardar", estilo = Estilo.Aviso) { sesion.pedir(Orden.GuardarEscena) } else Texto("Guardado", 15, color = Tono.suave)
         Box(Modifier.weight(1f))
         Boton(servidor.equipo.nombre) { menuDemo(capas, servidor, act, alSalir, alReiniciar) }
+        if (cabe) BotonesDeshacer(sesion, e, true)
         Boton("+ Canción") { capas.abrir(560.dp) { EditorCancion(servidor, sesion, null) } }
-    }
+    } }
 }
 
 private fun menuDemo(capas: Capas, s: ServidorDemo, act: Actualizador, alSalir: () -> Unit, alReiniciar: () -> Unit) = capas.elegir("Modo demo ${BuildConfig.VERSION_NAME.removePrefix("demo ")}", listOf(
@@ -287,7 +288,7 @@ private fun menuDemo(capas: Capas, s: ServidorDemo, act: Actualizador, alSalir: 
     Opcion("Empezar la demo de nuevo", "Borra los cambios", peligro = true, hacer = alReiniciar),
 ))
 
-private fun menuEscenas(capas: Capas, servidor: Servidor, sesion: Sesion, e: Estado, alImportar: () -> Unit) {
+private fun menuEscenas(capas: Capas, servidor: Servidor, sesion: Sesion, e: Estado, conDeshacer: Boolean, alImportar: () -> Unit) {
     val s = e.show
     // antes de salir de la escena: avisar si llega SMPTE y qué hacer con los cambios sin guardar
     fun guardando(hacer: () -> Unit) {
@@ -301,7 +302,9 @@ private fun menuEscenas(capas: Capas, servidor: Servidor, sesion: Sesion, e: Est
         else capas.preguntar("¿Cambiar de escena?", "Está llegando SMPTE. La canción que suena no se lanza sola: se sigue desde el próximo cue.", "Cambiar") { guardando(hacer) }
     }
     fun nombrar(titulo: String, valor: String, o: (String) -> Orden) = capas.abrir { PedirNombre(titulo, valor, sesion, o) }
-    capas.elegir("Escenas", s.escenas.sortedBy { it.nombre }.map { x ->
+    // donde no caben sus botones, deshacer va en este menú
+    val pasos = if (!conDeshacer) emptyList() else listOfNotNull(e.deshace?.let { x -> Opcion("Deshacer", x.que) { sesion.pedir(Orden.Deshacer()) } }, e.rehace?.let { x -> Opcion("Rehacer", x.que) { sesion.pedir(Orden.Rehacer()) } })
+    capas.elegir("Escenas", pasos + s.escenas.sortedBy { it.nombre }.map { x ->
         Opcion(x.nombre, cuenta(x.canciones.size, "canción", "canciones"), x.id == s.escenaActual) { if (x.id != s.escenaActual) salir { sesion.pedir(Orden.LlamarEscena(x.id)) } }
     } + listOf(
         Opcion("Importar un show del computador…", "Un archivo .json exportado desde CueLine", hacer = alImportar),
@@ -375,7 +378,8 @@ private fun FilaCue(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, q
             Opcion("Editar…") { capas.abrir(1080.dp, true) { EditorCue(servidor, sesion, c.id, q) } },
             Opcion(if (q.activo) "Desactivar" else "Activar", if (q.activo) "Se queda en la lista, pero no se lanza" else "") { sesion.pedir(Orden.AlternarCue(q.id)) },
             Opcion("Duplicar") { sesion.pedir(Orden.DuplicarCue(q.id)) },
-            Opcion("Borrar", peligro = true) { capas.preguntar("¿Borrar el cue «$nombre»?", "Se quita de la canción. Queda sin guardar hasta que guardes la escena.", "Borrar", true) { sesion.pedir(Orden.BorrarCue(q.id)) } })) }
+            Opcion("Copiar a otra canción…") { capas.abrir(480.dp) { CopiarCue(sesion, e, c.id, q, servidor.reloj.value.fps) } },
+            Opcion("Borrar", peligro = true) { capas.preguntar("¿Borrar el cue «$nombre»?", "Se quita de la canción. Lo puedes deshacer.", "Borrar", true) { sesion.pedir(Orden.BorrarCue(q.id)) } })) }
     }
 }
 

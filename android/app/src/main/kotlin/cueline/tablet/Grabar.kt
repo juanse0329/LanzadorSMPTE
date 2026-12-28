@@ -76,10 +76,28 @@ import kotlin.math.abs
 fun Grabar(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, alSalir: () -> Unit) {
     val capas = LocalCapas.current
     PantallaCompleta()
-    BackHandler(onBack = alSalir)
+    // la canción al entrar, y el último cambio de antes: de ahí para atrás no se deshace desde aquí
+    val alEntrar = remember { c }
+    val desde = remember { e.paso }
+    fun igual(x: Cancion) = x.copy(cues = x.cues.sortedBy { it.id })
+    val hayCambios = igual(c) != igual(alEntrar)
+    fun descartar() = sesion.pedir(Orden.Restaurar(alEntrar)) { alSalir() }
+    BackHandler {
+        if (!hayCambios) alSalir()
+        else capas.abrir(520.dp) {
+            Titulo("¿Guardar lo grabado?"); Espacio(8.dp)
+            Texto("Si lo descartas, «${alEntrar.nombre}» queda como estaba al entrar.", color = Tono.suave, lineas = 4); Espacio(20.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Boton("Seguir grabando", Modifier.weight(1.3f)) { capas.cerrar() }
+                Boton("Descartar", Modifier.weight(1f), Estilo.Peligro) { capas.cerrar(); descartar() }
+                Boton("Guardar", Modifier.weight(1f), Estilo.Lleno) { capas.cerrar(); alSalir() }
+            }
+        }
+    }
     val conectado = e.enlace == Enlace.Conectado
     val inicio = Tc.leer(c.inicio)
-    val nuevos = remember { mutableStateListOf<String>() }      // lo marcado en esta grabación, en orden
+    val marcados = remember { mutableStateListOf<String>() }      // lo marcado en esta grabación, en orden
+    val nuevos = marcados.filter { id -> c.cues.any { it.id == id } }      // uno puede haberse borrado o deshecho
     val fin = e.fines[c.id]
     val sin by servidor.ver { it.sinSenal }
     val dentro by remember(servidor, c.inicio, fin) {
@@ -97,10 +115,10 @@ fun Grabar(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, alSalir: (
         val desde = Tc.leer(cancion.inicio)
         val s = Tc.leer(hora).segundos(r.fps) - desde.segundos(r.fps)
         // dos toques casi juntos son uno solo
-        if (cancion.cues.any { it.id in nuevos && abs(Tc.leer(it.desfase).segundos(r.fps) - s) < .15 }) return
+        if (cancion.cues.any { it.id in marcados && abs(Tc.leer(it.desfase).segundos(r.fps) - s) < .15 }) return
         val n = (cancion.cues.mapNotNull { Regex("""Cue (\d+)""").matchEntire(it.nombre)?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull() ?: 0) + 1
         val q = Cue(nombre = "Cue $n", desfase = Tc.leer(hora).menos(desde, r.fps).toString())
-        sesion.pedir(Orden.GuardarCue(cancion.id, q)) { nuevos.add(q.id) }
+        sesion.pedir(Orden.GuardarCue(cancion.id, q)) { marcados.add(q.id) }
     }
     val foco = remember { FocusRequester() }
     LaunchedEffect(capas.hay) { if (!capas.hay) foco.requestFocus() }
@@ -112,6 +130,7 @@ fun Grabar(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, alSalir: (
         true
     }.focusRequester(foco).focusable()) {
         val bajo = maxHeight < 560.dp
+        val angosto = maxWidth < 1100.dp
         val hueco = if (bajo) 10.dp else 16.dp
         val alto = if (bajo) 54.dp else 72.dp
         val anchoBoton = maxWidth * .34f
@@ -124,7 +143,9 @@ fun Grabar(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, alSalir: (
                 }
                 if (e.simulador.encendido) Boton("Cortar simulador", alto = alto) { sesion.pedir(Orden.Cortar) }
                 else if (sin) Boton("Reproducir con simulador", alto = alto, activo = conectado) { sesion.pedir(Orden.Reproducir(c.inicio, servidor.reloj.value.fps)) }
-                BotonArmar(servidor, sesion, 190.dp, alto, conectado)
+                if (!angosto) BotonesDeshacer(sesion, e, conectado, desde, 56.dp)
+                BotonArmar(servidor, sesion, if (angosto) 150.dp else 190.dp, alto, conectado)
+                Boton("Descartar", alto = alto, activo = hayCambios && conectado) { capas.preguntar("¿Descartar lo grabado?", "«${alEntrar.nombre}» queda como estaba al entrar.", "Descartar", true) { descartar() } }
                 Boton("Listo", alto = alto, estilo = Estilo.Marcado, alTocar = alSalir)
             }
             if (!conectado) AvisoEnlace(servidor.equipo.nombre)
@@ -134,13 +155,13 @@ fun Grabar(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, alSalir: (
                 Senal(servidor, e, 18)
             }
             Box(Modifier.fillMaxWidth().height(altoLinea).vidrio().padding(if (bajo) 16.dp else 28.dp, if (bajo) 8.dp else 16.dp)) {
-                LineaDeTiempo(servidor, e, c, puede, 0f, altoLinea - 32.dp) { q -> capas.abrir { AjustarCue(servidor, sesion, c.id, q) } }
+                LineaDeTiempo(servidor, e, c, puede, 0f, altoLinea - 32.dp, if (conectado) { q, cuadros -> sesion.pedir(Orden.MoverCue(q.id, Tc.deCuadros(cuadros, servidor.reloj.value.fps).toString())) } else null) { q -> capas.abrir { AjustarCue(servidor, sesion, c.id, q) } }
             }
             Row(Modifier.fillMaxWidth().weight(1f), Arrangement.spacedBy(hueco)) {
                 Marcados(servidor, sesion, c, nuevos, Modifier.weight(1f).fillMaxHeight())
                 Column(Modifier.width(anchoBoton).fillMaxHeight(), Arrangement.spacedBy(10.dp)) {
                     BotonMarcar(puede, if (puede) "También con la barra espaciadora" else if (!conectado) "Sin conexión" else if (sin) "Esperando SMPTE" else "El reloj está fuera de esta canción", Modifier.weight(1f).fillMaxWidth()) { marcar() }
-                    Boton("Deshacer la última marca", Modifier.fillMaxWidth(), activo = nuevos.isNotEmpty() && conectado) { nuevos.lastOrNull()?.let { x -> sesion.pedir(Orden.BorrarCue(x)) { nuevos.remove(x) } } }
+                    Boton("Deshacer la última marca", Modifier.fillMaxWidth(), activo = nuevos.isNotEmpty() && conectado) { nuevos.lastOrNull()?.let { x -> sesion.pedir(Orden.BorrarCue(x)) } }
                 }
             }
         }
@@ -174,7 +195,7 @@ private fun Marcados(servidor: Servidor, sesion: Sesion, c: Cancion, nuevos: Lis
     val estado = rememberLazyListState()
     val ultimo = nuevos.lastOrNull()
     LaunchedEffect(ultimo, cues.size) { val i = cues.indexOfFirst { it.id == ultimo }; if (i >= 0) estado.animateScrollToItem(maxOf(0, i - 1)) }
-    if (cues.isEmpty()) Texto("Dale play a la canción y toca Marcar cue en cada momento. Después tocas cada uno para ponerle nombre y acciones.", 17, color = Tono.suave, modifier = Modifier.padding(12.dp, 18.dp), lineas = 5)
+    if (cues.isEmpty()) Texto("Dale play a la canción y toca Marcar cue en cada momento. Después tocas cada uno para ponerle nombre y acciones, o lo arrastras en la línea para correrlo.", 17, color = Tono.suave, modifier = Modifier.padding(12.dp, 18.dp), lineas = 5)
     LazyColumn(Modifier.fillMaxSize().desvanecido(12.dp).rebote(), estado, PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         items(cues, { it.id }) { q ->
             val nuevo = q.id in nuevos

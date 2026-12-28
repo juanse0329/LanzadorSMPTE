@@ -86,6 +86,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import cueline.nucleo.Estado
 import cueline.nucleo.Orden
 import cueline.nucleo.Respuesta
 import cueline.nucleo.Servidor
@@ -193,7 +194,16 @@ object Trazo {
     const val derecha = "M9 6l6 6-6 6"
     const val subir = "M6 14l6-6 6 6"
     const val quitar = "M6 6l12 12M18 6L6 18"
+    const val deshacer = "M9 14l-5-5 5-5M4 9h10a6 6 0 0 1 0 12h-3"
+    const val rehacer = "M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3"
     const val puntos = "M5.5 12h.01M12 12h.01M18.5 12h.01"
+}
+
+/** Deshacer y rehacer los cambios de canciones y cues. Nunca lanzan nada. desde: no pasa de ese cambio hacia atrás. */
+@Composable
+fun BotonesDeshacer(sesion: Sesion, e: Estado, activo: Boolean, desde: Long = 0, tam: Dp = 48.dp) {
+    BotonIcono(Trazo.deshacer, "Deshacer" + (e.deshace?.takeIf { it.numero > desde }?.let { ": ${it.que}" } ?: ""), activo && (e.deshace?.numero ?: 0) > desde, tam) { sesion.pedir(Orden.Deshacer(desde)) }
+    BotonIcono(Trazo.rehacer, "Rehacer" + (e.rehace?.takeIf { it.numero > desde }?.let { ": ${it.que}" } ?: ""), activo && (e.rehace?.numero ?: 0) > desde, tam) { sesion.pedir(Orden.Rehacer(desde)) }
 }
 
 @Composable

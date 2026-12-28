@@ -31,5 +31,5 @@ object Archivo {
     private fun cancion(c: JSONObject) = Cancion(c.texto("id") ?: nuevoId(), c.texto("nombre") ?: "", c.texto("color") ?: "#5FD38A", c.texto("inicio") ?: "00:00:00:00", c.texto("duracion"), c.optBoolean("activa", true), c.optJSONArray("cues").cada(::cue))
     private fun cue(q: JSONObject) = Cue(q.texto("id") ?: nuevoId(), q.texto("nombre") ?: "", q.texto("desfase") ?: "00:00:00:00", q.optBoolean("activo", true), q.optJSONArray("targets").cada(::destino))
     private fun destino(d: JSONObject) = Destino(d.texto("kind") ?: "clip", d.texto("accion") ?: "lanzar", d.texto("name") ?: "", d.texto("parent") ?: "", if (d.isNull("id")) null else d.optLong("id"),
-        d.texto("ruta"), d.texto("control"), d.numero("numero"), d.texto("texto"), d.texto("muestra"), d.numero("segundos") ?: 0.0, d.optBoolean("volver"))
+        d.texto("ruta"), d.texto("control"), d.numero("numero"), d.texto("texto"), d.texto("muestra"), d.numero("segundos") ?: 0.0, d.optBoolean("volver"), d.numero("activa") ?: 0.0, d.numero("vuelve") ?: 0.0)
 }
