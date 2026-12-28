@@ -189,5 +189,9 @@ Arena simulado. 270 de 270 pruebas. Buscar y ordenar, probados en Windows con te
 
 ## CueLine 1.0.0 (rama `entrega-1.0`)
 La misma 0.7.11, más el traspaso del show desde la beta.
-- [ ] En el equipo del Product Owner: instalar, ver que trae su show y correr una canción.
+- [x] En el equipo del Product Owner: se actualizó, trajo su show y corre bien (2026-12-27).
 - Sin probar: SoundGrid por 2 horas sin pausas (D071).
+
+## CueLine 1.0.1 (rama `entrega-1.0.1`)
+Solo cambia cómo se mueven las listas. Comprobado en Windows en las tres, a mitad y al final de la canción.
+- [ ] Revisión del Product Owner.

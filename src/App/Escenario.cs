@@ -73,14 +73,13 @@ public sealed class Escenario(Control c)
             double borde = Deslizador.GetBorde(rodillo);
             if (general) { lista.Margin = new Thickness(0, borde, lista.Margin.Right, borde); rodillo.UpdateLayout(); Ir(volver); return; }
             if (cancion < 0 || lista.ItemContainerGenerator.ContainerFromIndex(cancion) is not FrameworkElement fila) return;
-            // espacio al final, para que también las últimas canciones puedan quedar arriba
-            lista.Margin = new Thickness(0, borde, lista.Margin.Right, Math.Max(borde, rodillo.ViewportHeight - fila.ActualHeight - borde));
+            var renglon = cue > 0 && Hija(fila) is { } cues ? cues.ItemContainerGenerator.ContainerFromIndex(cue) as FrameworkElement : null;
+            // espacio al final, para que también los últimos puedan quedar arriba
+            double resto = fila.ActualHeight - (renglon?.TranslatePoint(default, fila).Y ?? 0);
+            lista.Margin = new Thickness(0, borde, lista.Margin.Right, Math.Max(borde, rodillo.ViewportHeight - resto - borde));
             rodillo.UpdateLayout();
-            double arriba = fila.TranslatePoint(new Point(0, 0), lista).Y;
-            // si la canción es más larga que la ventana, el cue actual también queda a la vista
-            if (cue >= 0 && Hija(fila) is { } cues && cues.ItemContainerGenerator.ContainerFromIndex(cue) is FrameworkElement q
-                && q.TranslatePoint(new Point(0, q.ActualHeight), lista).Y + borde * 2 - rodillo.ViewportHeight is var abajo && abajo > arriba) arriba = abajo;
-            Ir(arriba);
+            // el cue actual queda arriba, para ver los que siguen. Con el primero también se ve el nombre de la canción
+            Ir((renglon ?? fila).TranslatePoint(default, lista).Y);
         }, DispatcherPriority.Background);
     }
 

@@ -403,7 +403,37 @@ internal static class Capturas
             Rueda(vivo, 120);
             await Task.Delay(900);
             if (vivo.Pliegue > .01) throw new InvalidOperationException($"La línea no volvió: {vivo.Pliegue}");
-            v.SalirDePagina();
+            // el cue que suena queda arriba en las tres listas, también cuando es de los últimos
+            {
+                long antesDe = c.UltimoPaso;
+                for (int i = 1; i <= 14; i++)
+                    c.GuardarCue("a", new Cue { Id = $"x{i}", Nombre = $"Paso {i}", Desfase = Tc.DeCuadros(i * 150, 30).ToString(), Targets = [new Destino { Kind = "app", Accion = "esperar", Segundos = .1 }] });
+                double Altura(DependencyObject donde, System.Windows.Controls.ScrollViewer rodillo, string cue)
+                {
+                    var r = Buscar<FrameworkElement>(donde, x => x.IsVisible && x.DataContext is Fila f && f.Id == cue);
+                    return r.TranslatePoint(default, rodillo).Y;
+                }
+                async Task Arriba(string que, DependencyObject donde, System.Windows.Controls.ScrollViewer rodillo, Window w, int paso)
+                {
+                    audio.Reproducir(Tc.Parse("01:00:00:00").Mas(Tc.DeCuadros(paso * 150 - 60, 30), 30), 30);
+                    await Task.Delay(4600);
+                    double y = Altura(donde, rodillo, $"x{paso}");
+                    Foto(w, $"arriba-{que}-{paso}");
+                    c.Anotar(Nivel.Info, $"Cue actual en {que}, Paso {paso}: a {y:0} puntos del borde de arriba, de {rodillo.ViewportHeight:0}");
+                    if (y is < -3 or > 34) throw new InvalidOperationException($"El cue actual no quedó arriba en {que}: {y:0} de {rodillo.ViewportHeight:0}");
+                }
+                audio.Reproducir(Tc.Parse("01:00:01:00"), 30);
+                await Task.Delay(1500);
+                Rueda(vivo, -120);
+                await Task.Delay(900);
+                foreach (int paso in new[] { 7, 14 }) await Arriba("En vivo", vivo, vivo.Rodillo, v, paso);
+                v.SalirDePagina();
+                v.MostrarVista(true);
+                await Task.Delay(500);
+                foreach (int paso in new[] { 7, 14 }) await Arriba("la vista acoplada", v.Vista!.Rodillo, v.Vista!.Rodillo, v.Vista!, paso);
+                foreach (int paso in new[] { 7, 14 }) await Arriba("el panel", v.Rodillo, v.Rodillo, v, paso);
+                while (c.Deshacer(antesDe) is not null) { }
+            }
             // grabar cues en la canción 2, con el simulador
             string alEntrar = Cues();
             v.AbrirGrabar("b");

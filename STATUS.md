@@ -1,8 +1,8 @@
 # Estado: 2026-12-27
-- Fase: publicación de la 1.0.
-- Publicada y probada por el Product Owner: 0.6.1.
-- La 1.0 sale de la 0.7.11, aprobada el 2026-12-27 (D073). Se publica cuando el Product Owner integra su PR en `main`.
-- Próxima acción: integrar la 1.0 y comprobar que trajo el show de la beta. Después, planear la 1.1.
+- Fase: 1.0 en uso.
+- Publicada y probada por el Product Owner: 1.0.0 (2026-12-27).
+- La 1.0 salió de la beta 0.7.11 (D073).
+- Próxima acción: integrar la 1.0.1 y planear la 1.1.
 - En paralelo, rama `android-tablet`: app de tablet en modo demo. La 0.3 fue probada y aceptada por el Product Owner en su tablet (2026-12-25). La 0.4.1 trae los ajustes de línea gráfica (D052) y las actualizaciones desde la app (D053); pendiente su prueba en la tablet.
 - La rama `renovacion-pc` llegó hasta CueLine Beta 0.7.11 y es la base de la 1.0. Su historia está en [validación](docs/VALIDATION.md).
 - La 0.7.5 pasó su prueba con SoundGrid, LV1 y Arena reales: sin errores de red y con 30 lanzamientos correctos.
