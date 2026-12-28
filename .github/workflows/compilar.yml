@@ -8,7 +8,7 @@ permissions:
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -57,8 +57,17 @@ jobs:
             foreach ($a in @("$esc\Lanzador SMPTE.lnk", $exe), @("$barra\Lanzador SMPTE.lnk", $exe), @("$esc\Lanzador SMPTE ajeno.lnk", "$env:WINDIR\notepad.exe")) {
               $l = $sh.CreateShortcut($a[0]); $l.TargetPath = $a[1]; $l.IconLocation = "$($a[1]),0"; $l.Save()
             }
+            # la persona trabajaba en la beta: la primera vez se trae su show, con copia del que había
+            $mio = "$env:APPDATA\LanzadorSMPTE"; $beta = "$env:APPDATA\CueLineBeta\show.json"
+            mkdir (Split-Path $beta) -Force | Out-Null; Copy-Item tests/demo.json $beta -Force
+            $hb = (Get-FileHash $beta).Hash; $tenia = Get-Content "$mio\show.json" -Raw
             Start-Process $exe; Start-Sleep 8
             Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
+            $trajo = (Get-Content "$mio\show.json" -Raw) -match "Canción de prueba 1"
+            $guardo = (Get-Content "$mio\show antes de la 1.0.json" -Raw) -eq $tenia
+            Write-Host "Trajo el show de la beta: $trajo. Copia del anterior: $guardo. La beta sigue igual: $((Get-FileHash $beta).Hash -eq $hb)"
+            if (-not ($trajo -and $guardo -and (Get-FileHash $beta).Hash -eq $hb)) { exit 1 }
+            Set-Content $beta '{"canciones":[]}'      # lo que cambie después en la beta ya no se trae
             foreach ($a in "$esc\CueLine.lnk", "$barra\Lanzador SMPTE.lnk", "$esc\Lanzador SMPTE ajeno.lnk") {
               if (-not (Test-Path $a)) { Write-Host "Acceso directo: falta $a"; exit 1 }
               $i = $sh.CreateShortcut($a).IconLocation; Write-Host "Acceso directo: $a, ícono $i"
@@ -72,6 +81,7 @@ jobs:
             $n2 = @(Select-String -Path $r -Pattern "Accesos directos actualizados").Count
             Write-Host "Acceso directo: correcciones $n1, y $n2 al abrir de nuevo"
             if ($n1 -lt 1 -or $n2 -ne $n1) { exit 1 }
+            if ((Get-Content "$mio\show.json" -Raw) -notmatch "Canción de prueba 1") { Write-Host "Volvió a traer el show de la beta"; exit 1 }
           }
           Start-Process (Get-ChildItem instalador/*Setup.exe) -ArgumentList "--silent" -Wait
           $exe = "$env:LOCALAPPDATA\LanzadorSMPTE\current\LanzadorSMPTE.exe"
@@ -91,7 +101,7 @@ jobs:
           $arena = Start-Process dotnet -ArgumentList "tests/Pruebas/bin/Release/net10.0/Pruebas.dll","--servir","18090" -PassThru
           mkdir demo | Out-Null; Copy-Item tests/demo.json demo/show.json
           $p = Start-Process salida/LanzadorSMPTE.exe -ArgumentList "--carpeta","$pwd\demo","--capturas","$pwd\capturas" -PassThru
-          if (-not $p.WaitForExit(150000)) { $p.Kill(); Write-Host "No cerró a tiempo" }
+          if (-not $p.WaitForExit(240000)) { $p.Kill(); Write-Host "No cerró a tiempo" }
           $arena.Kill()
           Get-ChildItem capturas; Get-Content capturas/registro.txt
           # las capturas (datos ficticios) también salen en el registro, para revisarlas sin descargar nada

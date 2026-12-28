@@ -75,3 +75,5 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D070 | Un video en piano con «Hasta que otra la cambie» queda presionado hasta que CueLine lance otro en su capa. Si no llega, se suelta al salir de la canción o a los 5 segundos de detenerse el SMPTE. Cambia D064 para esos cues | APPROVED |
 | D071 | Las 2 horas seguidas de SMPTE por SoundGrid dejan de ser requisito de la 1.0: los shows van por canciones de menos de 6 minutos, con pausas. Queda anotado como no probado | APPROVED |
 | D072 | La lista de canciones se busca escribiendo, sin abrir nada, y la ventana de copiar un cue trae buscador. La lista se ordena por hora SMPTE (por defecto), nombre o duración. En vivo y la vista acoplada siguen por hora | APPROVED |
+| D073 | La 0.7.11 fue aprobada y es la base de la 1.0, sin funciones nuevas. El servidor, sus opciones en la pestaña App y la conexión de la tablet van en la 1.1 | APPROVED |
+| D074 | La primera vez, la 1.0 trae las escenas y ajustes de CueLine Beta y guarda una copia de lo que había. La beta no se toca. Las dos no pueden estar abiertas a la vez | APPROVED |

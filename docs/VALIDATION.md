@@ -185,5 +185,9 @@ Datos de su registro. CueLine en AUTOMÁTICO todo el tiempo, con SoundGrid y Are
 
 ## CueLine Beta 0.7.11 (rama `renovacion-pc`)
 Arena simulado. 270 de 270 pruebas. Buscar y ordenar, probados en Windows con teclado de verdad.
-- [ ] Con Arena real: un video en piano con «Hasta que otra la cambie» queda puesto y sale cuando entra otro.
-- [ ] Revisión del Product Owner de buscar y ordenar.
+- [x] Versión aprobada por el Product Owner (2026-12-27).
+
+## CueLine 1.0.0 (rama `entrega-1.0`)
+La misma 0.7.11, más el traspaso del show desde la beta.
+- [ ] En el equipo del Product Owner: instalar, ver que trae su show y correr una canción.
+- Sin probar: SoundGrid por 2 horas sin pausas (D071).

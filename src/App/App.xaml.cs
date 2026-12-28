@@ -50,15 +50,16 @@ public partial class App : Application
             Shutdown();
             return;
         }
-        if (Beta && Arg("--carpeta") is null)
+        string? traido = null;
+        if (Arg("--carpeta") is null)
         {
             if (Process.GetProcessesByName(Otra).Length > 0)
             {
-                AvisoVentana.Decir(null, "Cierra primero la otra CueLine", "La versión publicada está abierta. Con las dos a la vez, cada cue se lanzaría dos veces en Arena.");
+                AvisoVentana.Decir(null, "Cierra primero la otra CueLine", "Hay dos versiones de CueLine en este computador. Con las dos a la vez, cada cue se lanzaría dos veces en Arena.");
                 Shutdown();
                 return;
             }
-            Heredar(Path.Combine(datos, Otra), carpeta);
+            if (Beta) Heredar(Path.Combine(datos, Otra), carpeta); else traido = TraerDeLaBeta(Path.Combine(datos, Otra), carpeta);
         }
         try { using var p = Process.GetCurrentProcess(); p.PriorityClass = ProcessPriorityClass.AboveNormal; } catch (Exception) { }
         GCSettings.LatencyMode = GCLatencyMode.SustainedLowLatency;
@@ -72,6 +73,7 @@ public partial class App : Application
             x.Handled = true;
         };
         _control.Anotar(Nivel.Info, $"{Nombre} {System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)}. Dibujo de ventanas: {(System.Windows.Media.RenderCapability.Tier >> 16 == 0 ? "sin tarjeta de video" : "con la tarjeta de video")}");
+        if (traido is not null) _control.Anotar(traido.StartsWith("No ") ? Nivel.Error : Nivel.Bien, traido);
         _audio = new ServicioAudio(_control);
         _audio.Buscar();
         _audio.Elegir(_control.Show.Entrada, _control.Show.Salida);
@@ -105,6 +107,26 @@ public partial class App : Application
         if (File.Exists(destino) || !File.Exists(origen)) return;
         try { Directory.CreateDirectory(a); File.Copy(origen, destino); }
         catch (Exception x) when (x is IOException or UnauthorizedAccessException) { }
+    }
+
+    /// <summary>
+    /// La primera vez que se abre la 1.0 trae las escenas y ajustes de la beta, donde se hicieron los últimos shows.
+    /// Lo que había aquí queda en una copia, y la beta solo se lee. Devuelve qué anotar.
+    /// </summary>
+    private static string? TraerDeLaBeta(string de, string a)
+    {
+        string origen = Path.Combine(de, "show.json"), destino = Path.Combine(a, "show.json"), copia = Path.Combine(a, "show antes de la 1.0.json"), hecho = Path.Combine(a, "beta-traida.txt");
+        if (File.Exists(hecho) || !File.Exists(origen)) return null;
+        try
+        {
+            Directory.CreateDirectory(a);
+            bool habia = File.Exists(destino);
+            if (habia) File.Copy(destino, copia, true);
+            File.Copy(origen, destino, true);
+            File.WriteAllText(hecho, DateTime.Now.ToString("s"));
+            return "Se trajeron las escenas y ajustes de CueLine Beta" + (habia ? ". Lo que había aquí quedó en «show antes de la 1.0.json»" : "");
+        }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException) { return $"No se pudo traer el show de CueLine Beta: {x.Message}"; }
     }
 
     protected override void OnExit(ExitEventArgs e)
