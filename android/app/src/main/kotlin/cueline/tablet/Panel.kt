@@ -152,7 +152,7 @@ fun Panel(servidor: Servidor, sesion: Sesion, alSalir: () -> Unit, alReiniciar: 
         val margen = if (bajo) 12.dp else 24.dp
         Column(Modifier.fillMaxSize().padding(margen), verticalArrangement = Arrangement.spacedBy(if (bajo) 10.dp else 18.dp)) {
             Cabecera(servidor, sesion, e, if (bajo) 60.dp else 84.dp, angosto) { enVivo = true }
-            if (e.enlace != Enlace.Conectado) AvisoEnlace(e, servidor.equipo.nombre)
+            if (e.enlace != Enlace.Conectado) AvisoEnlace(e, servidor.equipo.nombre, alSalir)
             val quieto = e.enlace != Enlace.Conectado
             Box(Modifier.weight(1f)) {
                 var pestana by remember { mutableIntStateOf(0) }
@@ -176,8 +176,10 @@ fun Panel(servidor: Servidor, sesion: Sesion, alSalir: () -> Unit, alReiniciar: 
 }
 
 @Composable
-fun AvisoEnlace(e: Estado, nombre: String) = Row(Modifier.fillMaxWidth().vidrioFino(Color(0xFF6B2B30)).padding(18.dp, 13.dp)) {
-    Texto("Sin conexión con $nombre. El show sigue en el computador. " + e.porque.ifEmpty { "Reconectando…" }, 16, FontWeight.SemiBold, lineas = 2)
+fun AvisoEnlace(e: Estado, nombre: String, alSalir: (() -> Unit)? = null) = Row(Modifier.fillMaxWidth().vidrioFino(Color(0xFF6B2B30)).padding(18.dp, if (alSalir == null) 13.dp else 6.dp, 6.dp, if (alSalir == null) 13.dp else 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Texto("Sin conexión con $nombre. El show sigue en el computador. " + e.porque.ifEmpty { "Reconectando…" }, 16, FontWeight.SemiBold, lineas = 2, modifier = Modifier.weight(1f))
+    // si el computador no vuelve, se puede ir a otro
+    if (alSalir != null) Boton("Cambiar de servidor", alTocar = alSalir)
 }
 
 /** El recuadro se desliza hasta la pestaña elegida. */

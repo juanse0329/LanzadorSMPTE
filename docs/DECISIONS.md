@@ -77,7 +77,13 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D072 | La lista de canciones se busca escribiendo, sin abrir nada, y la ventana de copiar un cue trae buscador. La lista se ordena por hora SMPTE (por defecto), nombre o duración. En vivo y la vista acoplada siguen por hora | APPROVED |
 | D073 | La 0.7.11 fue aprobada y es la base de la 1.0, sin funciones nuevas. El servidor, sus opciones en la pestaña App y la conexión de la tablet van en la 1.1 | APPROVED |
 | D074 | La primera vez, la 1.0 trae las escenas y ajustes de CueLine Beta y guarda una copia de lo que había. La beta no se toca. Las dos no pueden estar abiertas a la vez | APPROVED |
+| D075 | El cue que suena queda en la parte de arriba de las listas (vista acoplada, En vivo y panel), para ver los que siguen | APPROVED |
 | T01 | Tablet 0.4.2: se iguala a la beta del PC 0.7.5 en cues por completar, protección al mantener presionado y conteo de saltos del arranque. La lectura de la tarjeta, la pantalla completa a pedido y el apagado de efectos quedan solo en el PC | APPROVED |
 | T02 | Para la 1.1, el PC envía a la tablet la hora que muestra (un cuadro más, D055) y las entregas de audio tarde | APPROVED |
 | T03 | La firma de la tablet se guarda cifrada en la publicación `tablet`. La clave es el secreto `CLAVE_FIRMA`, que crea el Product Owner en GitHub | APPROVED |
 | T04 | Tablet 0.5.0: se iguala a la 1.0 del PC (D063, D064, D066, D067, D068 y D072). La búsqueda se abre con un botón, porque la tablet no tiene teclado. No aplican a la tablet el diagnóstico de audio, la prueba de piano con Arena ni el modo anterior de la tarjeta. Las decisiones propias de la tablet llevan T: T01 a T03 eran D061 a D063 en esta rama | APPROVED |
+| T05 | La conexión de la tablet con el computador se hace en la rama `android-tablet`, como tablet 0.6.1, y se prueba contra el servidor de la rama `servidor` | APPROVED |
+| T06 | La tablet pregunta por la red solo en la lista de servidores: tres mensajes pequeños cada vez, cada 12 segundos. Usa el wifi aunque no tenga internet | IN_PROGRESS |
+| T07 | Una orden sin respuesta no se repite sola: se avisa que no se sabe si se hizo. Sin la hora por 2 segundos se apagan los controles, y se insiste en volver cada segundo | IN_PROGRESS |
+| T08 | El orden de la lista de canciones es de cada tablet, no del show | IN_PROGRESS |
+| T09 | La app pasa a llamarse «CueLine Beta» y sale de la lista el PC inventado. Sigue siendo la misma app, para poder actualizarla | IN_PROGRESS |

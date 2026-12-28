@@ -242,6 +242,7 @@ class Recorrido {
 
         // se apaga el servidor y vuelve; después el computador olvida la tablet
         pc("apagar"); hallar(By.textStartsWith("Sin conexión con"), "aviso de conexión"); foto("70-real-sin-conexion"); pc("encender"); seFue(By.textStartsWith("Sin conexión con"), "No reconectó")
+        pc("apagar"); tocar(texto("Cambiar de servidor")); nombre("Entrar a Demo"); pc("encender"); tocar(nombre("Entrar a PC de prueba")); texto("Canción uno"); Thread.sleep(1000)
         pc("olvidar"); hallar(By.textStartsWith("Se cerró la conexión con"), "aviso de olvido"); Thread.sleep(500); foto("71-olvidada"); tocar(texto("Entendido"))
         nombre("Entrar a PC de prueba"); Thread.sleep(3500); foto("72-conocido"); tocar(nombre("Entrar a PC de prueba")); texto("PIN de PC de prueba")
     }

@@ -43,11 +43,11 @@ SoundGrid y la prueba de 2 horas quedan pendientes: el Product Owner no tiene eq
 - 158 de 158 pruebas en Windows y revisión visual de la animación, el bloqueo, las pestañas y la vista general.
 - [ ] Con Arena real: todo lo anterior.
 
-## 0.6.0
-- 158 de 158 pruebas en Windows, 60 s sin pérdidas, actualización real de la 0.5.0 publicada a la 0.6.0, y revisión visual contra los previews aprobados. Arena y audio simulados.
+## 0.6.1
+- 158 de 158 pruebas en Windows, 60 s sin pérdidas, actualización real de la 0.5.0 publicada a la 0.6.1, y revisión visual contra los previews aprobados. Arena y audio simulados.
 - La prueba de resistencia falló una vez por leer el tiempo dos veces; se corrigió la prueba, con el mismo límite.
 - [ ] En el equipo del Product Owner: apariencia, animación de entrada y avisos.
-- [x] 0.6.0 con Arena real: funcionando (Product Owner, 2026-12-23). Cierra lo pendiente de las entregas 2B, 3 y 0.5.0, sin detalle por punto.
+- [x] 0.6.1 con Arena real: funcionando (Product Owner, 2026-12-23). Cierra lo pendiente de las entregas 2B, 3 y 0.5.0, sin detalle por punto.
 - [x] Una canción completa sin saltos de video (Product Owner, 2026-12-23).
 
 ## 0.6.1
@@ -90,3 +90,11 @@ Todo simulado, en emulador: 22 pruebas del núcleo y el recorrido completo, que 
 - El modo demo no sabe qué videos están en piano: no simula que se suelten al salir de la canción (D070).
 - El comportamiento de los clips en piano y de los controles que regresan se probó con Arena real solo en el PC.
 - [x] Versión aprobada por el Product Owner (2026-12-27).
+
+## Tablet, beta 0.6.1 (rama `android-tablet`)
+Por red de verdad contra el servidor de la rama `servidor`, con Arena y tarjetas simuladas (`android/pc-de-prueba`).
+- 28 pruebas del núcleo: encontrarlo, PIN, volver sin PIN, lanzar, bloquear, simulador, editar sin pisar un cambio del computador, deshacer, escenas, red congelada, red cortada, servidor apagado y tablet olvidada.
+- Un cue que la red retuvo no se lanza al volver.
+- Recorrido en el emulador contra ese mismo servidor.
+- Sin probar: wifi real, una tablet y un computador de verdad, Arena real, y encontrarlo solo desde Android (el emulador no deja preguntar a toda la red).
+- [ ] En la tablet del Product Owner. Hace falta un CueLine de PC con el servidor.
