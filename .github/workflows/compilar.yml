@@ -2,19 +2,33 @@ name: Compilar
 on:
   push:
     branches: ["entrega-*", main]
-  pull_request:
 permissions:
   contents: read
 jobs:
+  buscar:
+    # Al integrar, si esto mismo ya pasó todas las pruebas en su rama, se publica lo que se probó, sin repetirlas.
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read }
+    outputs: { id: "${{ steps.x.outputs.id }}" }
+    steps:
+      - id: x
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || exit 0
+          arbol=$(gh api "repos/$R/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          for id in $(gh api "repos/$R/actions/workflows/compilar.yml/runs?status=success&event=push&per_page=40" --jq ".workflow_runs[]|select(.head_commit.tree_id==\"$arbol\" and .head_repository.full_name==\"$R\")|.id"); do
+            if [ -n "$(gh api "repos/$R/actions/runs/$id/artifacts" --jq '.artifacts[]|select(.name=="publicacion" and .expired==false)|.id')" ]; then echo "Ya probado en $id"; echo "id=$id" >> "$GITHUB_OUTPUT"; exit 0; fi
+          done
+          echo "Sin prueba anterior de estos mismos archivos: se prueba todo"
   windows:
+    needs: buscar
+    if: needs.buscar.outputs.id == ''
     runs-on: windows-latest
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
-      - name: Probar el núcleo
-        run: dotnet run --project tests/Pruebas -c Release -- 60
       - name: Crear el programa y su instalador
         shell: pwsh
         run: |
@@ -31,6 +45,8 @@ jobs:
           Rename-Item "salida-$v" salida
           Get-ChildItem instalador
           "VERSION=$v" >> $env:GITHUB_ENV; "SIGUIENTE=$sig" >> $env:GITHUB_ENV
+      - name: Probar el núcleo
+        run: dotnet run --project tests/Pruebas -c Release -- 60
       - name: Instalar y actualizar de verdad
         shell: pwsh
         env: { GH_TOKEN: "${{ github.token }}" }
@@ -123,14 +139,14 @@ jobs:
         with: { name: capturas, path: capturas }
   publicar:
     # Al integrar una entrega en main se publica su versión. Si esa versión ya existe, no hace nada.
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
-    needs: windows
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.buscar.result == 'success' && (needs.windows.result == 'success' || needs.buscar.outputs.id != '') }}
+    needs: [buscar, windows]
     runs-on: ubuntu-latest
-    permissions: { contents: write }
+    permissions: { contents: write, actions: read }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
-        with: { name: publicacion, path: archivos }
+        with: { name: publicacion, path: archivos, run-id: "${{ needs.buscar.outputs.id || github.run_id }}", github-token: "${{ github.token }}" }
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
           v="v$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' src/App/App.csproj)"

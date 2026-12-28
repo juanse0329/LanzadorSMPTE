@@ -9,13 +9,13 @@ using Control = LanzadorSmpte.Nucleo.Control;
 
 namespace LanzadorSmpte;
 
-/// <summary>Busca versiones nuevas en GitHub, sola al abrir y cada seis horas. Nunca descarga ni instala nada sin que se lo pidan.</summary>
+/// <summary>Busca versiones nuevas en GitHub, sola al abrir y cada 20 minutos. Nunca descarga ni instala nada sin que se lo pidan.</summary>
 public sealed class Actualizador
 {
     public const string Repositorio = "https://github.com/juanse0329/LanzadorSMPTE";
     /// <summary>La beta tiene su propio lugar, aparte de las versiones publicadas.</summary>
     private const string DeBeta = Repositorio + "/releases/download/beta";
-    private static readonly TimeSpan Cada = TimeSpan.FromHours(6);
+    private static readonly TimeSpan Cada = TimeSpan.FromMinutes(20);
     private readonly Control _control;
     private readonly UpdateManager _gestor;
     private UpdateInfo? _nueva;
