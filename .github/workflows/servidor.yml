@@ -32,7 +32,7 @@ jobs:
             try { [Text.Encoding]::UTF8.GetString($u.Receive([ref]$de)) } catch { "" } finally { $u.Dispose() }
           }
           function Abrir($carpeta, $extra) {
-            mkdir $carpeta | Out-Null; Copy-Item tests/demo.json "$carpeta/show.json"
+            mkdir $carpeta | Out-Null      # show vacío: con cambios sin guardar, al cerrar pregunta
             Start-Process beta/CueLineBeta.exe -ArgumentList (@("--carpeta","$pwd\$carpeta") + $extra) -PassThru
           }
           # sin pedirlo, no abre nada en la red
@@ -58,5 +58,5 @@ jobs:
           $p = Abrir "sinservidor" @(); Start-Sleep 12; $sin = Cerrar $p
           Get-Content encendido/registro-*.txt
           Write-Host "Cerró con servidor: $con. Sin servidor: $sin"
-          if ($con -ne $sin) { exit 1 }
+          if (-not ($con -and $sin)) { exit 1 }
           if ($r -notmatch '"protocolo":1' -or $hola -notmatch '"tipo":"hola"') { exit 1 }

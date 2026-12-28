@@ -194,5 +194,6 @@ Tablets y Arena simuladas, en el mismo computador. 89 pruebas propias en `tests/
 - Órdenes tardías rechazadas; bloquear no espera a Arena.
 - Cuatro tablets con SMPTE sonando y Arena avisando cambios: 0 cortes y 0 saltos.
 - Perder una tablet no cambia el show. Puerto ocupado o red desconectada: lo dice y sigue intentando.
+- En Windows: 359 de 359 pruebas. Con el programa abierto, sin `--servidor` no contesta nada; con él, se deja encontrar y saluda.
 - [ ] Por wifi, con la tablet real.
 - [ ] Con SoundGrid y la LV1: que no aparezcan errores de red con una tablet conectada.
