@@ -108,7 +108,10 @@ class Recorrido {
         tocar(texto("+ Canción")); foto("11-cancion"); tocar(texto("Cancelar"))
         tocar(texto("Simulador")); Thread.sleep(400); foto("12-simulador")
         tocar(texto("Arena")); foto("13-arena")
-        tocar(texto("Registro")); foto("14-registro"); texto("Canción demo 1, Coro (manual)"); texto("Canción demo 1, Final (manual)")
+        tocar(texto("Registro")); foto("14-registro"); texto("Canción demo 1, Final (manual)")
+        // más abajo en la lista, según cuánto haya pasado
+        for (i in 1..6) if (!esperar(1000) { d.hasObject(By.text("Canción demo 1, Coro (manual)")) }) d.swipe(1060, 600, 1060, 420, 30)
+        texto("Canción demo 1, Coro (manual)")
         tocar(texto("Exportar registro")); texto("Guardar el de hoy"); foto("21-exportar")
         tocar(texto("Compartir el de hoy")); Thread.sleep(3500); foto("22-compartir"); d.pressBack(); Thread.sleep(1200)
         val hoy = File(inst.targetContext.filesDir, "registro").listFiles()!!.single().readText()
