@@ -3,6 +3,7 @@ on:
   push:
     branches: ["entrega-*", main]
   pull_request:
+    branches: [main]
 permissions:
   contents: read
 jobs:

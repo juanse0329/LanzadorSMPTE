@@ -52,11 +52,22 @@ class Recorrido {
         Thread.sleep(150); dedo(MotionEvent.ACTION_UP, false); Thread.sleep(3000)
     }
 
+    /** Instantes fijos de la entrada, para revisar el dibujo sin depender de la velocidad del emulador. */
+    @Test fun entrada() {
+        val e = Entrada().apply { preparar(1280, 800) }
+        for (t in listOf(.2, .45, .62, 1.12)) {
+            val b = Bitmap.createBitmap(1280, 800, Bitmap.Config.ARGB_8888); b.eraseColor(0xFF0B1611.toInt())
+            e.mostrar(android.graphics.Canvas(b), 1280, 800, t)
+            File(carpeta, "00-entrada-${(t * 100).toInt()}.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            check(b.getPixel(640, 780) == 0xFF0B1611.toInt() && (0 until 1280 step 4).any { x -> (0 until 800 step 4).any { y -> b.getPixel(x, y) != 0xFF0B1611.toInt() } }) { "No dibujó en $t" }
+        }
+    }
+
     @Test fun recorrido() {
         Configurator.getInstance().waitForIdleTimeout = 0
         val ctx = inst.targetContext
         ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        Thread.sleep(2600); foto("01-entrada"); Thread.sleep(900); foto("01b-entrada")
+        Thread.sleep(1700); foto("01-entrada"); Thread.sleep(1800); foto("01b-entrada")
         // las flechas mueven el cursor dentro del campo
         nombre("Entrar a Demo"); Thread.sleep(3000); tocar(texto("Escribir la IP"))
         val ip = hallar(By.desc("Dirección IP"), "campo IP").visibleBounds; d.click(ip.right - 20, ip.centerY()); Thread.sleep(800)
@@ -99,7 +110,8 @@ class Recorrido {
         seFue(By.textStartsWith("Sin conexión con"), "No reconectó")
 
         // editar un cue
-        tocar(texto("Demo")); tocar(texto("Cortar el SMPTE de la consola")); Thread.sleep(2000)      // la lista se acomoda al detenerse el reloj
+        tocar(texto("Demo")); tocar(texto("Cortar el SMPTE de la consola")); Thread.sleep(2000)
+        d.swipe(400, 330, 400, 640, 30); Thread.sleep(1500)      // si el emulador va lento ya sonó «Final» y la lista escondió «Coro»
         tocar(nombre("Más de Coro")); tocar(texto("Editar…"))
         tocar(hallar(By.descStartsWith("Editar Video «Luces rojas»: Transform"), "acción")); Thread.sleep(600); foto("10-editar-cue")
         tocar(texto("Guardar cue")); falta("Guardar cue")
@@ -107,7 +119,10 @@ class Recorrido {
         tocar(texto("+ Canción")); foto("11-cancion"); tocar(texto("Cancelar"))
         tocar(texto("Simulador")); Thread.sleep(400); foto("12-simulador")
         tocar(texto("Arena")); foto("13-arena")
-        tocar(texto("Registro")); foto("14-registro"); texto("Canción demo 1, Coro (manual)"); texto("Canción demo 1, Final (manual)")
+        tocar(texto("Registro")); foto("14-registro"); texto("Canción demo 1, Final (manual)")
+        // más abajo en la lista, según cuánto haya pasado
+        for (i in 1..6) if (!esperar(1000) { d.hasObject(By.text("Canción demo 1, Coro (manual)")) }) d.swipe(1060, 600, 1060, 420, 30)
+        texto("Canción demo 1, Coro (manual)")
         tocar(texto("Exportar registro")); texto("Guardar el de hoy"); foto("21-exportar")
         tocar(texto("Compartir el de hoy")); Thread.sleep(3500); foto("22-compartir"); d.pressBack(); Thread.sleep(1200)
         val hoy = File(inst.targetContext.filesDir, "registro").listFiles()!!.single().readText()
@@ -227,7 +242,9 @@ class Recorrido {
         pc("reproducir 01:00:43:00"); Thread.sleep(6000); foto("65-real-cue-arriba")
         check(nombre("Más de Paso 7").visibleCenter.y < 430) { "El cue que suena no quedó arriba: ${nombre("Más de Paso 7").visibleCenter.y}" }
         tocar(nombre("En vivo")); texto("Salir"); Thread.sleep(1500); foto("66-real-en-vivo")
-        d.swipe(640, 640, 640, 250, 40); Thread.sleep(6500); foto("67-real-en-vivo-lista"); tocar(texto("Salir"))
+        d.swipe(640, 640, 640, 250, 40); Thread.sleep(6500); foto("67-real-en-vivo-lista")
+        tocar(nombre("Desactivar Paso 10")); nombre("Activar Paso 10"); check("\"Activo\":false" in pc("cue q10")) { pc("cue q10") }; foto("67b-desactivado")
+        tocar(nombre("Activar Paso 10")); nombre("Desactivar Paso 10"); check("\"Activo\":true" in pc("cue q10")) { pc("cue q10") }; tocar(texto("Salir"))
         // con SMPTE llegando, el computador pide confirmar
         tocar(hallar(By.desc(Pattern.compile("Tarjeta: .*")), "tarjeta")); tocar(encima("SoundGrid")); texto("¿Cambiar de tarjeta?"); tocar(texto("Cancelar"))
         pc("cortar"); texto("Sin señal SMPTE"); tocar(texto("Automático")); texto("Bloqueado"); check(pc("automatico") == "False") { "El computador sigue en automático" }

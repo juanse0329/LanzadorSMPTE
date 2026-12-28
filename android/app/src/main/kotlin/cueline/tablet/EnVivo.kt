@@ -240,6 +240,7 @@ private fun RenglonCue(sesion: Sesion, e: Estado, q: Cue, es: Boolean, bloqueado
         val a = Modifier.alpha(if (q.activo) 1f else .5f)
         Texto("+" + q.desfase.drop(3), 17, FontWeight.SemiBold, if (es) Tono.texto else Tono.suave, a.width(112.dp), mono = true)
         Column(a.weight(1f)) { Texto(if (q.activo) nombre else "$nombre (desactivado)", 20, FontWeight.Bold); Acciones(e, q, if (es) Color(0xFFD9EEE2) else Tono.suave, 15) }
+        Boton(if (q.activo) "Desactivar" else "Activar", Modifier.width(124.dp).semantics { contentDescription = (if (q.activo) "Desactivar " else "Activar ") + nombre }, activo = conectado, alto = 50.dp) { sesion.pedir(Orden.AlternarCue(q.id)) }
         BotonSostenido("Lanzar", Modifier.width(120.dp), conectado && !q.pendiente, 50.dp, "Mantener para lanzar $nombre") { sesion.pedir(Orden.Lanzar(q.id)) }
     }
 }
