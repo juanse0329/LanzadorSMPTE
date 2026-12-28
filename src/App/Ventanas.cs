@@ -100,7 +100,7 @@ public sealed class Ventanas(Grid raiz)
         foreach (var (texto, hacer) in opciones)
         {
             if (texto == "-") { lista.Children.Add(new Border { Height = 1, Margin = new Thickness(12, 6, 12, 6), Background = (Brush)raiz.FindResource("Linea") }); continue; }
-            var b = new Button { Style = (Style)raiz.FindResource(texto.StartsWith("Borrar") ? "OpcionPeligro" : "Opcion"), Content = new TextBlock { Text = texto, TextTrimming = TextTrimming.CharacterEllipsis } };
+            var b = new Button { Style = (Style)raiz.FindResource(texto.StartsWith("Borrar") || texto.StartsWith("Quitar esta") ? "OpcionPeligro" : "Opcion"), Content = new TextBlock { Text = texto, TextTrimming = TextTrimming.CharacterEllipsis } };
             b.Click += (_, _) => { c!.Cerrar(); try { hacer(); } catch (FormatException x) { alFallar(x.Message); } };
             lista.Children.Add(b);
         }

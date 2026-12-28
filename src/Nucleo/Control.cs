@@ -251,6 +251,13 @@ public sealed class Control : IDisposable
         return Show.Canciones.Find(c => c.Id == antes.Id) is not { } hoy || H(hoy) != H(antes);
     }
 
+    /// <summary>Dice si un cue cambió o se borró desde esa copia. No cuenta lo que CueLine aprende sola de Arena.</summary>
+    public bool Cambio(Cue antes)
+    {
+        static string H(Cue q) => Huella([new Cancion { Id = "", Cues = [q with { Targets = [.. q.Targets.Select(d => d with { Id = null, Capa = null, Otros = null })] }] }]);
+        return BuscarCue(antes.Id) is not { } hoy || H(hoy) != H(antes);
+    }
+
     /// <summary>Deja una canción como en esa copia.</summary>
     public void Restaurar(Cancion antes, string que)
     {
@@ -287,6 +294,9 @@ public sealed class Control : IDisposable
                 Escenas = [.. s.Escenas.Select(e => e.Id == s.EscenaActual ? e with { Canciones = guardadas } : e)] });
         }
     }
+
+    /// <summary>Hace varias cosas sin que nadie más cambie el show en medio.</summary>
+    public T Junto<T>(Func<T> f) { lock (_llave) return f(); }
 
     private Cancion LaCancion(string id) => Show.Canciones.First(c => c.Id == id);
 
@@ -483,9 +493,10 @@ public sealed class Control : IDisposable
     public void DuplicarCue(string cancion, Cue q) => GuardarCue(cancion, q with { Id = Cue.Nuevo(), Nombre = (q.Nombre == "" ? "Cue" : q.Nombre) + " (copia)", Activo = false }, $"duplicar el {DeCue(q)}");
 
     /// <summary>Agrega las canciones de un archivo. No reemplaza las que ya existen a la misma hora.</summary>
-    public (int Nuevas, int Omitidas) Importar(string ruta)
+    public (int Nuevas, int Omitidas) Importar(string ruta) => Importar(Archivo.Leer(ruta));
+
+    public (int Nuevas, int Omitidas) Importar(Show archivo)
     {
-        var archivo = Archivo.Leer(ruta);
         var leidas = archivo.Canciones;
         var nuevas = new List<Cancion>();
         lock (_llave)
@@ -728,6 +739,9 @@ public sealed class Control : IDisposable
     }
 
     public Nota[] Notas() { lock (_notas) return [.. _notas]; }
+
+    /// <summary>Las notas posteriores a esa versión, la más reciente primero, y la versión de ahora.</summary>
+    public (int Version, Nota[] Notas) NotasDesde(int version) { lock (_notas) return (VersionNotas, version == VersionNotas ? [] : [.. _notas.Take(VersionNotas - version)]); }
 
     private async Task EscribirRegistro()
     {

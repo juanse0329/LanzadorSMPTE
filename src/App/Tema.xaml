@@ -249,6 +249,18 @@
       </ControlTemplate.Triggers>
     </ControlTemplate></Setter.Value></Setter>
   </Style>
+  <Style x:Key="Interruptor" TargetType="CheckBox">
+    <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+    <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+      <Border x:Name="B" Width="44" Height="24" CornerRadius="12" BorderThickness="1" BorderBrush="{StaticResource LineaClara}" Background="{StaticResource Campo}">
+        <Ellipse x:Name="P" Width="16" Height="16" Margin="3,0" HorizontalAlignment="Left" Fill="{StaticResource Suave}"/>
+      </Border>
+      <ControlTemplate.Triggers>
+        <Trigger Property="IsChecked" Value="True"><Setter TargetName="P" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="P" Property="Fill" Value="{StaticResource Tinta}"/><Setter TargetName="B" Property="Background" Value="{StaticResource Bien}"/><Setter TargetName="B" Property="BorderBrush" Value="{StaticResource Bien}"/></Trigger>
+        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{StaticResource Texto}"/></Trigger>
+      </ControlTemplate.Triggers>
+    </ControlTemplate></Setter.Value></Setter>
+  </Style>
   <Style x:Key="Invisible" TargetType="RepeatButton"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value></Setter></Style>
   <Style TargetType="Slider">
     <Setter Property="Height" Value="26"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/><Setter Property="IsMoveToPointEnabled" Value="True"/>

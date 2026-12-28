@@ -78,3 +78,11 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D073 | La 0.7.11 fue aprobada y es la base de la 1.0, sin funciones nuevas. El servidor, sus opciones en la pestaña App y la conexión de la tablet van en la 1.1 | APPROVED |
 | D074 | La primera vez, la 1.0 trae las escenas y ajustes de CueLine Beta y guarda una copia de lo que había. La beta no se toca. Las dos no pueden estar abiertas a la vez | APPROVED |
 | D075 | El cue que suena queda en la parte de arriba de las listas (vista acoplada, En vivo y panel), para ver los que siguen | APPROVED |
+| D080 | El servidor para tablets se empieza ya, en la rama `servidor`, sin esperar la 1.0 publicada. Cambia D032 en ese punto | APPROVED |
+| D081 | Arranca apagado y solo contesta: nunca manda nada a la red por su cuenta, para no molestar a SoundGrid. Se puede limitar a una sola red, como el wifi. Hasta 4 tablets | APPROVED |
+| D082 | Una orden de la tablet que mueve el show y llega más de 1,5 s tarde no se hace. Bloquear se acepta siempre | APPROVED |
+| D083 | Si alguien cambió o borró un cue o canción mientras la tablet lo editaba, se pregunta antes de reemplazarlo | APPROVED |
+| D084 | Conexión propia por TCP con PIN de un solo uso y clave por tablet, sin cifrar lo que viaja: es para una red propia o con clave | APPROVED |
+| D085 | Una tablet nueva solo entra mientras la persona pulsa «Agregar tablet»: el PIN aparece ahí, sirve una vez y vence a los 2 minutos. El nombre del computador se puede cambiar | APPROVED |
+| D086 | Cada tablet tiene permiso de control completo o de solo ver. Con solo ver no lanza, no edita y no bloquea; lo impide el computador | APPROVED |
+| D087 | Los editores del computador también preguntan si alguien cambió o borró lo mismo mientras estaba abierto. Completa D083 | APPROVED |

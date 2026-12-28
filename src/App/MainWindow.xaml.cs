@@ -66,6 +66,7 @@ public partial class MainWindow : Window
         (Ip.Text, Puerto.Text, Estable.Text, Maximo.Text) = (s.ArenaHost, $"{s.ArenaPuerto}", $"{s.EstableMs}", $"{s.MaximoMinutos}");
         PanelEntrada.Iniciar(_c, _audio);
         PanelSimulador.Iniciar(_c, _audio);
+        PanelServidor.Iniciar(App.Servidor);
         _reloj.Tick += (_, _) => Pintar();
         _reloj.Start();
         Pintar();
@@ -99,6 +100,7 @@ public partial class MainWindow : Window
         if (_escenario.Foco is not null) { _cues?.Cerrar(); _cues = null; }
         PanelEntrada.Pintar(e);
         PanelSimulador.Pintar();
+        PanelServidor.Pintar();
         Hora.Text = e.Reloj?.ToString() ?? "--:--:--:--";
         Hora.Opacity = e.SinSenal ? .55 : 1;
         PintarSenal(Senal, e, sim);

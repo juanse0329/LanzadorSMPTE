@@ -22,6 +22,7 @@ public partial class CueVentana : Hoja
 
     private readonly Control _c;
     private readonly Cue _antes;
+    private readonly bool _nuevo;
     private bool _enlazando;
     private List<Parametro> _controles = [];
     private int _pedido;
@@ -36,7 +37,7 @@ public partial class CueVentana : Hoja
     public CueVentana(Control control, string cancion, Cue? cue)
     {
         _c = control;
-        _antes = cue ?? new Cue();
+        (_antes, _nuevo) = (cue ?? new Cue(), cue is null);
         _elegidos = [.. _antes.Targets.Select(t => new Elegido(t))];
         InitializeComponent();
         Encabezado.Text = cue is null ? "Agregar cue" : "Editar cue";
@@ -390,12 +391,18 @@ public partial class CueVentana : Hoja
 
     private void AlUsarHora(object s, RoutedEventArgs e) { if (_c.Monitor.Estado().Reloj is { } h) Completa.Text = h.ToString(); }
 
+    /// <summary>Pregunta antes de reemplazar lo que otra persona cambió o borró. Verdadero si se sigue.</summary>
+    public static bool Choque(FrameworkElement desde, bool borrado, string que) => AvisoVentana.Preguntar(Window.GetWindow(desde), borrado ? $"¿Volver a crear {que}?" : $"¿Reemplazar {que}?",
+        borrado ? "Lo borraron mientras lo editabas, quizá desde una tablet." : "Cambió mientras lo editabas, quizá desde una tablet. Si sigues, se pierde ese cambio.", true, "Volver al editor", borrado ? "Crear" : "Reemplazar") is "Crear" or "Reemplazar";
+
     private void AlGuardar(object s, RoutedEventArgs e)
     {
         try
         {
             if (_editando is not null) Poner(Armar());      // no perder un cambio que quedó a medias
             if (Tc.Parse(Completa.Text).Segundos(30) < InicioCancion.Segundos(30)) throw new FormatException("El cue no puede ir antes del inicio de la canción.");
+            // alguien más pudo cambiarlo desde una tablet: no se pisa sin preguntar
+            if (!_nuevo && _c.Cambio(_antes) && !Choque(this, _c.BuscarCue(_antes.Id) is null, "el cue")) return;
             _c.GuardarCue(((Cancion)Canciones.SelectedItem).Id, _antes with { Nombre = Nombre.Text.Trim(), Desfase = Tc.Parse(Desfase.Text).ToString(), Targets = [.. _elegidos.Select(x => x.D)] });
             Close();
         }

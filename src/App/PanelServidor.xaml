@@ -1,0 +1,32 @@
+<UserControl x:Class="LanzadorSmpte.PanelServidor" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LanzadorSmpte" Foreground="{StaticResource Texto}">
+  <local:Placa><StackPanel>
+    <DockPanel>
+      <CheckBox x:Name="Encendido" DockPanel.Dock="Right" Style="{StaticResource Interruptor}" Click="AlEncender" AutomationProperties.Name="Servidor para tablets"/>
+      <TextBlock Text="Servidor para tablets" Style="{StaticResource Titulo}" VerticalAlignment="Center"/>
+    </DockPanel>
+    <TextBlock x:Name="Estado" TextWrapping="Wrap" Margin="0,8,0,0" Foreground="{StaticResource Suave}"/>
+    <StackPanel x:Name="Abierto" Visibility="Collapsed">
+      <TextBlock Text="Nombre que se ve en la tablet" Style="{StaticResource Etiqueta}"/>
+      <TextBox x:Name="Nombre" MaxLength="40" LostKeyboardFocus="AlNombrar" KeyDown="AlTeclaNombre" AutomationProperties.Name="Nombre que se ve en la tablet"/>
+      <TextBlock Text="Red" Style="{StaticResource Etiqueta}"/>
+      <ComboBox x:Name="Redes" HorizontalAlignment="Stretch" SelectionChanged="AlElegirRed" AutomationProperties.Name="Red para las tablets"/>
+      <TextBlock Text="Elige el Wi‑Fi de las tablets, no la red de SoundGrid." TextWrapping="Wrap" Foreground="{StaticResource Suave}" Margin="0,6,0,0"/>
+      <TextBlock Text="Para conectarse a mano" Style="{StaticResource Etiqueta}"/>
+      <StackPanel x:Name="Direcciones"/>
+      <TextBlock Text="Tablets" Style="{StaticResource Etiqueta}"/>
+      <TextBlock x:Name="SinTablets" Text="Todavía no hay ninguna." Foreground="{StaticResource Suave}" Margin="0,2,0,0"/>
+      <StackPanel x:Name="Lista"/>
+      <Button x:Name="BotonAgregar" Content="Agregar tablet" Click="AlAgregar" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+      <Border x:Name="CajaPin" Visibility="Collapsed" Margin="0,12,0,0" Padding="14,12" CornerRadius="10" Background="{StaticResource Campo}" BorderBrush="{StaticResource LineaClara}" BorderThickness="1"><StackPanel>
+        <TextBlock Text="En la tablet, elige este computador y escribe:" TextWrapping="Wrap"/>
+        <TextBlock x:Name="Pin" FontFamily="{StaticResource Numeros}" FontSize="34" Margin="0,6,0,2" Foreground="{StaticResource BienClaro}"/>
+        <DockPanel>
+          <Button Content="Cancelar" DockPanel.Dock="Right" Click="AlCancelar"/>
+          <TextBlock x:Name="Vence" VerticalAlignment="Center" Foreground="{StaticResource Suave}"/>
+        </DockPanel>
+      </StackPanel></Border>
+    </StackPanel>
+    <TextBlock x:Name="Falla" Foreground="{StaticResource Falla}" TextWrapping="Wrap" Margin="0,8,0,0" Visibility="Collapsed"/>
+  </StackPanel></local:Placa>
+</UserControl>
