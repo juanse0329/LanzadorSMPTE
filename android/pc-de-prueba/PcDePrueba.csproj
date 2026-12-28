@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- El servidor de verdad del programa de Windows, con Arena y tarjetas de mentira. Pc es la carpeta con el código del programa. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <StartupObject>PcDePrueba</StartupObject>
+    <Pc Condition="'$(Pc)' == ''">../..</Pc>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(Pc)/src/Nucleo/Nucleo.csproj" />
+    <Compile Include="$(Pc)/tests/Pruebas/ArenaFalso.cs;$(Pc)/tests/Pruebas/PruebasServidor.cs" />
+  </ItemGroup>
+</Project>

@@ -148,7 +148,7 @@ fun Grabar(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, alSalir: (
                 Boton("Descartar", alto = alto, activo = hayCambios && conectado) { capas.preguntar("¿Descartar lo grabado?", "«${alEntrar.nombre}» queda como estaba al entrar.", "Descartar", true) { descartar() } }
                 Boton("Listo", alto = alto, estilo = Estilo.Marcado, alTocar = alSalir)
             }
-            if (!conectado) AvisoEnlace(servidor.equipo.nombre)
+            if (!conectado) AvisoEnlace(e, servidor.equipo.nombre)
             Row(Modifier.fillMaxWidth().vidrio().luz(color(c.color), ancho = 220.dp).padding(if (bajo) 16.dp else 28.dp, if (bajo) 4.dp else 10.dp), Arrangement.spacedBy(28.dp), Alignment.CenterVertically) {
                 HoraSmpte(servidor, if (bajo) 38 else 62)
                 Box(Modifier.weight(1f))
@@ -223,7 +223,7 @@ private fun AjustarCue(servidor: Servidor, sesion: Sesion, cancion: String, ante
     fun mover(cuadros: Int) = try { hora = Tc.deCuadros((Tc.leer(hora).cuadros(fps) + cuadros).coerceAtLeast(0), fps).toString(); falla = "" } catch (x: Falla) { falla = x.message!! }
     fun guardar(despues: (Cue) -> Unit) = try {
         val q = antes.copy(nombre = nombre.trim(), desfase = Tc.leer(hora).toString())
-        sesion.pedir(Orden.GuardarCue(cancion, q), { falla = it }) { capas.cerrar(); despues(q) }
+        sesion.pedir(Orden.GuardarCue(cancion, q, antes), { falla = it }) { capas.cerrar(); despues(q) }
     } catch (x: Falla) { falla = x.message!! }
     Titulo("Ajustar cue")
     Espacio(12.dp)

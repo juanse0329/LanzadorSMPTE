@@ -1,0 +1,154 @@
+package cueline.nucleo
+
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import java.net.InetSocketAddress
+import java.net.ServerSocket
+import java.net.Socket
+import java.util.concurrent.ConcurrentHashMap
+import kotlin.concurrent.thread
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class PruebasJson {
+    @Test fun idaYVuelta() {
+        val t = """{"a":[1,-2.5,1e3,true,false,null],"b":{"c":"ñ \"x\" \\ \n é"},"d":[],"e":{}}"""
+        val v = Json.leer(t)
+        assertEquals(mapOf("a" to listOf(1L, -2.5, 1000.0, true, false, null), "b" to mapOf("c" to "ñ \"x\" \\ \n é"), "d" to emptyList<Any>(), "e" to emptyMap<String, Any>()), v)
+        assertEquals("""{"a":[1,-2.5,1000,true,false,null],"b":{"c":"ñ \"x\" \\ \n é"},"d":[],"e":{}}""", Json.escribir(v))
+        assertEquals("\uD83C\uDFB5\u2028", Json.leer(Json.escribir("\uD83C\uDFB5\u2028")))
+        for (malo in listOf("", "{", "[1,]", "{\"a\"}", "{a:1}", "\"x", "tru", "1 2", "\"\\u12\"", "-", "[".repeat(200))) assertFailsWith<Falla>(malo) { Json.leer(malo) }
+    }
+
+    @Test fun loDesconocidoVuelveIgual() {
+        val t = """{"id":"q","nombre":"X","desfase":"00:00:01:00","activo":true,"nuevo":{"z":[1]},"targets":[{"kind":"clip","accion":"lanzar","name":"Olas","parent":"","id":5,"capa":2,"otros":[7,8],"segundos":0,"volver":false,"activa":6.5,"vuelve":1}]}"""
+        @Suppress("UNCHECKED_CAST") val d = Json.leer(t) as Datos
+        val q = leerCue(d)
+        assertEquals(6.5, q.targets[0].activa); assertEquals(mapOf("capa" to 2L, "otros" to listOf(7L, 8L)), q.targets[0].extra)
+        @Suppress("UNCHECKED_CAST") val v = Json.leer(Json.escribir(q.copy(nombre = "Y").datos())) as Datos
+        assertEquals(q.copy(nombre = "Y"), leerCue(v)); assertEquals(d["nuevo"], v["nuevo"])
+    }
+}
+
+/** Contra el servidor de verdad del programa de Windows. Solo corren si CUELINE_PC dice en qué puerto está (ver android/pc-de-prueba). */
+class PruebasRed {
+    private val puerto = System.getenv("CUELINE_PC")?.toIntOrNull()
+    private class Recuerdo : Memoria { val m = ConcurrentHashMap<String, String>(); override fun leer(que: String) = m[que]; override fun guardar(que: String, valor: String?) { if (valor == null) m.remove(que) else m[que] = valor } }
+
+    /** Lo que haría alguien frente al computador. */
+    private fun pc(orden: String) = Socket("127.0.0.1", puerto!! + 1).use { s -> s.getOutputStream().write((orden + "\n").toByteArray()); s.getInputStream().bufferedReader().readLine()!! }
+    private suspend fun hasta(que: String, ms: Long = 6000, f: () -> Boolean) { val fin = System.nanoTime() + ms * 1_000_000; while (!f()) { assertTrue(System.nanoTime() < fin, "No pasó: $que"); delay(20) } }
+    private suspend fun ServidorRed.bien(o: Orden, confirmado: Boolean = false) = assertEquals(Respuesta.Hecho, ordenar(o, confirmado), "$o")
+    private val ServidorRed.e get() = estado.value
+    private val ServidorRed.r get() = reloj.value
+
+    private suspend fun entrar(r: Red, p: Int = puerto!!): ServidorRed = when (val x = r.entrar("127.0.0.1", p, pc("pin"))) { is Llegada.Dentro -> x.servidor; is Llegada.No -> error(x.porque); is Llegada.FaltaPin -> error("pin ${x.fallo}") }
+    private fun conPc(f: suspend () -> Unit) { if (puerto != null) runBlocking { f() } }
+
+    @Test fun loEncuentraYEntraConPin() = conPc {
+        val m = Recuerdo(); val red = Red(m, "Tablet A")
+        val v = red.buscar(puerto!!).toList()
+        assertTrue(v.any { it.nombre == "PC de prueba" && it.puerto == puerto && it.id != "" && it.version == "1.1.0 de prueba" }, "$v")
+        assertEquals("", assertIs<Llegada.FaltaPin>(red.entrar("127.0.0.1", puerto)).fallo)
+        val malo = if (pc("pin") == "000000") "000001" else "000000"
+        assertEquals("Ese no es el PIN.", assertIs<Llegada.FaltaPin>(red.entrar("127.0.0.1", puerto, malo)).fallo)
+        val s = entrar(red)
+        assertEquals(listOf("Canción uno", "Canción dos"), s.e.show.canciones.map { it.nombre }); assertEquals(10, s.e.show.canciones[0].cues.size)
+        hasta("arena, tarjetas y registro") { s.e.elementos.any { it.name == "Olas" } && s.e.entradas.size == 2 && s.e.notas.isNotEmpty() && s.e.fines["c1"] == 3780 }
+        assertEquals(ServidorRed.DENTRO, s.e.show.salida); assertEquals("PC de prueba", s.equipo.nombre); assertEquals(false, s.e.show.sinGuardar)
+        s.cerrar(); hasta("el computador nota que se fue") { pc("conectadas") == "" }
+        // la segunda vez ya no pide PIN
+        assertEquals(listOf("PC de prueba"), red.conocidos.map { it.nombre })
+        val otra = assertIs<Llegada.Dentro>(red.entrar("127.0.0.1", puerto)).servidor; otra.cerrar()
+        assertTrue("servidor para tablets" in assertIs<Llegada.No>(red.entrar("127.0.0.1", 1)).porque)
+    }
+
+    @Test fun lanzaBloqueaYSuena() = conPc {
+        val s = entrar(Red(Recuerdo(), "Tablet B"))
+        hasta("Arena") { s.e.arenaConectado }
+        s.bien(Orden.Lanzar("q1")); hasta("llegó a Arena") { "Olas@100" in pc("ordenes") }; hasta("último") { s.e.ultimo?.nombre == "Canción uno, Entrada" }
+        s.bien(Orden.Automatico(true)); hasta("automático") { s.r.automatico }; assertEquals("True", pc("automatico"))
+        s.bien(Orden.Automatico(false)); hasta("bloqueado") { !s.r.automatico }
+        s.bien(Orden.Reproducir("01:00:01:00", 30)); hasta("suena") { !s.r.sinSenal && s.r.cancion == "c1" && s.e.simulador.encendido }
+        assertTrue(assertIs<Respuesta.Confirmar>(s.ordenar(Orden.UsarEntrada(Conexion("SIM", "Simulador", 1)))).pregunta.isNotEmpty())
+        assertIs<Respuesta.Confirmar>(s.ordenar(Orden.CrearEscena("Otra", true)))
+        s.bien(Orden.Volumen(-30)); hasta("volumen") { s.e.simulador.db == -30 }
+        s.bien(Orden.Cortar); hasta("silencio") { s.r.sinSenal && !s.e.simulador.encendido }
+        assertEquals(Respuesta.No("Ese cue ya no existe."), s.ordenar(Orden.Lanzar("nada")))
+        s.cerrar()
+    }
+
+    @Test fun editaSinPisarANadie() = conPc {
+        val s = entrar(Red(Recuerdo(), "Tablet C"))
+        hasta("aprendido") { s.e.show.cue("q2")!!.targets[0].id != null }
+        val antes = s.e.show.cue("q2")!!
+        s.bien(Orden.GuardarCue("c1", antes.copy(nombre = "De la tablet"), antes)); hasta("volvió") { s.e.show.cue("q2")!!.nombre == "De la tablet" && s.e.show.sinGuardar }
+        assertTrue("\"Capa\":0" in pc("cue q2"), pc("cue q2"))      // lo que la tablet no conoce no se perdió
+        assertEquals("guardar el cue «De la tablet»", s.e.deshace!!.que)
+        pc("nombre Del computador")
+        val viejo = antes.copy(nombre = "De la tablet")
+        assertIs<Respuesta.Confirmar>(s.ordenar(Orden.GuardarCue("c1", antes.copy(nombre = "Otra vez"), viejo)))
+        s.bien(Orden.GuardarCue("c1", antes.copy(nombre = "Otra vez"), viejo), true); hasta("reemplazado") { s.e.show.cue("q2")!!.nombre == "Otra vez" }
+        s.bien(Orden.Deshacer()); hasta("deshecho") { s.e.show.cue("q2")!!.nombre == "Del computador" }; assertNotNull(s.e.rehace)
+        s.bien(Orden.Rehacer()); hasta("rehecho") { s.e.show.cue("q2")!!.nombre == "Otra vez" }
+        // grabar y descartar
+        val c = s.e.show.canciones.first { it.id == "c2" }; val paso = s.e.paso
+        s.bien(Orden.GuardarCue("c2", Cue(nombre = "Cue 1", desfase = "00:00:05:00"))); hasta("marcado") { s.e.show.canciones.first { it.id == "c2" }.cues.size == 2 }
+        s.bien(Orden.MoverCue("r1", "00:00:03:00")); hasta("movido") { s.e.show.cue("r1")!!.desfase == "00:00:03:00" }
+        s.bien(Orden.Deshacer(paso)); hasta("en su sitio") { s.e.show.cue("r1")!!.desfase == "00:00:00:00" }
+        s.bien(Orden.Restaurar(c)); hasta("descartado") { s.e.show.canciones.first { it.id == "c2" }.cues.size == 1 }
+        s.bien(Orden.CopiarCue("r1", listOf("c1"))); hasta("copiado") { s.e.show.canciones.first { it.id == "c1" }.cues.size == 11 }
+        val otro = c.copy(color = "#112233"); s.bien(Orden.GuardarCancion(otro, c)); hasta("color") { s.e.show.canciones.first { it.id == "c2" }.color == "#112233" }
+        // controles de Arena
+        val p = s.controles(s.e.elementos.first { it.name == "Olas" })
+        assertTrue(p.any { it.tipo == "rango" && it.nombre == "Opacidad" } && p.any { it.tipo == "lista" && "Add" in it.opciones }, "$p")
+        assertFailsWith<Falla> { s.controles(Elemento("clip", 9, "No existe", "")) }
+        s.bien(Orden.Ordenar("nombre")); assertEquals("nombre", s.e.show.orden)
+        s.bien(Orden.DescartarCambios); hasta("como al guardar") { !s.e.show.sinGuardar && s.e.show.cue("q2")!!.nombre == "Coro" }
+        s.bien(Orden.CrearEscena("Nueva", false)); hasta("escena") { s.e.show.canciones.isEmpty() && s.e.show.escena.nombre == "Nueva" }; assertNull(s.e.deshace)
+        s.bien(Orden.LlamarEscena(s.e.show.escenas.first { it.nombre != "Nueva" }.id)); hasta("de vuelta") { s.e.show.canciones.size == 2 }
+        val nueva = s.e.show.escenas.first { it.nombre == "Nueva" }.id; s.bien(Orden.BorrarEscena(nueva)); hasta("borrada") { s.e.show.escenas.size == 1 }
+        s.cerrar()
+    }
+
+    /** Entre la tablet y el computador, una red que se puede cortar o congelar. */
+    private class Cable(private val destino: Int) {
+        private val s = ServerSocket(0); val puerto = s.localPort
+        @Volatile var congelado = false; @Volatile var roto = false
+        private val tubos = java.util.concurrent.CopyOnWriteArrayList<Socket>()
+        init {
+            thread(isDaemon = true) { while (true) { val a = try { s.accept() } catch (_: Exception) { return@thread }; if (roto) { a.close(); continue }; val b = Socket(); b.connect(InetSocketAddress("127.0.0.1", destino)); tubos += a; tubos += b; pasar(a, b); pasar(b, a) } }
+        }
+        private fun pasar(a: Socket, b: Socket) = thread(isDaemon = true) { val x = ByteArray(65536); try { while (true) { val n = a.getInputStream().read(x); if (n < 0) break; while (congelado) Thread.sleep(5); b.getOutputStream().write(x, 0, n) } } catch (_: Exception) { }; a.close(); b.close() }
+        fun cortar() { roto = true; tubos.forEach { it.close() }; tubos.clear() }
+        fun cerrar() { s.close(); cortar() }
+    }
+
+    @Test fun aguantaLaRed() = conPc {
+        val cable = Cable(puerto!!)
+        val s = entrar(Red(Recuerdo(), "Tablet D"), cable.puerto)
+        // se congela un rato: avisa, no deja pedir, y lo que estaba en camino no se hace tarde
+        val antes = pc("ordenes").split(" ").count { it.startsWith("Humo") }
+        cable.congelado = true
+        val pedida = kotlinx.coroutines.coroutineScope { val p = async { s.ordenar(Orden.Lanzar("r1")) }; hasta("avisa", 3500) { s.e.enlace == Enlace.Perdido }; assertEquals(Respuesta.No("No hay conexión con el computador."), s.ordenar(Orden.Lanzar("r1"))); cable.congelado = false; p.await() }
+        assertIs<Respuesta.No>(pedida); hasta("vuelve") { s.e.enlace == Enlace.Conectado }
+        delay(300); assertEquals(antes, pc("ordenes").split(" ").count { it.startsWith("Humo") }, "un cue retenido por la red no se lanza")
+        // se corta del todo: insiste sola y entra sin PIN
+        val notas = s.e.notas.size
+        cable.cortar(); hasta("avisa del corte") { s.e.enlace == Enlace.Perdido }; delay(1500); cable.roto = false
+        hasta("vuelve sola", 9000) { s.e.enlace == Enlace.Conectado }; s.bien(Orden.Lanzar("r1")); delay(300)
+        assertEquals(s.e.notas.map { it.numero }.distinct().size, s.e.notas.size); assertTrue(s.e.notas.size >= notas)
+        // el computador apaga y enciende el servidor
+        pc("apagar"); hasta("apagado") { s.e.enlace == Enlace.Perdido }; pc("encender"); hasta("encendido", 9000) { s.e.enlace == Enlace.Conectado }
+        // el computador la olvida: ya no insiste
+        pc("olvidar"); hasta("fuera", 6000) { s.e.enlace == Enlace.Fuera }; assertTrue("PIN" in s.e.porque)
+        s.cerrar(); cable.cerrar()
+    }
+}

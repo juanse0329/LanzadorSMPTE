@@ -1,5 +1,6 @@
 package cueline.tablet
 
+import cueline.nucleo.ServidorDemo
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Arrangement
@@ -34,7 +35,7 @@ fun Seccion(cual: String, servidor: Servidor, sesion: Sesion, e: Estado) {
     if (cual == "Registro") return Registro(servidor, e)
     val rollo = rememberScrollState()
     Column(Modifier.fillMaxSize().vidrio().desvanecido(22.dp).rebote().verticalScroll(rollo).padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        when (cual) { "Entrada" -> Entrada(servidor, sesion, e); "Simulador" -> Simulador(sesion, e); else -> Arena(sesion, e) }
+        when (cual) { "Entrada" -> Entrada(servidor, sesion, e); "Simulador" -> Simulador(sesion, e, servidor is ServidorDemo); else -> Arena(sesion, e) }
     }
 }
 
@@ -44,7 +45,7 @@ private fun Registro(servidor: Servidor, e: Estado) = Column(Modifier.fillMaxSiz
     LazyColumn(Modifier.weight(1f).fillMaxWidth().desvanecido(16.dp, 12.dp).rebote(), lista, PaddingValues(top = 16.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(e.notas, { it.numero }) { n -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { Texto(n.hora, 13, FontWeight.SemiBold, Tono.suave, mono = true); Texto(n.texto, 15, color = tonoDe(n.nivel), lineas = 4) } }
     }
-    BotonExportar(servidor.equipo.nombre)
+    BotonExportar(servidor.equipo)
 }
 
 private fun tarjetas(capas: Capas, titulo: String, lista: List<Conexion>, actual: Conexion?, alElegir: (Conexion) -> Unit) =
@@ -70,11 +71,13 @@ private fun Entrada(servidor: Servidor, sesion: Sesion, e: Estado) {
             Column(Modifier.weight(if (i == 2) 1.7f else 1f)) { Texto(v, 27, FontWeight.Bold, if (mal) Tono.ambar else Tono.texto); Texto(que, 15, color = Tono.suave) }
         }
     }
+    val tardes by servidor.ver { it.tardes to it.mayorTardanza }
+    if (tardes.first > 0) Texto("El audio llegó tarde ${cuenta(tardes.first, "vez", "veces")}. La peor, ${tardes.second} ms.", 15, color = Tono.ambar, lineas = 2)
     Boton("Contar de nuevo", Modifier.fillMaxWidth()) { sesion.pedir(Orden.ReiniciarConteo) }
 }
 
 @Composable
-private fun Simulador(sesion: Sesion, e: Estado) {
+private fun Simulador(sesion: Sesion, e: Estado, demo: Boolean) {
     val capas = LocalCapas.current
     val m = e.simulador
     var desde by remember { mutableStateOf("01:00:00:00") }
@@ -94,7 +97,7 @@ private fun Simulador(sesion: Sesion, e: Estado) {
         Boton("Reproducir", Modifier.weight(1f), Estilo.Marcado) { falla = ""; sesion.pedir(Orden.Reproducir(desde, fps), { falla = it }) }
         Boton("Cortar", Modifier.weight(1f), activo = m.encendido) { sesion.pedir(Orden.Cortar) }
     }
-    Texto("El SMPTE es un chillido fuerte. Verifica que ese canal no salga por los parlantes. En la demo no suena nada.", 14, color = Tono.ambar, lineas = 5)
+    Texto("El SMPTE es un chillido fuerte. Verifica que ese canal no salga por los parlantes." + if (demo) " En la demo no suena nada." else " Suena en el computador, no en la tablet.", 14, color = Tono.ambar, lineas = 5)
 }
 
 @Composable

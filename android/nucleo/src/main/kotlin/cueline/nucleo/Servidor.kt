@@ -7,9 +7,10 @@ enum class Nivel { Info, Bien, Aviso, Error }
 data class Nota(val numero: Long, val hora: String, val nivel: Nivel, val texto: String)
 
 /** La información de red de un computador con CueLine. */
-data class Equipo(val nombre: String, val ip: String, val puerto: Int, val version: String, val demo: Boolean)
+data class Equipo(val nombre: String, val ip: String, val puerto: Int, val version: String, val demo: Boolean = false, val id: String = "")
 
-enum class Enlace { Conectado, Perdido }
+/** Perdido: se está volviendo a conectar sola. Fuera: no va a volver sin la persona, por ejemplo si falta el PIN. */
+enum class Enlace { Conectado, Perdido, Fuera }
 
 /** Lo que cambia muchas veces por segundo. */
 data class Reloj(
@@ -17,20 +18,28 @@ data class Reloj(
     /** La canción que suena. Nula si el reloj lleva 10 segundos quieto. */
     val cancion: String? = null, val cue: String? = null, val vuelta: Int = 0, val cueBloqueado: Boolean = false, val cueHace: Double = 0.0,
     val siguiente: Proximo? = null, val enPausa: Boolean = true, val nivel: Float = 0f, val perdidas: Int = 0, val saltos: Int = 0, val midiendo: Long = 0,
+    /** Veces que la tarjeta entregó el audio tarde, y la peor, en milésimas. */
+    val tardes: Int = 0, val mayorTardanza: Int = 0,
 )
 
 data class Simulador(val encendido: Boolean = false, val db: Int = -12, val silencio: Boolean = false)
 data class Lanzado(val nombre: String, val bien: Boolean, val hora: String)
 
 /** Un control de Arena que un cue puede cambiar. */
-data class Parametro(val ruta: String, val grupo: String, val nombre: String, val tipo: String, val valor: Double, val min: Double = 0.0, val max: Double = 1.0, val factor: Double = 100.0, val unidad: String = "%")
-data class Elemento(val kind: String, val id: Long?, val name: String, val donde: String, val parent: String = "")
+data class Parametro(val ruta: String, val grupo: String, val nombre: String, val tipo: String, val valor: Double = 0.0, val min: Double = 0.0, val max: Double = 1.0, val factor: Double = 100.0, val unidad: String = "%",
+    /** El valor de los que no son números: una lista, un color o un texto. */
+    val texto: String = "", val opciones: List<String> = emptyList())
+data class Elemento(val kind: String, val id: Long?, val name: String, val donde: String, val parent: String = "",
+    /** Cómo se muestra: Arena numera los que no tienen nombre propio. */
+    val visible: String = name)
 
 /** Un cambio en canciones o cues que se puede deshacer o rehacer. */
 data class Cambio(val numero: Long, val que: String)
 
 data class Estado(
     val enlace: Enlace = Enlace.Conectado,
+    /** Por qué no hay conexión, si se sabe. */
+    val porque: String = "",
     val show: Show,
     val simulador: Simulador = Simulador(),
     val entradas: List<Conexion> = emptyList(), val salidas: List<Conexion> = emptyList(),
@@ -49,10 +58,11 @@ sealed interface Orden {
     data class Automatico(val si: Boolean) : Orden
     data class Lanzar(val cue: String) : Orden
     data class Probar(val destino: Destino) : Orden
-    data class GuardarCancion(val cancion: Cancion) : Orden
+    /** antes: como estaba al abrirla para editar. Nula si es nueva. Así no se pisa un cambio de otra persona. */
+    data class GuardarCancion(val cancion: Cancion, val antes: Cancion? = null) : Orden
     data class BorrarCancion(val id: String) : Orden
     data class DuplicarCancion(val id: String) : Orden
-    data class GuardarCue(val cancion: String, val cue: Cue) : Orden
+    data class GuardarCue(val cancion: String, val cue: Cue, val antes: Cue? = null) : Orden
     data class BorrarCue(val id: String) : Orden
     data class DuplicarCue(val id: String) : Orden
     data class AlternarCue(val id: String) : Orden
@@ -76,10 +86,9 @@ sealed interface Orden {
     data class NombrarEscena(val nombre: String) : Orden
     data class BorrarEscena(val id: String) : Orden
     data object AlternarDeck : Orden
-    /** confirmado: la persona aceptó seguir aunque esté llegando SMPTE. */
-    data class UsarEntrada(val entrada: Conexion, val confirmado: Boolean = false) : Orden
+    data class UsarEntrada(val entrada: Conexion) : Orden
     data class UsarSalida(val salida: Conexion) : Orden
-    data class Reproducir(val desde: String, val fps: Int, val confirmado: Boolean = false) : Orden
+    data class Reproducir(val desde: String, val fps: Int) : Orden
     data object Cortar : Orden
     data class Volumen(val db: Int) : Orden
     data class Silencio(val si: Boolean) : Orden
@@ -93,19 +102,20 @@ sealed interface Orden {
 sealed interface Respuesta {
     data object Hecho : Respuesta
     data class No(val porque: String) : Respuesta
-    /** Está llegando SMPTE: hay que preguntarle a la persona y repetir la orden con confirmado = true. */
+    /** Hay que preguntarle a la persona y, si acepta, repetir la orden con confirmado = true. */
     data class Confirmar(val pregunta: String, val detalle: String) : Respuesta
 }
 
 /**
- * Un computador con CueLine, visto desde la tablet. Las pantallas solo conocen esto: hoy lo cumple
- * ServidorDemo y, después de la 1.0, lo cumplirá el que habla por la red, sin cambiar las pantallas.
+ * Un computador con CueLine, visto desde la tablet. Las pantallas solo conocen esto. Lo cumplen
+ * ServidorRed, que habla con un computador de verdad, y ServidorDemo, que lo inventa dentro de la tablet.
  */
 interface Servidor {
     val equipo: Equipo
     val estado: StateFlow<Estado>
     val reloj: StateFlow<Reloj>
-    suspend fun ordenar(orden: Orden): Respuesta
+    suspend fun ordenar(orden: Orden, confirmado: Boolean = false): Respuesta
+    /** Lo que se le puede cambiar a un elemento de Arena. Lanza Falla si no se pudo saber. */
     suspend fun controles(elemento: Elemento): List<Parametro>
     fun cerrar()
 }

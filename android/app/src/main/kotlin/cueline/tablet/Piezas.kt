@@ -140,14 +140,12 @@ fun Capas.elegir(titulo: String, opciones: List<Opcion>) = abrir(400.dp, suelta 
 // ---------- pedidos ----------
 /** Envía los pedidos al servidor y muestra lo que responda: listo, no se puede o hay que confirmar. */
 class Sesion(val servidor: Servidor, private val ambito: CoroutineScope, private val capas: Capas) {
-    fun pedir(orden: Orden, alFallar: ((String) -> Unit)? = null, alHecho: () -> Unit = {}) {
+    fun pedir(orden: Orden, alFallar: ((String) -> Unit)? = null, confirmado: Boolean = false, alHecho: () -> Unit = {}) {
         ambito.launch {
-            when (val r = servidor.ordenar(orden)) {
+            when (val r = servidor.ordenar(orden, confirmado)) {
                 Respuesta.Hecho -> alHecho()
                 is Respuesta.No -> alFallar?.invoke(r.porque) ?: capas.decir("No se pudo", r.porque)
-                is Respuesta.Confirmar -> capas.preguntar(r.pregunta, r.detalle, "Continuar") {
-                    pedir(when (orden) { is Orden.UsarEntrada -> orden.copy(confirmado = true); is Orden.Reproducir -> orden.copy(confirmado = true); else -> orden }, alFallar, alHecho)
-                }
+                is Respuesta.Confirmar -> capas.preguntar(r.pregunta, r.detalle, "Continuar") { pedir(orden, alFallar, true, alHecho) }
             }
         }
     }

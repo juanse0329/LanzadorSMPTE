@@ -1,5 +1,6 @@
 package cueline.tablet
 
+import cueline.nucleo.Equipo
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
@@ -24,24 +25,27 @@ import java.io.IOException
 import java.time.LocalDate
 import java.util.concurrent.Executors
 
-/** Guarda el registro completo, un archivo por día, como hace el computador. */
+/** Guarda el registro completo, un archivo por día y por computador. */
 class Diario(ctx: Context) {
-    private val carpeta = File(ctx.filesDir, "registro")
+    private val raiz = ctx.filesDir
     private val hilo = Executors.newSingleThreadExecutor()
 
-    fun anotar(n: Nota) {
+    fun anotar(e: Equipo, n: Nota) {
+        val carpeta = carpeta(raiz, e)
         val dia = LocalDate.now()
         hilo.execute { try { carpeta.mkdirs(); File(carpeta, "registro-$dia.txt").appendText("${n.hora} ${n.nivel.name.padEnd(6)} ${n.texto}\n") } catch (_: IOException) { } }
     }
 
     companion object {
-        fun dias(ctx: Context): List<File> = File(ctx.filesDir, "registro").listFiles { f -> f.name.endsWith(".txt") }?.sortedBy { it.name } ?: emptyList()
+        private fun carpeta(raiz: File, e: Equipo) = File(raiz, if (e.id == "") "registro" else "registro-red/${e.id.filter(Char::isLetterOrDigit)}")
+        fun dias(ctx: Context, e: Equipo): List<File> = carpeta(ctx.filesDir, e).listFiles { f -> f.name.endsWith(".txt") }?.sortedBy { it.name } ?: emptyList()
         fun texto(archivos: List<File>, equipo: String) = "CueLine para tablet, ${BuildConfig.VERSION_NAME}. Equipo: $equipo\n" + archivos.joinToString("") { "\n${it.name.removePrefix("registro-").removeSuffix(".txt")}\n${it.readText()}" }
     }
 }
 
 @Composable
-fun BotonExportar(equipo: String) {
+fun BotonExportar(de: Equipo) {
+    val equipo = de.nombre
     val capas = LocalCapas.current
     val ctx = LocalContext.current
     val ambito = rememberCoroutineScope()
@@ -63,7 +67,7 @@ fun BotonExportar(equipo: String) {
         ctx.startActivity(Intent.createChooser(envio, "Compartir registro"))
     }
     Boton("Exportar registro", Modifier.fillMaxWidth()) {
-        val dias = Diario.dias(ctx)
+        val dias = Diario.dias(ctx, de)
         val hoy = dias.takeLast(1)
         capas.elegir("Exportar registro", listOf(
             Opcion("Guardar el de hoy", "Eliges la carpeta") { elegidos = hoy; guardar.launch(nombre(false)) },

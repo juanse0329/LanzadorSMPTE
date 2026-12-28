@@ -62,12 +62,9 @@ class Recorrido {
         val ip = hallar(By.desc("Dirección IP"), "campo IP").visibleBounds; d.click(ip.right - 20, ip.centerY()); Thread.sleep(800)
         d.executeShellCommand("input text 25"); d.executeShellCommand("input keyevent 21"); d.executeShellCommand("input text 7"); Thread.sleep(800); foto("30-flechas")
         hallar(By.text("192.168.1.275"), "IP escrita con flechas"); tocar(texto("Cancelar")); Thread.sleep(800)
-        tocar(nombre("Entrar a PC-VIDEO").also { Thread.sleep(6000) }); foto("02-pin")
-        tocar(hallar(By.desc("PIN"), "campo PIN")); d.executeShellCommand("input text 1234"); Thread.sleep(600)
-        tocar(texto("Entrar"))
-        texto("Bloqueado"); foto("03-panel")
-        // el botón lleva el nombre del servidor y permite cambiarlo; Demo es uno más y no pide PIN
-        tocar(texto("PC-VIDEO")); tocar(texto("Cambiar de servidor")); tocar(nombre("Entrar a Demo")); texto("Demo"); texto("Bloqueado")
+        tocar(nombre("Entrar a Demo")); texto("Bloqueado"); foto("03-panel")
+        // el botón lleva el nombre del servidor y permite cambiarlo
+        tocar(texto("Demo")); tocar(texto("Cambiar de servidor")); tocar(nombre("Entrar a Demo")); texto("Demo"); texto("Bloqueado")
 
         // llega SMPTE de la consola con el automático encendido
         tocar(texto("Bloqueado")); texto("Automático")
@@ -206,6 +203,49 @@ class Recorrido {
         } finally { d.executeShellCommand("wm size 1280x800") }
     }
 
+    /** Le habla al computador de prueba (android/pc-de-prueba), como si alguien estuviera frente a él. */
+    private fun pc(orden: String): String = java.net.Socket("10.0.2.2", 47811).use { s -> s.getOutputStream().write((orden + "\n").toByteArray()); s.getInputStream().bufferedReader().readLine() }
+
+    /** Contra el servidor de verdad del programa de Windows, por la red. Arena es de mentira. */
+    @Test fun conectar() {
+        Configurator.getInstance().waitForIdleTimeout = 0
+        val ctx = inst.targetContext
+        fun empieza(t: String) = hallar(By.descStartsWith(t), t)
+        fun encima(t: String): UiObject2 { texto(t); return d.findObjects(By.text(t)).last() }
+        ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        nombre("Entrar a Demo"); texto("No se encontró ningún computador"); Thread.sleep(2500); foto("60-nadie")
+        tocar(texto("Escribir la IP")); nombre("Dirección IP").text = "10.0.2.2"; Thread.sleep(600); foto("61-ip"); tocar(texto("Conectar"))
+        texto("PIN de PC de prueba"); Thread.sleep(500)
+        fun pin(p: String) { nombre("PIN").text = p; Thread.sleep(500); tocar(texto("Entrar")) }
+        pin(if (pc("pin") == "000000") "000001" else "000000"); texto("Ese no es el PIN."); foto("62-pin"); pin(pc("pin"))
+        texto("Canción uno"); texto("PC de prueba"); Thread.sleep(1500); foto("63-panel-real")
+
+        // automático, y el cue que suena queda arriba
+        tocar(texto("Bloqueado")); texto("Automático"); check(pc("automatico") == "True") { "El computador sigue bloqueado" }
+        pc("reproducir 01:00:00:15"); hallar(By.textStartsWith("Sigue en"), "próximo cue"); Thread.sleep(2500); foto("64-real-sonando")
+        check("Olas@100" in pc("ordenes")) { pc("ordenes") }
+        pc("reproducir 01:00:43:00"); Thread.sleep(6000); foto("65-real-cue-arriba")
+        check(nombre("Más de Paso 7").visibleCenter.y < 430) { "El cue que suena no quedó arriba: ${nombre("Más de Paso 7").visibleCenter.y}" }
+        tocar(nombre("En vivo")); texto("Salir"); Thread.sleep(1500); foto("66-real-en-vivo")
+        d.swipe(640, 640, 640, 250, 40); Thread.sleep(6500); foto("67-real-en-vivo-lista"); tocar(texto("Salir"))
+        // con SMPTE llegando, el computador pide confirmar
+        tocar(hallar(By.desc(Pattern.compile("Tarjeta: .*")), "tarjeta")); tocar(encima("SoundGrid")); texto("¿Cambiar de tarjeta?"); tocar(texto("Cancelar"))
+        pc("cortar"); texto("Sin señal SMPTE"); tocar(texto("Automático")); texto("Bloqueado"); check(pc("automatico") == "False") { "El computador sigue en automático" }
+        hallar(By.text("Reloj detenido"), "reloj detenido"); Thread.sleep(1500)
+
+        // editar: los controles vienen de Arena, y no se pisa lo que cambió en el computador
+        tocar(nombre("Más de Coro")); tocar(texto("Editar…")); tocar(empieza("Editar Video «Luces»")); hallar(By.text("Scale"), "controles de Arena"); Thread.sleep(700); foto("68-real-editor")
+        pc("nombre Del computador"); hallar(By.desc("Nombre (opcional)"), "nombre").text = "De la tablet"; Thread.sleep(500)
+        tocar(texto("Guardar cue")); hallar(By.textStartsWith("¿Reemplazar el cue"), "aviso de choque"); foto("69-choque"); tocar(texto("Continuar")); falta("Guardar cue"); texto("De la tablet")
+        check("De la tablet" in pc("cue q2") && "\"Capa\":0" in pc("cue q2")) { pc("cue q2") }
+        tocar(empieza("Deshacer: ")); texto("Del computador")
+
+        // se apaga el servidor y vuelve; después el computador olvida la tablet
+        pc("apagar"); hallar(By.textStartsWith("Sin conexión con"), "aviso de conexión"); foto("70-real-sin-conexion"); pc("encender"); seFue(By.textStartsWith("Sin conexión con"), "No reconectó")
+        pc("olvidar"); hallar(By.textStartsWith("Se cerró la conexión con"), "aviso de olvido"); Thread.sleep(500); foto("71-olvidada"); tocar(texto("Entendido"))
+        nombre("Entrar a PC de prueba"); Thread.sleep(3500); foto("72-conocido"); tocar(nombre("Entrar a PC de prueba")); texto("PIN de PC de prueba")
+    }
+
     /** Una versión publicada de mentira, en una carpeta de la tablet: la encuentra sola, la descarga y se la entrega a Android. */
     @Test fun actualizar() {
         Configurator.getInstance().waitForIdleTimeout = 0
@@ -238,7 +278,7 @@ class Recorrido {
     }
 
     @Test fun importar() {
-        val o = Archivo.leer(inst.context.assets.open("demo.json").use { it.readBytes().decodeToString() })
+        val o = cueline.nucleo.leerArchivo(inst.context.assets.open("demo.json").use { it.readBytes().decodeToString() })
         check(o.canciones.size == 3 && o.escenas.map { it.nombre } == listOf("Otro show")) { "$o" }
         val x = o.canciones[0].cues[1].targets[1]
         check(x.accion == "poner" && x.numero == 1.5 && x.volver && x.control == "Transform, Scale" && o.canciones[1].duracion == null) { "$x" }

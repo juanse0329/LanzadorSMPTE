@@ -11,6 +11,16 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+      # el servidor de verdad del programa de Windows, para probar la conexión contra él
+      - uses: actions/checkout@v4
+        with: { ref: servidor, path: pc }
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Abrir el computador de prueba
+        run: |
+          dotnet build android/pc-de-prueba -c Release -p:Pc="$PWD/pc" -o "$RUNNER_TEMP/pc"
+          nohup "$RUNNER_TEMP/pc/PcDePrueba" 47810 > pc.txt 2>&1 &
+          for i in $(seq 20); do grep -q Listo pc.txt && break; sleep 1; done; cat pc.txt; grep -q Listo pc.txt
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
@@ -37,6 +47,7 @@ jobs:
             mv ~/.android/recuperada ~/.android/debug.keystore; echo "Firma recuperada de la copia permanente"
           else echo "No se pudo mirar la copia de la firma: $r"; exit 1; fi
       - name: Probar el núcleo y crear la app
+        env: { CUELINE_PC: "47810" }
         run: |
           mkdir -p ~/.android
           [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
@@ -55,6 +66,11 @@ jobs:
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Abrir otra vez el computador de prueba, con el show como al principio
+        run: |
+          pkill PcDePrueba; sleep 1
+          nohup "$RUNNER_TEMP/pc/PcDePrueba" 47810 > pc.txt 2>&1 &
+          for i in $(seq 20); do grep -q Listo pc.txt && break; sleep 1; done; grep -q Listo pc.txt
       - name: Recorrer la app en un emulador
         uses: reactivecircus/android-emulator-runner@v2
         with:

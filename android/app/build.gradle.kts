@@ -4,12 +4,12 @@ android {
     namespace = "cueline.tablet"
     compileSdk = 35
     defaultConfig {
-        // el modo demo es otra app: no se mezclará con la definitiva
+        // se queda con el nombre de la primera demo para poder actualizarla. La definitiva será otra app
         applicationId = "com.cueline.tablet.demo"
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "demo 0.5.0"
+        versionName = "beta 0.6.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }

@@ -25,6 +25,8 @@ data class Destino(
     val activa: Double = 0.0,
     /** Lo que tarda un control en volver al valor que tenía. Cero = de golpe. */
     val vuelve: Double = 0.0,
+    /** Lo que trae el computador y esta app no conoce. Vuelve igual. */
+    val extra: Datos = emptyMap(),
 ) {
     /** Hay que deshacerla en algún momento. */
     val termina: Boolean get() = volver || activa > 0
@@ -66,6 +68,7 @@ data class Cue(
     val desfase: String = "00:00:00:00",
     val activo: Boolean = true,
     val targets: List<Destino> = emptyList(),
+    val extra: Datos = emptyMap(),
 ) {
     /** Se marcó al grabar y todavía no hace nada. No cuenta para el show hasta que tenga una acción. */
     val pendiente: Boolean get() = targets.isEmpty()
@@ -95,6 +98,7 @@ data class Cancion(
     val duracion: String? = null,
     val activa: Boolean = true,
     val cues: List<Cue> = emptyList(),
+    val extra: Datos = emptyMap(),
 ) {
     /** Dice si a esa distancia del inicio la canción todavía suena. fin: la hora final, en segundos, si se conoce. */
     fun cabe(desfase: String, fin: Int?, fps: Int): Boolean {
@@ -113,7 +117,7 @@ data class Cancion(
     }
 }
 
-data class Escena(val id: String = nuevoId(), val nombre: String = "Escena 1", val canciones: List<Cancion> = emptyList(), val deck: String? = null)
+data class Escena(val id: String = nuevoId(), val nombre: String = "Escena 1", val canciones: List<Cancion> = emptyList(), val deck: String? = null, val extra: Datos = emptyMap())
 
 /** Tarjeta y canal. api: SIM (el simulador), ASIO o Windows. */
 data class Conexion(val api: String, val nombre: String, val canal: Int = 1)
@@ -131,10 +135,12 @@ data class Show(
     val escenaActual: String = "",
     /** Cómo se ve la lista de canciones: "hora", "nombre" o "duracion". */
     val orden: String = "hora",
+    /** Lo que dice el computador sobre los cambios sin guardar. Nulo = se compara aquí. */
+    val cambiado: Boolean? = null,
 ) {
     val escena: Escena get() = escenas.first { it.id == escenaActual }
     /** La copia de trabajo es distinta de la escena guardada. El orden de la lista no cuenta. */
-    val sinGuardar: Boolean get() = huella(canciones) != huella(escena.canciones)
+    val sinGuardar: Boolean get() = cambiado ?: (huella(canciones) != huella(escena.canciones))
     fun cue(id: String): Cue? = canciones.firstNotNullOfOrNull { c -> c.cues.find { it.id == id } }
     private fun huella(cs: List<Cancion>) = cs.sortedBy { it.id }.map { c -> c.copy(cues = c.cues.sortedBy { it.id }) }
 }

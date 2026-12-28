@@ -1,5 +1,16 @@
 package cueline.tablet
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.runtime.MutableState
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+import cueline.nucleo.leerArchivo
+import cueline.nucleo.ServidorRed
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
@@ -117,13 +128,19 @@ fun avanceDelCue(s: Servidor): Animatable<Float, AnimationVector1D> {
 }
 
 @Composable
-fun Panel(servidor: ServidorDemo, sesion: Sesion, alSalir: () -> Unit, alReiniciar: () -> Unit) {
+fun Panel(servidor: Servidor, sesion: Sesion, alSalir: () -> Unit, alReiniciar: () -> Unit) {
     val e by servidor.estado.collectAsState()
     val sonando by servidor.ver { it.cancion }
     val ambiente = LocalAmbiente.current
     val tono = e.show.canciones.find { it.id == sonando }?.let { color(it.color) } ?: Color(0xFF4DB6E5)
     SideEffect { ambiente.cancion = tono }
     var enVivo by remember { mutableStateOf(false) }
+    val capas = LocalCapas.current
+    if (servidor is ServidorRed) {
+        WifiDespierto()
+        // hace falta la persona: por ejemplo, el computador olvidó esta tablet
+        LaunchedEffect(e.enlace) { if (e.enlace == Enlace.Fuera) { while (capas.hay) { capas.cerrar(); withFrameNanos { } }; alSalir(); capas.decir("Se cerró la conexión con ${servidor.equipo.nombre}", e.porque) } }
+    }
     val avance = avanceDelCue(servidor)
 
     var grabando by remember { mutableStateOf<String?>(null) }
@@ -135,8 +152,8 @@ fun Panel(servidor: ServidorDemo, sesion: Sesion, alSalir: () -> Unit, alReinici
         val margen = if (bajo) 12.dp else 24.dp
         Column(Modifier.fillMaxSize().padding(margen), verticalArrangement = Arrangement.spacedBy(if (bajo) 10.dp else 18.dp)) {
             Cabecera(servidor, sesion, e, if (bajo) 60.dp else 84.dp, angosto) { enVivo = true }
-            if (e.enlace == Enlace.Perdido) AvisoEnlace(servidor.equipo.nombre)
-            val quieto = e.enlace == Enlace.Perdido
+            if (e.enlace != Enlace.Conectado) AvisoEnlace(e, servidor.equipo.nombre)
+            val quieto = e.enlace != Enlace.Conectado
             Box(Modifier.weight(1f)) {
                 var pestana by remember { mutableIntStateOf(0) }
                 val nombres = if (angosto) listOf("Canciones") + SECCIONES else SECCIONES
@@ -159,8 +176,8 @@ fun Panel(servidor: ServidorDemo, sesion: Sesion, alSalir: () -> Unit, alReinici
 }
 
 @Composable
-fun AvisoEnlace(nombre: String) = Row(Modifier.fillMaxWidth().vidrioFino(Color(0xFF6B2B30)).padding(18.dp, 13.dp)) {
-    Texto("Sin conexión con $nombre. El show sigue en el computador. Reconectando…", 16, FontWeight.SemiBold, lineas = 2)
+fun AvisoEnlace(e: Estado, nombre: String) = Row(Modifier.fillMaxWidth().vidrioFino(Color(0xFF6B2B30)).padding(18.dp, 13.dp)) {
+    Texto("Sin conexión con $nombre. El show sigue en el computador. " + e.porque.ifEmpty { "Reconectando…" }, 16, FontWeight.SemiBold, lineas = 2)
 }
 
 /** El recuadro se desliza hasta la pestaña elegida. */
@@ -236,11 +253,16 @@ private fun Cabecera(servidor: Servidor, sesion: Sesion, e: Estado, alto: Dp, an
 
 // ---------- canciones y cues ----------
 @Composable
-private fun Canciones(servidor: ServidorDemo, sesion: Sesion, e: Estado, avance: Animatable<Float, *>, margen: Dp, alGrabar: (String) -> Unit, alSalir: () -> Unit, alReiniciar: () -> Unit) {
+private fun Canciones(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Float, *>, margen: Dp, alGrabar: (String) -> Unit, alSalir: () -> Unit, alReiniciar: () -> Unit) {
     val foco by servidor.ver { it.cancion }
     val aMano = remember { mutableStateMapOf<String, Boolean>() }        // lo que se abre o cierra mientras suena una canción
     val plegadas = remember { mutableStateMapOf<String, Boolean>() }     // lo que se dejó plegado en la vista general
     val lista = rememberLazyListState()
+    val moviendo by lista.interactionSource.collectIsDraggedAsState()
+    var manos by remember { mutableStateOf(false) }          // la persona movió la lista hace poco
+    val cue by servidor.ver { it.cue }
+    val altura = remember { mutableStateOf<Pair<String, Int>?>(null) }      // el cue que suena y qué tan abajo está en su canción
+    var alto by remember { mutableIntStateOf(0) }
     var buscando by remember { mutableStateOf(false) }
     var busca by remember { mutableStateOf("") }
     val canciones = remember(e.show.canciones, e.show.orden, busca) { ordenadas(e.show.canciones, e.show.orden).filter { coincide(it, busca) } }
@@ -251,14 +273,26 @@ private fun Canciones(servidor: ServidorDemo, sesion: Sesion, e: Estado, avance:
     var vista by remember { mutableStateOf(busca to e.show.orden) }
     LaunchedEffect(busca, e.show.orden) { val v = busca to e.show.orden; if (v != vista) { vista = v; lista.scrollToItem(maxOf(0, canciones.indexOfFirst { it.id == foco })) } }
 
+    // el cue que suena queda arriba, para ver los que siguen. Con el primero también se ve el nombre de la canción
+    LaunchedEffect(cue, altura.value, moviendo) {
+        if (moviendo) { manos = true; return@LaunchedEffect }
+        if (manos) { delay(5000); manos = false }
+        val (cual, y) = altura.value ?: return@LaunchedEffect
+        val i = canciones.indexOfFirst { it.id == foco }
+        if (cual != cue || i < 0) return@LaunchedEffect
+        val primero = canciones[i].cues.minByOrNull { Tc.leer(it.desfase).segundos(30) }?.id == cual
+        lista.animateScrollToItem(i, if (primero) 0 else y)
+    }
+
     BarraEscena(servidor, sesion, e, buscando, { buscando = !buscando; busca = "" }, alSalir, alReiniciar)
     if (buscando) Buscador(sesion, e, busca, { busca = it }) { buscando = false; busca = "" }
     if (busca != "" && canciones.isEmpty()) Texto("Ninguna canción con ese nombre o esa hora.", 17, color = Tono.suave, lineas = 2, modifier = Modifier.padding(top = 14.dp))
     else if (canciones.isEmpty()) Texto("Todavía no hay canciones. Agrega una con su hora SMPTE y después ponle cues, o importa un show guardado.", 17, color = Tono.suave, lineas = 5, modifier = Modifier.padding(top = 14.dp))
-    LazyColumn(Modifier.hastaElBorde(margen).fillMaxSize().desvanecido(14.dp, margen).rebote(), lista, PaddingValues(top = 14.dp, bottom = margen), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(Modifier.hastaElBorde(margen).fillMaxSize().onSizeChanged { alto = it.height }.desvanecido(14.dp, margen).rebote(), lista,
+        PaddingValues(top = 14.dp, bottom = if (foco == null) margen else maxOf(margen, with(LocalDensity.current) { alto.toDp() } - 100.dp)), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         items(canciones, { it.id }) { c ->
             val abierta = if (foco == null) plegadas[c.id] != true else aMano[c.id] ?: (c.id == foco)
-            TarjetaCancion(servidor, sesion, e, c, c.id == foco, abierta, avance, alGrabar) { if (foco == null) plegadas[c.id] = abierta else aMano[c.id] = !abierta }
+            TarjetaCancion(servidor, sesion, e, c, c.id == foco, abierta, avance, altura, alGrabar) { if (foco == null) plegadas[c.id] = abierta else aMano[c.id] = !abierta }
         }
     }
 }
@@ -279,15 +313,14 @@ private fun Buscador(sesion: Sesion, e: Estado, busca: String, alBuscar: (String
 }
 
 @Composable
-private fun BarraEscena(servidor: ServidorDemo, sesion: Sesion, e: Estado, buscando: Boolean, alBuscar: () -> Unit, alSalir: () -> Unit, alReiniciar: () -> Unit) {
+private fun BarraEscena(servidor: Servidor, sesion: Sesion, e: Estado, buscando: Boolean, alBuscar: () -> Unit, alSalir: () -> Unit, alReiniciar: () -> Unit) {
     val capas = LocalCapas.current
     val ctx = LocalContext.current
     val act = LocalActualizador.current
     val elegir = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) try {
             val texto = ctx.contentResolver.openInputStream(uri)?.use { it.readBytes().decodeToString() } ?: throw Falla("No se pudo abrir el archivo.")
-            val o = Archivo.leer(texto)
-            sesion.pedir(o) { capas.decir("Show importado", "Quedó en la escena actual, solo en esta tablet. Al cerrar la demo se borra.") }
+            sesion.pedir(leerArchivo(texto)) { capas.decir("Show importado", if (servidor is ServidorDemo) "Quedó en la escena actual, solo en esta tablet. Al cerrar la demo se borra." else "Quedó en la escena actual de ${servidor.equipo.nombre}. Se omiten las canciones que caen a una hora ya ocupada.") }
         } catch (x: Falla) { capas.decir("No se pudo importar", x.message!!) } catch (_: java.io.IOException) { capas.decir("No se pudo importar", "No se pudo abrir el archivo.") }
     }
     BoxWithConstraints { val cabe = maxWidth >= 720.dp; Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -296,42 +329,46 @@ private fun BarraEscena(servidor: ServidorDemo, sesion: Sesion, e: Estado, busca
         }
         if (e.show.sinGuardar) Boton("Guardar", estilo = Estilo.Aviso) { sesion.pedir(Orden.GuardarEscena) } else Texto("Guardado", 15, color = Tono.suave)
         Box(Modifier.weight(1f))
-        Boton(servidor.equipo.nombre) { menuDemo(capas, servidor, act, alSalir, alReiniciar) }
+        Boton(servidor.equipo.nombre) { if (servidor is ServidorDemo) menuDemo(capas, servidor, act, alSalir, alReiniciar) else menuEquipo(capas, servidor, act, alSalir) }
         BotonIcono(Trazo.buscar, if (buscando) "Cerrar la búsqueda" else "Buscar y ordenar canciones", alTocar = alBuscar)
         if (cabe) BotonesDeshacer(sesion, e, true)
         Boton("+ Canción") { capas.abrir(560.dp) { EditorCancion(servidor, sesion, null) } }
     } }
 }
 
-private fun menuDemo(capas: Capas, s: ServidorDemo, act: Actualizador, alSalir: () -> Unit, alReiniciar: () -> Unit) = capas.elegir("Modo demo ${BuildConfig.VERSION_NAME.removePrefix("demo ")}", listOf(
+private fun menuDemo(capas: Capas, s: ServidorDemo, act: Actualizador, alSalir: () -> Unit, alReiniciar: () -> Unit) = capas.elegir("Modo demo", listOf(
     if (s.consolaEnviando) Opcion("Cortar el SMPTE de la consola", "Como si dejara de llegar por SoundGrid") { s.consola(false) }
     else Opcion("Que llegue SMPTE de la consola", "Finge la señal por SoundGrid, 5 segundos antes de la canción 1") { s.consola(true) },
     Opcion("Perder la conexión 6 segundos", "Para ver qué hace la tablet si se cae el wifi") { s.perderConexion() },
     Opcion("Cambiar de servidor", "Vuelve a la lista de equipos", hacer = alSalir),
-    Opcion(act.nueva?.let { "Actualizar a ${it.nombre}…" } ?: "Buscar actualizaciones…", "La app también las busca sola") {
-        if (act.nueva == null) act.buscar()
-        capas.abrir {
-            Titulo("Actualizaciones"); Espacio(8.dp)
-            Texto("Tienes la ${BuildConfig.VERSION_NAME}. Al actualizar se cierra la demo y se pierden sus cambios.", 15, color = Tono.suave, lineas = 3); Espacio(12.dp)
-            Actualizaciones(act); Espacio(10.dp)
-            Boton("Cerrar", Modifier.fillMaxWidth()) { capas.cerrar() }
-        }
-    },
+    opcionActualizar(capas, act, "Al actualizar se cierra la demo y se pierden sus cambios."),
     Opcion("Empezar la demo de nuevo", "Borra los cambios", peligro = true, hacer = alReiniciar),
 ))
 
+private fun menuEquipo(capas: Capas, s: Servidor, act: Actualizador, alSalir: () -> Unit) = capas.elegir(s.equipo.nombre, listOf(
+    Opcion("Cambiar de servidor", "El show sigue en ${s.equipo.nombre}", hacer = alSalir),
+    opcionActualizar(capas, act, "Al actualizar se cierra la app. El show sigue en el computador."),
+    Opcion("Datos de la conexión") { capas.decir(s.equipo.nombre, "IP ${s.equipo.ip}, puerto ${s.equipo.puerto}\nCueLine ${s.equipo.version}") },
+))
+
+private fun opcionActualizar(capas: Capas, act: Actualizador, aviso: String) = Opcion(act.nueva?.let { "Actualizar a ${it.nombre}…" } ?: "Buscar actualizaciones…", "La app también las busca sola") {
+    if (act.nueva == null) act.buscar()
+    capas.abrir {
+        Titulo("Actualizaciones"); Espacio(8.dp)
+        Texto("Tienes la ${BuildConfig.VERSION_NAME}. $aviso", 15, color = Tono.suave, lineas = 3); Espacio(12.dp)
+        Actualizaciones(act); Espacio(10.dp)
+        Boton("Cerrar", Modifier.fillMaxWidth()) { capas.cerrar() }
+    }
+}
+
 private fun menuEscenas(capas: Capas, servidor: Servidor, sesion: Sesion, e: Estado, conDeshacer: Boolean, alImportar: () -> Unit) {
     val s = e.show
-    // antes de salir de la escena: avisar si llega SMPTE y qué hacer con los cambios sin guardar
-    fun guardando(hacer: () -> Unit) {
+    // antes de salir de la escena: qué hacer con los cambios sin guardar. Si llega SMPTE, pregunta el servidor
+    fun salir(hacer: () -> Unit) {
         if (!s.sinGuardar) return hacer()
         capas.elegir("«${s.escena.nombre}» tiene cambios sin guardar", listOf(
             Opcion("Guardar y seguir") { sesion.pedir(Orden.GuardarEscena) { hacer() } },
             Opcion("Seguir sin guardar", "Vuelve a como estaba la última vez", peligro = true) { sesion.pedir(Orden.DescartarCambios) { hacer() } }))
-    }
-    fun salir(hacer: () -> Unit) {
-        if (servidor.reloj.value.sinSenal) guardando(hacer)
-        else capas.preguntar("¿Cambiar de escena?", "Está llegando SMPTE. La canción que suena no se lanza sola: se sigue desde el próximo cue.", "Cambiar") { guardando(hacer) }
     }
     fun nombrar(titulo: String, valor: String, o: (String) -> Orden) = capas.abrir { PedirNombre(titulo, valor, sesion, o) }
     // donde no caben sus botones, deshacer va en este menú
@@ -358,12 +395,13 @@ fun MarcaCancion(color: Color, alto: Dp, modifier: Modifier = Modifier) = Box(mo
 private fun Sonando() = Box(Modifier.drawBehind { drawRoundRect(Tono.verde, cornerRadius = CornerRadius(7.dp.toPx())) }.padding(10.dp, 3.dp)) { Texto("Sonando", 14, FontWeight.Bold, Tono.tinta) }
 
 @Composable
-private fun TarjetaCancion(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, suena: Boolean, abierta: Boolean, avance: Animatable<Float, *>, alGrabar: (String) -> Unit, alPlegar: () -> Unit) {
+private fun TarjetaCancion(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancion, suena: Boolean, abierta: Boolean, avance: Animatable<Float, *>, altura: MutableState<Pair<String, Int>?>, alGrabar: (String) -> Unit, alPlegar: () -> Unit) {
     val capas = LocalCapas.current
     val cueActual by servidor.ver { it.cue }
     val bloqueado by servidor.ver { it.cueBloqueado }
     val malos = c.cues.count { it.id in e.fallas }
-    Column(Modifier.fillMaxWidth().vidrio().luz(color(c.color), ancho = 220.dp).alpha(if (c.activa) 1f else .55f).padding(12.dp, 10.dp)) {
+    val tarjeta = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    Column(Modifier.fillMaxWidth().onPlaced { tarjeta[0] = it }.vidrio().luz(color(c.color), ancho = 220.dp).alpha(if (c.activa) 1f else .55f).padding(12.dp, 10.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 52.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Row(Modifier.weight(1f).toque(if (abierta) "Plegar ${c.nombre}" else "Desplegar ${c.nombre}", alTocar = alPlegar), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
                 MarcaCancion(color(c.color), 40.dp, Modifier.padding(start = 10.dp))
@@ -386,10 +424,14 @@ private fun TarjetaCancion(servidor: Servidor, sesion: Sesion, e: Estado, c: Can
                 Opcion("Grabar cues…", "Márcalos con un botón mientras suena la canción") { alGrabar(c.id) },
                 Opcion("Editar canción…") { capas.abrir(560.dp) { EditorCancion(servidor, sesion, c) } },
                 Opcion("Duplicar", "La copia queda desactivada, porque tiene la misma hora") { sesion.pedir(Orden.DuplicarCancion(c.id)) },
-                Opcion(if (c.activa) "Desactivar" else "Activar") { sesion.pedir(Orden.GuardarCancion(c.copy(activa = !c.activa))) },
+                Opcion(if (c.activa) "Desactivar" else "Activar") { sesion.pedir(Orden.GuardarCancion(c.copy(activa = !c.activa), c)) },
                 Opcion("Borrar", peligro = true) { capas.preguntar("¿Borrar «${c.nombre}»?", if (c.cues.size == 1) "También se borra su cue." else "También se borran sus ${c.cues.size} cues.", "Borrar", true) { sesion.pedir(Orden.BorrarCancion(c.id)) } })) }
         }
-        if (abierta) c.cues.sortedBy { Tc.leer(it.desfase).segundos(30) }.forEach { q -> Espacio(6.dp); FilaCue(servidor, sesion, e, c, q, q.id == cueActual, bloqueado, avance) }
+        if (abierta) c.cues.sortedBy { Tc.leer(it.desfase).segundos(30) }.forEach { q -> 
+            Espacio(6.dp)
+            val es = q.id == cueActual
+            Box(if (!es) Modifier else Modifier.onGloballyPositioned { yo -> tarjeta[0]?.takeIf { it.isAttached }?.let { val y = it.localPositionOf(yo, Offset.Zero).y.roundToInt(); if (altura.value != q.id to y) altura.value = q.id to y } }) { FilaCue(servidor, sesion, e, c, q, es, bloqueado, avance) }
+        }
     }
 }
 

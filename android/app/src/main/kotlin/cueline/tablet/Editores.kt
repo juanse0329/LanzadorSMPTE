@@ -114,8 +114,9 @@ fun EditorCancion(servidor: Servidor, sesion: Sesion, antes: Cancion?) {
             val a = Tc.leer(inicio)
             val dura = if (fin.isBlank()) null else Tc.leer(fin).let { b -> if (b.segundos(30) <= a.segundos(30)) throw Falla("La hora final debe ser mayor que la inicial."); b.menos(a, fps).toString() }
             // se parte de lo que hay ahora, por si algo cambió mientras se editaba
-            val ahora = servidor.estado.value.show.canciones.find { it.id == base.id } ?: base
-            sesion.pedir(Orden.GuardarCancion(ahora.copy(nombre = nombre.trim(), inicio = a.toString(), duracion = dura, color = tono)), { falla = it }) { capas.cerrar() }
+            val hoy = servidor.estado.value.show.canciones.find { it.id == base.id }
+            val ahora = hoy ?: base
+            sesion.pedir(Orden.GuardarCancion(ahora.copy(nombre = nombre.trim(), inicio = a.toString(), duracion = dura, color = tono), hoy ?: antes), { falla = it }) { capas.cerrar() }
         } catch (x: Falla) { falla = x.message!! }
     }
 }
@@ -158,14 +159,14 @@ private fun DuplicarEn(servidor: Servidor, acciones: List<Destino>, alListo: (Li
     var busca by remember { mutableStateOf("") }
     var elegido by remember { mutableStateOf<Elemento?>(null) }
     var falla by remember { mutableStateOf("") }
-    val lista = servidor.estado.value.elementos.filter { it.kind == acciones[0].kind && (it.name.contains(busca, true) || it.donde.contains(busca, true)) }
+    val lista = servidor.estado.value.elementos.filter { it.kind == acciones[0].kind && (it.visible.contains(busca, true) || it.donde.contains(busca, true)) }
     Titulo(if (acciones.size == 1) "Duplicar la acción" else "Duplicar ${acciones.size} acciones")
     Espacio(6.dp)
     Texto((if (acciones[0].kind == "clip") "¿En qué video van las copias?" else "¿Dónde van las copias?") + " Los valores y los tiempos se conservan.", 15, color = Tono.suave, lineas = 3)
     Espacio(10.dp)
     Campo("", busca, guia = "Buscar") { busca = it }
     Column(Modifier.heightIn(max = 320.dp).verticalScroll(rememberScrollState()).padding(vertical = 8.dp), Arrangement.spacedBy(4.dp)) {
-        lista.forEach { x -> Renglon(x.name, x.donde, x == elegido) { elegido = x; falla = "" } }
+        lista.forEach { x -> Renglon(x.visible, x.donde, x == elegido) { elegido = x; falla = "" } }
     }
     if (falla != "") Texto(falla, 15, color = Tono.falla, lineas = 4)
     Espacio(10.dp)
@@ -174,10 +175,10 @@ private fun DuplicarEn(servidor: Servidor, acciones: List<Destino>, alListo: (Li
         Boton("Duplicar aquí", Modifier.weight(1f), Estilo.Lleno, elegido != null) {
             val x = elegido ?: return@Boton
             ambito.launch {
-                val tiene = servidor.controles(x).map { it.ruta }
+                val tiene = try { if (acciones.any { it.accion == "poner" }) servidor.controles(x).map { it.ruta } else emptyList() } catch (f: Falla) { falla = f.message!!; return@launch }
                 val faltan = acciones.filter { it.accion == "poner" && it.ruta !in tiene }.map { "«${it.control}»" }.distinct()
                 if (faltan.isNotEmpty()) falla = "«${x.name}» no tiene ${faltan.joinToString(" ni ")}. Elige otro, o ponle ese efecto en Arena."
-                else { capas.cerrar(); alListo(acciones.map { it.copy(name = x.name, parent = x.parent, id = x.id) }) }
+                else { capas.cerrar(); alListo(acciones.map { it.copy(name = x.name, parent = x.parent, id = x.id, extra = emptyMap()) }) }
             }
         }
     }
@@ -192,7 +193,8 @@ private val DE_LA_APP = listOf(Elemento("app", null, "Esperar", "Antes de seguir
 /** Algo que se puede hacer con un elemento: una acción o cambiar un control. */
 private class Hacer(val grupo: String, val texto: String, val accion: Destino?, val p: Parametro?)
 
-private fun muestra(p: Parametro, n: Double) = if (p.tipo == "si") (if (n > .5) "Sí" else "No") else "${Destino.corto(n * p.factor)} ${p.unidad}"
+private fun muestra(p: Parametro, n: Double, t: String = p.texto) = when (p.tipo) { "si" -> if (n > .5) "Sí" else "No"; "rango" -> "${Destino.corto(n * p.factor)} ${p.unidad}".trim(); else -> t }
+private val COLOR = Regex("#([0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})")
 
 private fun posibles(x: Elemento, controles: List<Parametro>, canciones: List<Cancion>, este: String): List<Hacer> {
     fun a(t: String, accion: String) = Hacer("Acciones", t, Destino(x.kind, accion, x.name, x.parent, x.id), null)
@@ -240,22 +242,29 @@ fun ColumnScope.EditorCue(servidor: Servidor, sesion: Sesion, cancion: String, a
     val rehechos = remember { mutableStateListOf<List<Destino>>() }
     var quiere by remember { mutableStateOf<Destino?>(null) }      // lo que debe quedar elegido al cargar un elemento
     var falla by remember { mutableStateOf("") }
+    var leyendo by remember { mutableStateOf(false) }
 
     fun elegirOpcion(h: Hacer?, d: Destino? = null) {
         opcion = h
-        valor = h?.p?.let { p -> muestra(p, d?.numero ?: p.valor) } ?: ""
+        valor = h?.p?.let { p -> muestra(p, d?.numero ?: p.valor, d?.texto ?: p.texto) } ?: ""
         segundos = Destino.corto(d?.segundos ?: if (h?.accion?.accion == "esperar") 1.0 else 0.0)
         queda = if (d == null) 0 else if (d.activa > 0) 1 else if (d.volver) 2 else 0
         cuantos = Destino.corto(d?.activa?.takeIf { it > 0 } ?: 6.0)
         regreso = Destino.corto(d?.vuelve ?: 0.0)
     }
     LaunchedEffect(elemento) {
-        val x = elemento ?: run { opciones = emptyList(); elegirOpcion(null); return@LaunchedEffect }
-        opciones = posibles(x, servidor.controles(x), canciones, base.id)
+        // mientras el computador contesta no quedan a la vista las opciones del elemento anterior
+        opciones = emptyList(); elegirOpcion(null)
+        val x = elemento ?: return@LaunchedEffect
+        var no = ""
+        leyendo = true
+        val hay = try { servidor.controles(x) } catch (f: Falla) { no = f.message!!; emptyList() } finally { leyendo = false }
+        opciones = posibles(x, hay, canciones, base.id)
         val d = quiere; quiere = null
         elegirOpcion(if (d == null) opciones.firstOrNull() else opciones.find { h -> if (d.accion == "poner") h.p?.ruta == d.ruta else h.accion?.accion == d.accion && (d.accion != "cue" || h.accion.texto == d.texto) }, d)
         // al reemplazar un elemento por otro se conserva lo que hacía; si no puede, se dice
         falla = if (d != null && opcion == null) "«${x.name}» no tiene «${d.control ?: d.accion}». Elige otro control." else ""
+        if (no != "") falla = no
     }
 
     fun armar(): Destino {
@@ -264,7 +273,10 @@ fun ColumnScope.EditorCue(servidor: Servidor, sesion: Sesion, cancion: String, a
         fun seg(min: Double, de: String = segundos) = de.trim().replace(',', '.').toDoubleOrNull()?.takeIf { it in min..600.0 } ?: throw Falla("Escribe los segundos, entre ${Destino.corto(min)} y 600.")
         h.accion?.let { a -> return when { a.accion == "esperar" -> a.copy(segundos = seg(.1)); a.accion == "lanzar" && a.kind == "clip" -> a.copy(volver = queda == 2, activa = if (queda == 1) seg(.1, cuantos) else 0.0); else -> a } }
         val p = h.p!!
-        val n = if (p.tipo == "si") (if (valor == "Sí") 1.0 else 0.0) else {
+        val t = if (p.tipo in listOf("si", "rango")) null else valor.trim()
+        if (p.tipo == "color" && !COLOR.matches(t!!)) throw Falla("Escribe el color así: #FF8800")
+        if (p.tipo == "lista" && t !in p.opciones) throw Falla("${p.nombre}: elige una opción.")
+        val n = if (t != null) null else if (p.tipo == "si") (if (valor == "Sí") 1.0 else 0.0) else {
             val v = (valor.trim().removeSuffix(p.unidad).trim().replace(',', '.').toDoubleOrNull() ?: throw Falla("${p.nombre}: escribe un número.")) / p.factor
             if (v < p.min - 1e-9 || v > p.max + 1e-9) throw Falla("${p.nombre}: debe estar entre ${muestra(p, p.min)} y ${muestra(p, p.max)}.")
             v
@@ -272,7 +284,7 @@ fun ColumnScope.EditorCue(servidor: Servidor, sesion: Sesion, cancion: String, a
         val tarda = if (p.tipo == "rango") seg(0.0) else 0.0
         val dura = if (queda == 1) seg(.1, cuantos) else 0.0
         if (dura > 0 && dura < tarda) throw Falla("Tarda ${Destino.corto(tarda)} s en llegar al valor: debe quedar activa al menos ese tiempo.")
-        return Destino(x.kind, "poner", x.name, x.parent, x.id, p.ruta, if (p.grupo == "General") p.nombre else "${p.grupo}, ${p.nombre}", n, null, muestra(p, n), tarda, queda == 2, dura, if (queda > 0 && p.tipo == "rango") seg(0.0, regreso) else 0.0)
+        return Destino(x.kind, "poner", x.name, x.parent, x.id, p.ruta, if (p.grupo == "General") p.nombre else "${p.grupo}, ${p.nombre}", n, t, muestra(p, n ?: 0.0, t ?: ""), tarda, queda == 2, dura, if (queda > 0 && p.tipo == "rango") seg(0.0, regreso) else 0.0)
     }
     fun intentar(f: () -> Unit) { try { falla = ""; f() } catch (x: Falla) { falla = x.message!! } }
     fun recordar() { pasados.add(hace.toList()); rehechos.clear() }
@@ -315,13 +327,13 @@ fun ColumnScope.EditorCue(servidor: Servidor, sesion: Sesion, cancion: String, a
             Selector("1. Dónde", LUGARES.first { it.first == lugar }.second) { capas.elegir("Dónde", LUGARES.map { (k, n) -> Opcion(n, marcada = k == lugar) { lugar = k; busca = ""; elemento = null } }) }
             Espacio(8.dp)
             Campo("", busca, guia = "Buscar") { busca = it }
-            val lista = (if (lugar == "app") DE_LA_APP else servidor.estado.value.elementos.filter { it.kind == lugar }).filter { it.name.contains(busca, true) || it.donde.contains(busca, true) }
+            val lista = (if (lugar == "app") DE_LA_APP else servidor.estado.value.elementos.filter { it.kind == lugar }).filter { it.visible.contains(busca, true) || it.donde.contains(busca, true) }
             val rollo = rememberLazyListState()
-            LazyColumn(Modifier.fillMaxSize().desvanecido(10.dp), rollo, PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { items(lista) { x -> Renglon(x.name, x.donde, x == elemento) { if (editando != null && quiere == null) quiere = try { armar() } catch (_: Falla) { hace.getOrNull(editando!!) }; elemento = x } } }
+            LazyColumn(Modifier.fillMaxSize().desvanecido(10.dp), rollo, PaddingValues(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { items(lista) { x -> Renglon(x.visible, x.donde, x == elemento) { if (editando != null && quiere == null) quiere = try { armar() } catch (_: Falla) { hace.getOrNull(editando!!) }; elemento = x } } }
         }
         // 2. qué hace
         Column(Modifier.weight(1f)) {
-            Texto("2. Qué hace", 14, color = Tono.suave)
+            Texto(if (leyendo) "2. Qué hace. Leyendo de Arena…" else "2. Qué hace", 14, color = Tono.suave)
             val rollo = rememberLazyListState()
             LazyColumn(Modifier.weight(1f).fillMaxWidth().desvanecido(8.dp), rollo, PaddingValues(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) { items(opciones) { h -> Renglon(h.texto, if (h.grupo == "Acciones" || h.grupo == "Cues") "" else h.grupo, h === opcion) { elegirOpcion(h) } } }
             val h = opcion
@@ -331,7 +343,8 @@ fun ColumnScope.EditorCue(servidor: Servidor, sesion: Sesion, cancion: String, a
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     h.p?.let { p ->
                         if (p.tipo == "si") Interruptor("${p.nombre}: $valor", valor == "Sí", Modifier.weight(1f)) { valor = if (it) "Sí" else "No" }
-                        else Campo("De ${muestra(p, p.min)} a ${muestra(p, p.max)}", valor, Modifier.weight(1.3f)) { valor = it }
+                        else if (p.tipo == "lista") Selector(p.nombre, valor, Modifier.weight(1f)) { capas.elegir(p.nombre, p.opciones.map { x -> Opcion(x, marcada = x == valor) { valor = x } }) }
+                        else Campo(if (p.tipo != "rango" || p.min == -Double.MAX_VALUE || p.max == Double.MAX_VALUE) p.nombre else "De ${muestra(p, p.min)} a ${muestra(p, p.max)}", valor, Modifier.weight(1.3f)) { valor = it }
                     }
                     if (espera || h.p?.tipo == "rango") Campo(if (espera) "Esperar (segundos)" else "En (segundos)", segundos, Modifier.weight(1f), tipo = KeyboardType.Decimal) { segundos = it }
                 }
@@ -391,7 +404,7 @@ fun ColumnScope.EditorCue(servidor: Servidor, sesion: Sesion, cancion: String, a
             intentar {
                 if (editando != null) poner()      // no perder un cambio que quedó a medias
                 if (Tc.leer(completa).segundos(30) < Tc.leer(c.inicio).segundos(30)) throw Falla("El cue no puede ir antes del inicio de la canción.")
-                sesion.pedir(Orden.GuardarCue(c.id, base.copy(nombre = nombre.trim(), desfase = Tc.leer(desfase).toString(), targets = hace.toList())), { falla = it }) { capas.cerrar() }
+                sesion.pedir(Orden.GuardarCue(c.id, base.copy(nombre = nombre.trim(), desfase = Tc.leer(desfase).toString(), targets = hace.toList()), antes), { falla = it }) { capas.cerrar() }
             }
         }
     }

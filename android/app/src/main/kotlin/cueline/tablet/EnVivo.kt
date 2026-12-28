@@ -140,7 +140,7 @@ fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Flo
                 BotonArmar(servidor, sesion, anchoArmar, altoBarra, conectado)
                 Boton("Salir", alto = altoBarra, alTocar = alSalir)
             }
-            if (!conectado) AvisoEnlace(servidor.equipo.nombre)
+            if (!conectado) AvisoEnlace(e, servidor.equipo.nombre)
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val f = if (c == null) 0f else pliegue
                 val relojLleno = min(maxHeight * .62f, letra * 1.32f + if (bajo) 32.dp + 52.dp * escalaLetra else 54.dp + 88.dp * escalaLetra)
@@ -218,13 +218,17 @@ private fun ListaDeCues(servidor: Servidor, sesion: Sesion, e: Estado, c: Cancio
         if (arrastrando) { aMano = true; return@LaunchedEffect }
         if (aMano) { delay(5000); aMano = false }
         val i = cues.indexOfFirst { it.id == actual }
-        if (i >= 0) estado.animateScrollToItem(maxOf(0, i - 1))
+        // el que suena queda arriba, para ver los que siguen
+        if (i >= 0) estado.animateScrollToItem(i)
     }
     Column(modifier.vidrio().padding(start = 12.dp, end = 12.dp, top = 10.dp)) {
         if (cues.isEmpty()) Texto("Esta canción no tiene cues.", 17, color = Tono.suave, modifier = Modifier.padding(12.dp))
         else Texto("Mantén presionado Lanzar para hacerlo a mano", 14, color = Tono.suave, modifier = Modifier.padding(12.dp, 2.dp))
-        LazyColumn(Modifier.fillMaxSize().desvanecido(8.dp, 12.dp), estado, PaddingValues(top = 8.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(cues, { it.id }) { q -> RenglonCue(sesion, e, q, q.id == actual, bloqueado, avance, conectado) }
+        // con espacio al final, los últimos también alcanzan a subir
+        BoxWithConstraints {
+            LazyColumn(Modifier.fillMaxSize().desvanecido(8.dp, 12.dp), estado, PaddingValues(top = 8.dp, bottom = if (actual == null) 12.dp else maxOf(12.dp, maxHeight - 80.dp)), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                items(cues, { it.id }) { q -> RenglonCue(sesion, e, q, q.id == actual, bloqueado, avance, conectado) }
+            }
         }
     }
 }

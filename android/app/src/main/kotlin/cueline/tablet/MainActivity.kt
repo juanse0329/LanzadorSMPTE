@@ -1,5 +1,6 @@
 package cueline.tablet
 
+import cueline.nucleo.Servidor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.alpha
 import androidx.compose.runtime.LaunchedEffect
@@ -32,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
 import cueline.nucleo.Demo
-import cueline.nucleo.Equipo
 import cueline.nucleo.ServidorDemo
 
 class MainActivity : ComponentActivity() {
@@ -55,23 +55,25 @@ private fun App() {
     val diario = remember { Diario(ctx) }
     val actualizador = remember { Actualizador(ctx, ambito) }
     LaunchedEffect(Unit) { actualizador.vigilar() }
-    var servidor by remember { mutableStateOf<ServidorDemo?>(null) }
+    var servidor by remember { mutableStateOf<Servidor?>(null) }
     var intro by remember { mutableStateOf(true) }          // la animación sigue en pantalla
     var lista by remember { mutableStateOf(false) }         // ya terminó: aparece la app
-    fun entrar(e: Equipo?) { servidor?.cerrar(); servidor = e?.let { ServidorDemo(it, ambito, show = Demo.show(), alAnotar = diario::anotar) } }
+    val red = remember { redDeAndroid(ctx, diario) }
+    fun usar(s: Servidor?) { servidor?.cerrar(); servidor = s }
+    fun demo() = usar(ServidorDemo(Demo.demo, ambito, show = Demo.show(), alAnotar = { diario.anotar(Demo.demo, it) }))
     val aparece by animateFloatAsState(if (lista) 1f else 0f, tween(600), label = "aparece")
     LaunchedEffect(Unit) { snapshotFlow { aparece }.collect { ambiente.onda = it } }
 
     // el estirón de Android deformaba el reflejo de los vidrios: aquí las listas rebotan sin deformarse
-    CompositionLocalProvider(LocalCapas provides capas, LocalAmbiente provides ambiente, LocalActualizador provides actualizador, LocalOverscrollConfiguration provides null) {
+    CompositionLocalProvider(LocalCapas provides capas, LocalAmbiente provides ambiente, LocalActualizador provides actualizador, LocalRed provides red, LocalOverscrollConfiguration provides null) {
         Box(Modifier.fillMaxSize().background(Tono.fondo)) {
             val borroso by animateDpAsState(if (capas.hay) 14.dp else 0.dp, tween(220), label = "difuminado")
             Box(Modifier.fillMaxSize().then(if (borroso > 0.5.dp && Build.VERSION.SDK_INT >= 31) Modifier.blur(borroso) else Modifier)) {
                 Escena {
                     if (lista) Box(Modifier.fillMaxSize().alpha(aparece)) {
                         when (val s = servidor) {
-                            null -> Buscar(::entrar)
-                            else -> key(s) { Panel(s, remember(s) { Sesion(s, ambito, capas) }, alSalir = { entrar(null) }, alReiniciar = { entrar(s.equipo) }) }
+                            null -> Buscar(::demo, ::usar)
+                            else -> key(s) { Panel(s, remember(s) { Sesion(s, ambito, capas) }, alSalir = { usar(null) }, alReiniciar = ::demo) }
                         }
                     }
                     if (intro) Intro({ lista = true }) { intro = false }

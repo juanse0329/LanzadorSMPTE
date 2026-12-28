@@ -15,7 +15,7 @@ class Pruebas {
     private val s = ServidorDemo(ahora = { t })
     private fun pasar(segundos: Double) { repeat((segundos * 30).toInt()) { t += 1 / 30.0; s.avanzar() } }
     private fun o(x: Orden) = runBlocking { s.ordenar(x) }
-    private fun bien(x: Orden) = assertEquals(Respuesta.Hecho, o(x))
+    private fun bien(x: Orden, confirmado: Boolean = false) = assertEquals(Respuesta.Hecho, runBlocking { s.ordenar(x, confirmado) })
     private val r get() = s.reloj.value
     private val e get() = s.estado.value
     private fun dijo(x: String) = e.notas.any { x in it.texto }
@@ -134,7 +134,7 @@ class Pruebas {
         s.consola(true); pasar(2.0)
         assertIs<Respuesta.Confirmar>(o(Orden.UsarEntrada(otra)))
         assertEquals(Demo.soundgrid, e.show.entrada)
-        bien(Orden.UsarEntrada(otra, true)); pasar(1.0)
+        bien(Orden.UsarEntrada(otra), true); pasar(1.0)
         assertTrue(r.sinSenal)
         bien(Orden.UsarEntrada(Demo.soundgrid)); pasar(2.0); assertFalse(r.sinSenal)
         assertIs<Respuesta.No>(o(Orden.UsarEntrada(Demo.soundgrid.copy(canal = 900))))
@@ -144,7 +144,7 @@ class Pruebas {
         s.consola(true); pasar(2.0)
         assertIs<Respuesta.Confirmar>(o(Orden.Reproducir("01:02:00:00", 25)))
         assertFalse(e.simulador.encendido); assertTrue(s.consolaEnviando)
-        bien(Orden.Reproducir("01:02:00:00", 25, true)); pasar(2.0)
+        bien(Orden.Reproducir("01:02:00:00", 25), true); pasar(2.0)
         assertTrue(e.simulador.encendido); assertFalse(s.consolaEnviando); assertEquals("b", r.cancion); assertEquals(25, r.fps)
         bien(Orden.Reproducir("01:00:00:00", 30)); pasar(1.0); assertEquals("a", r.cancion)    // ya era el simulador: no pregunta
         assertEquals(Demo.simulador, e.show.entrada)

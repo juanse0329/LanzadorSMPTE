@@ -15,7 +15,7 @@ import java.time.format.DateTimeFormatter
  * No es seguro entre hilos: todo ocurre en el mismo hilo del ámbito que recibe.
  */
 class ServidorDemo(
-    override val equipo: Equipo = Demo.equipos[0],
+    override val equipo: Equipo = Demo.demo,
     ambito: CoroutineScope? = null,
     private val ahora: () -> Double = { System.nanoTime() / 1e9 },
     show: Show = Demo.show(),
@@ -113,15 +113,15 @@ class ServidorDemo(
     }
 
     // ---------- pedidos ----------
-    override suspend fun ordenar(orden: Orden): Respuesta {
+    override suspend fun ordenar(orden: Orden, confirmado: Boolean): Respuesta {
         if (_estado.value.enlace == Enlace.Perdido) return Respuesta.No("No hay conexión con el computador.")
-        return try { hacer(orden) } catch (x: Falla) { Respuesta.No(x.message!!) }
+        return try { hacer(orden, confirmado) } catch (x: Falla) { Respuesta.No(x.message!!) }
     }
 
     override suspend fun controles(elemento: Elemento) = Demo.parametros(elemento)
     override fun cerrar() { ciclo?.cancel() }
 
-    private fun hacer(o: Orden): Respuesta {
+    private fun hacer(o: Orden, confirmado: Boolean): Respuesta {
         val e = _estado.value
         val s = e.show
         when (o) {
@@ -195,11 +195,15 @@ class ServidorDemo(
             }
             Orden.DescartarCambios -> editar("volver a lo guardado") { s.escena.canciones }
             is Orden.CrearEscena -> {
+                if (!motor.sinSenal && !confirmado) return Respuesta.Confirmar("¿Cambiar de escena?", "Está llegando SMPTE. La canción que suena no se lanza sola: se sigue desde el próximo cue.")
                 val n = Escena(nombre = nombreLibre(o.nombre), canciones = if (o.copia) s.canciones.map { it.copy(id = nuevoId(), cues = renombrar(it.cues)) } else emptyList(), deck = if (o.copia) s.escena.deck else null)
                 aplicar(s.copy(escenas = s.escenas + n))
                 usar(n)
             }
-            is Orden.LlamarEscena -> usar(s.escenas.firstOrNull { it.id == o.id } ?: throw Falla("Esa escena ya no existe."))
+            is Orden.LlamarEscena -> {
+                if (!motor.sinSenal && !confirmado) return Respuesta.Confirmar("¿Cambiar de escena?", "Está llegando SMPTE. La canción que suena no se lanza sola: se sigue desde el próximo cue.")
+                usar(s.escenas.firstOrNull { it.id == o.id } ?: throw Falla("Esa escena ya no existe."))
+            }
             is Orden.NombrarEscena -> {
                 val n = nombreLibre(o.nombre, s.escenaActual)
                 aplicar(s.copy(escenas = s.escenas.map { if (it.id == s.escenaActual) it.copy(nombre = n) else it }))
@@ -212,7 +216,7 @@ class ServidorDemo(
             is Orden.UsarEntrada -> {
                 canal(o.entrada)
                 if (o.entrada == s.entrada) return Respuesta.Hecho
-                if (!motor.sinSenal && !o.confirmado) return Respuesta.Confirmar("¿Cambiar de tarjeta?", "Está llegando SMPTE por «${s.entrada?.nombre}». Si cambias, los cues dejan de lanzarse hasta que llegue señal por la nueva.")
+                if (!motor.sinSenal && !confirmado) return Respuesta.Confirmar("¿Cambiar de tarjeta?", "Está llegando SMPTE por «${s.entrada?.nombre}». Si cambias, los cues dejan de lanzarse hasta que llegue señal por la nueva.")
                 entradaPrevia = null
                 aplicar(s.copy(entrada = o.entrada))
                 anotar(Nivel.Info, "Entrada: ${o.entrada.nombre}, canal ${o.entrada.canal}")
@@ -222,7 +226,7 @@ class ServidorDemo(
                 val tc = Tc.leer(o.desde)
                 if (o.fps !in listOf(24, 25, 30)) throw Falla("Elige 24, 25 o 30 cuadros por segundo.")
                 if (tc.f >= o.fps) throw Falla("Ese cuadro no existe a esos cuadros por segundo.")
-                if (!motor.sinSenal && !e.simulador.encendido && !o.confirmado) return Respuesta.Confirmar("¿Encender el simulador?", "Está llegando SMPTE de la consola. El simulador lo reemplaza y puede lanzar cues que no tocan.")
+                if (!motor.sinSenal && !e.simulador.encendido && !confirmado) return Respuesta.Confirmar("¿Encender el simulador?", "Está llegando SMPTE de la consola. El simulador lo reemplaza y puede lanzar cues que no tocan.")
                 _estado.value = e.copy(simulador = e.simulador.copy(encendido = true))
                 if (s.entrada?.api != "SIM") { entradaPrevia = s.entrada; aplicar(s.copy(entrada = Demo.simulador)) }
                 arrancar(false, tc, o.fps)
