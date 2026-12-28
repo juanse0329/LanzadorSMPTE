@@ -342,6 +342,17 @@ using (var falso = new ArenaFalso(puerto))
     c.DescartarCambios(); Es(!c.SinGuardar && c.Show.Canciones.Count == 2, "descartar");
     c.DuplicarCancion(ca.Id); Es(c.Show.Canciones.Count == 3 && c.Show.Canciones[^1] is { Activa: false, Cues.Count: 2 }, "duplica desactivada");
 
+    // ---------- buscar y ordenar ----------
+    {
+        Cancion K(string id, string n, string ini, string? dur) => new() { Id = id, Nombre = n, Inicio = ini, Duracion = dur! };
+        Cancion[] ks = [K("1", "Última", "03:00:00:00", "00:02:00"), K("2", "amanecí", "01:00:00:00", ""), K("3", "Ángel", "02:00:00:00", "00:04:00"), K("4", "Niño", "00:30:00:00", "00:03:00")];
+        string O(string como) => string.Concat(Control.Ordenadas(ks, como).Select(x => x.Id));
+        Es(O("hora") == "4231" && O("nombre") == "2341" && O("duracion") == "1432", $"ordena por hora, nombre y duración: {O("hora")} {O("nombre")} {O("duracion")}");
+        string B(string q) => string.Concat(ks.Where(x => Control.Coincide(x, q)).Select(x => x.Id));
+        Es(B("AMANECI") == "2" && B("ultima") == "1" && B("ngel") == "3" && B("nino") == "4" && B("zz") == "" && B("0030") == "4" && B("02:00") == "3" && B(" ") == "1234", "busca sin tildes ni mayúsculas, y por hora");
+        c.Ordenar("nombre"); c.GuardarEscena(); Es(Archivo.Leer(c.RutaShow).Orden == "nombre", "recuerda el orden"); c.Ordenar("hora");
+    }
+
     // ---------- deshacer, copiar entre canciones y descartar lo grabado ----------
     string Todo() => string.Join("|", c.Show.Canciones.OrderBy(x => x.Id).Select(x => $"{x.Id} {x.Nombre} {x.Activa}: " + string.Join(";", x.Cues.OrderBy(q => q.Id).Select(q => $"{q.Id} {q.Nombre} {q.Desfase} {q.Activo} {q.Targets.Count}"))));
     {
@@ -537,8 +548,15 @@ using (var falso = new ArenaFalso(puerto))
         Es(await Hasta(() => negro.Activo, 400) && await Hasta(() => c.Notas().Any(n => n.Texto.Contains("no respondió a la primera")), 400), "si no responde, insiste y lo anota: " + Hechas());
         Es(await Hasta(() => !negro.Activo, 1500) && !negro.Presionado, "y también se suelta"); falso.Lento = false; blanco.Estilo = "Composition Determined"; await Task.Delay(400);
     }
-    Limpio(); await c.Ejecutor.Ejecutar(Mano(piano with { Activa = 0 }));
-    Es(Hechas() == "Cancion B@21", "sin tiempo, el clic completo de siempre");
+    // sin segundos, en piano: queda presionado hasta que otro lo cambie
+    await Task.Delay(700); Limpio(); await c.Ejecutor.Ejecutar(Mano(piano with { Activa = 0 })); await Task.Delay(1200);
+    Es(pi.Activo && pi.Presionado, "piano, hasta que otra la cambie: queda presionado");
+    { var otra = falso.Capas[1][1]; await c.Ejecutor.Ejecutar(Mano(D("clip", otra.Nombre, otra.Id)));
+      Es(!pi.Activo && !pi.Presionado && otra.Activo && await Hasta(() => !c.Ejecutor.HayActivos, 500), "y se suelta cuando otro entra en su capa"); }
+    Limpio(); await c.Ejecutor.Ejecutar(Mano(piano with { Activa = 0 })); await c.Ejecutor.SoltarDe("s1", [], "terminó la canción");
+    Es(!pi.Activo && !pi.Presionado, "si no llega otro, se suelta al salir de la canción");
+    Limpio(); await c.Ejecutor.Ejecutar(Mano(normal with { Activa = 0 })); await Task.Delay(300);
+    Es(no.Activo && Hechas() == $"Cancion A@{no.Id}" && !c.Ejecutor.HayActivos, "un clip normal sigue igual: un clic y se queda");
 
     fx = pi; lock (falso.Ordenes) pi.Pars["opacidad"].Valor = 0.8;
     await c.Ejecutor.Ejecutar(Mano(Pon("clip", "Cancion B", 21, "Opacidad", 0.2) with { Activa = 0.6 }));
@@ -618,6 +636,7 @@ using (var falso = new ArenaFalso(puerto))
     """);
     var de076 = Archivo.Leer(v076).Canciones[0].Cues[0].Targets;
     Es(string.Join("|", de076.Select(d => d.Describir())) == "lanzar|lanzar, y cerrar al terminar|Transform, Scale a 120 % en 2 s, y volver al final" && de076.All(d => d is { Activa: 0, Vuelve: 0 }), "un show de la 0.7.6 abre igual");
+    Es(Archivo.Leer(v076).Orden == "hora", "un show anterior abre ordenado por hora");
     Archivo.Guardar(v076, new Show { Canciones = [new Cancion { Cues = [new Cue { Targets = [piano with { Activa = 6, Vuelve = 1.5 }] }] }] });
     Es(Archivo.Leer(v076).Canciones[0].Cues[0].Targets[0] is { Activa: 6, Vuelve: 1.5 } g6 && g6.Describir() == "lanzar por 6 s" && new Cue { Targets = [g6] }.Dura(_ => null) == 6, "guarda los segundos, y el llenado dura lo mismo");
 }

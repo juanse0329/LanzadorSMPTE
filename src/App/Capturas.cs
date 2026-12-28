@@ -252,12 +252,35 @@ internal static class Capturas
             ed.Tipo.SelectedIndex = 2;
             ed.Close();
             await Task.Delay(500);
+            // buscar escribiendo, sin abrir nada
+            {
+                var lista = Buscar<System.Windows.Controls.ItemsControl>(v.Lienzo, x => x.Name == "Lista" && x.IsVisible && x.Items.Count == 3);
+                System.Windows.Input.Keyboard.Focus(v);
+                foreach (var t in new byte[] { 0x50, 0x52, 0x55, 0x45, 0x42, 0x41, 0x20, 0x32 }) { Tecla(t); await Task.Delay(60); }      // «prueba 2»
+                await Task.Delay(400);
+                Foto(v, "buscar");
+                if (lista.Items.Count != 1 || v.TextoBusca.Text != "prueba 2") throw new InvalidOperationException($"Buscar escribiendo no funcionó: «{v.TextoBusca.Text}», {lista.Items.Count}");
+                Tecla(0x08); await Task.Delay(300);
+                if (lista.Items.Count != 3 || v.TextoBusca.Text != "prueba ") throw new InvalidOperationException("Borrar una letra no funcionó");
+                Tecla(0x1B); await Task.Delay(300);
+                if (v.AvisoBusca.IsVisible || lista.Items.Count != 3) throw new InvalidOperationException("Esc no quitó la búsqueda");
+                string[] Van() => [.. lista.Items.Cast<Fila>().Select(f => ((FilaCancion)f.V).C.Id)];
+                c.Ordenar("duracion"); await Task.Delay(300);
+                var porDuracion = Van();
+                Clic(v.BotonOrden); await Task.Delay(700); Foto(v, "ordenar"); Tecla(0x1B); await Task.Delay(500);
+                c.Ordenar("hora"); await Task.Delay(300);
+                if (!porDuracion.SequenceEqual(Control.Ordenadas(c.Show.Canciones, "duracion").Select(x => x.Id)) || !Van().SequenceEqual(Control.Ordenadas(c.Show.Canciones, "hora").Select(x => x.Id))) throw new InvalidOperationException("La lista no siguió el orden elegido");
+                c.Anotar(Nivel.Info, "Buscar y ordenar: bien");
+            }
             // copiar un cue a otra canción, y deshacerlo con el teclado
             string cuesAntes = Cues();
             var cop = new CopiarVentana(c, "a", c.BuscarCue("a2")!);
             v.Ventanas.Abrir(cop, 460);
             await Task.Delay(900);
-            var casilla = Buscar<System.Windows.Controls.CheckBox>(cop, x => (string)x.Tag == "c");
+            var casilla = Buscar<System.Windows.Controls.CheckBox>(cop, x => ((Cancion)x.Tag).Id == "c");
+            cop.Busca.Text = ((Cancion)casilla.Tag).Nombre.ToUpperInvariant();
+            await Task.Delay(300);
+            if (cop.Lista.Children.OfType<System.Windows.Controls.CheckBox>().Count(x => x.IsVisible) != 1 || !casilla.IsVisible) throw new InvalidOperationException("El buscador de copiar no filtró");
             casilla.IsChecked = true;
             Clic(casilla);
             Foto(v, "copiar");

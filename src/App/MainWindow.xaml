@@ -42,6 +42,9 @@
               <Button x:Name="BotonGuardar" Content="Guardar" Click="AlGuardarEscena" Margin="8,0,0,0" ToolTip="Guardar los cambios en la escena (Ctrl+S)"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button x:Name="BotonOrden" Click="AlOrden" AutomationProperties.Name="Ordenar las canciones" ToolTip="Ordenar las canciones" Margin="0,0,8,0">
+                <Path Data="M0,1 H15 M0,6 H10 M0,11 H5" Stroke="{StaticResource Texto}" StrokeThickness="1.8" VerticalAlignment="Center"/>
+              </Button>
               <Button Content="Importar…" Click="AlImportar"/>
               <Button Content="Exportar…" Click="AlExportar" Margin="8,0,0,0"/>
               <Button Content="+ Canción" Click="AlAgregar" Margin="8,0,0,0"/>
@@ -110,6 +113,13 @@
               </ItemsControl.ItemTemplate>
             </ItemsControl>
           </ScrollViewer>
+          <Border x:Name="AvisoBusca" Grid.Row="1" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,24" Background="{StaticResource Elevado}" BorderBrush="{StaticResource Bien}" BorderThickness="1.5" CornerRadius="12" Padding="18,8,8,8">
+            <StackPanel Orientation="Horizontal">
+              <TextBlock x:Name="TextoBusca" FontSize="18" FontWeight="Bold" VerticalAlignment="Center" MaxWidth="320" TextTrimming="CharacterEllipsis"/>
+              <TextBlock x:Name="CuentaBusca" Foreground="{StaticResource Suave}" VerticalAlignment="Center" Margin="14,0,14,0"/>
+              <Button Content="Ver todas" Click="AlVerTodas" ToolTip="Quitar la búsqueda (Esc)"/>
+            </StackPanel>
+          </Border>
         </Grid>
         <TabControl x:Name="Pestanas" Grid.Column="2" Margin="0,0,0,18">
           <TabItem Header="Entrada"><local:PanelEntrada x:Name="PanelEntrada"/></TabItem>

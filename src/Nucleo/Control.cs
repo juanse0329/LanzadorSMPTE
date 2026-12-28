@@ -28,6 +28,8 @@ public sealed record Show
     public string EscenaActual { get; init; } = "";
     /// <summary>Canciones plegadas en la vista general. Es comodidad de la pantalla: no forma parte de la escena.</summary>
     public List<string>? Plegadas { get; init; }
+    /// <summary>Cómo se ordena la lista de canciones: "hora", "nombre" o "duracion".</summary>
+    public string Orden { get; init; } = "hora";
     public Vista Vista { get; init; } = new();
     /// <summary>Vidrio, difuminados y movimiento. Sin ellos la app se ve plana y casi no usa la tarjeta de video.</summary>
     public bool Efectos { get; init; } = true;
@@ -311,6 +313,29 @@ public sealed class Control : IDisposable
         var c = LaCancion(id);
         Editar($"duplicar la canción «{c.Nombre}»", cs => [.. cs, c with { Id = Cue.Nuevo(), Nombre = c.Nombre + " (copia)", Activa = false,
             Cues = [.. c.Cues.Select(q => q with { Id = Cue.Nuevo() })] }]);
+    }
+
+    public void Ordenar(string como) => Cambiar(s => s with { Orden = como });
+
+    /// <summary>Las canciones en el orden elegido. Las que no tienen final van al último cuando se ordena por duración.</summary>
+    public static IEnumerable<Cancion> Ordenadas(IEnumerable<Cancion> canciones, string orden)
+    {
+        static double Hora(Cancion c) => Tc.Parse(c.Inicio).Segundos(30);
+        static double Largo(Cancion c) => string.IsNullOrWhiteSpace(c.Duracion) ? double.MaxValue : Tc.Parse(c.Duracion).Segundos(30);
+        return orden switch
+        {
+            "nombre" => canciones.OrderBy(c => c.Nombre.Trim(), StringComparer.Create(new System.Globalization.CultureInfo("es"), true)).ThenBy(Hora),
+            "duracion" => canciones.OrderBy(Largo).ThenBy(Hora),
+            _ => canciones.OrderBy(Hora).ThenBy(c => !c.Activa)
+        };
+    }
+
+    /// <summary>Busca en el nombre sin fijarse en tildes ni mayúsculas. Si se escriben números, también por la hora de inicio.</summary>
+    public static bool Coincide(Cancion c, string busca)
+    {
+        static string Plano(string s) => string.Concat(s.Normalize(System.Text.NormalizationForm.FormD).Where(x => char.GetUnicodeCategory(x) != System.Globalization.UnicodeCategory.NonSpacingMark)).ToLowerInvariant();
+        string q = Plano(busca.Trim());
+        return Plano(c.Nombre).Contains(q) || q != "" && char.IsDigit(q[0]) && (c.Inicio.StartsWith(q) || c.Inicio.Replace(":", "").StartsWith(q));
     }
 
     public void Plegar(string id, bool si) => Cambiar(s => s with { Plegadas = [.. s.Plegadas!.Where(x => x != id), .. si ? new[] { id } : []] });

@@ -176,12 +176,17 @@ Datos de su registro. CueLine en AUTOMÁTICO todo el tiempo, con SoundGrid y Are
 - [ ] Modo piano en secuencias rápidas de medio segundo: falló, ver 0.7.10.
 - [x] Cambios y escenas guardadas durante el show, sin efecto en los lanzamientos.
 - Saltos pequeños: 2, sin cue cerca. Otra vez silencio digital exacto en múltiplos de 32 muestras, antes de llegar a CueLine.
-- No sustituye la prueba de 2 horas seguidas, salvo que el Product Owner lo decida.
+- El Product Owner decidió que con esto basta para la 1.0 (D071). SoundGrid por 2 horas sin pausas queda sin probar.
 
 ## CueLine Beta 0.7.10 (rama `renovacion-pc`)
 - Falla reportada por el Product Owner con la 0.7.9 y Arena real: en una capa de efectos en piano, algunos clips dejaban de lanzarse hasta activarlos a mano. En su registro aparecen como «no hubo que soltarlo, ya no estaba activo».
 - Reproducida con Arena simulado: respondían 4 de 8 lanzamientos seguidos. Corregida: 8 de 8. 263 de 263 pruebas.
 - [x] Con Arena real: funciona (reporte del Product Owner, 2026-12-27).
+
+## CueLine Beta 0.7.11 (rama `renovacion-pc`)
+Arena simulado. 270 de 270 pruebas. Buscar y ordenar, probados en Windows con teclado de verdad.
+- [ ] Con Arena real: un video en piano con «Hasta que otra la cambie» queda puesto y sale cuando entra otro.
+- [ ] Revisión del Product Owner de buscar y ordenar.
 
 ## Servidor para tablets (rama `servidor`)
 Tablets y Arena simuladas, en el mismo computador. 89 pruebas propias en `tests/Pruebas/PruebasServidor.cs`.

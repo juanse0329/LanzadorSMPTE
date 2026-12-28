@@ -73,6 +73,7 @@ Una acción ya cargada se puede abrir, cambiar y guardar en su mismo lugar, sin 
 - Si otro video ya ocupó la capa, u otra acción cambió el control, no se toca.
 - Piano: se presiona y se suelta con `connect` en `true` y `false`. El modo se lee del video o, si no tiene propio, de la composición. Si al soltarlo sigue activo, se limpia su capa.
 - Arena no hace caso a un video en piano que quedó presionado, aunque otro haya ocupado su capa. Por eso CueLine lo suelta antes de poner otro en la misma capa, y si no sabe cómo quedó, lo suelta antes de presionarlo. Después confirma que quedó activo: si no, insiste una vez y lo anota (0.7.10).
+- Un video en piano con «Hasta que otra la cambie» también queda presionado. Al volver la señal a mitad de canción no se presiona de nuevo (0.7.11).
 - Un video en piano marcado «Hasta el final de la canción» queda presionado hasta ese momento.
 - Si Arena no responde al soltar, se avisa y se reintenta cuando responda.
 - No aplica a columnas, grupos ni otras acciones.
