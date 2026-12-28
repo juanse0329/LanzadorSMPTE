@@ -169,7 +169,8 @@ class Recorrido {
         tocar(encima("Durante unos segundos")); texto("Segundos"); texto("Vuelve en (segundos)"); Thread.sleep(500); foto("41-segundos")
         tocar(texto("Guardar cambio")); hallar(By.textContains("por 6 s"), "acción con su tiempo")
         // duplicar dos y pasarlas a otro video
-        tocar(texto("Duplicar…")); d.findObjects(By.descStartsWith("Marcar ")).also { check(it.size == 2) { "${it.size}" } }.map { it.visibleCenter }.forEach { d.click(it.x, it.y); Thread.sleep(400) }
+        tocar(texto("Duplicar…")); check(esperar(12000) { d.findObjects(By.descStartsWith("Marcar Video")).size == 2 }) { "No dejó elegir las dos" }
+        d.findObjects(By.descStartsWith("Marcar Video")).map { it.visibleCenter }.forEach { d.click(it.x, it.y); Thread.sleep(400) }
         foto("42-elegir"); tocar(texto("Duplicar 2")); texto("Duplicar 2 acciones"); tocar(encima("Partículas")); Thread.sleep(400); foto("43-duplicar"); tocar(texto("Duplicar aquí"))
         empieza("Editar Video «Partículas»: Transform"); foto("44-duplicadas")
         tocar(nombre("Deshacer en este cue")); seFue(By.descStartsWith("Editar Video «Partículas»"), "No deshizo en el cue")
