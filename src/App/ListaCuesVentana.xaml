@@ -1,0 +1,10 @@
+<local:Hoja x:Class="LanzadorSmpte.ListaCuesVentana" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LanzadorSmpte">
+  <StackPanel>
+    <TextBlock x:Name="Titulo" Style="{StaticResource TituloVentana}" TextTrimming="CharacterEllipsis"/>
+    <TextBlock x:Name="Aviso" FontSize="15" Foreground="{StaticResource Aviso}" Margin="0,4,0,0"/>
+    <TextBlock x:Name="Ayuda" Foreground="{StaticResource Suave}" Margin="0,2,0,0"/>
+    <ScrollViewer x:Name="Rodillo" local:Deslizador.Suave="True" local:Deslizador.Borde="12"><ItemsControl x:Name="Cues" Margin="0,12,10,12" Focusable="False" ItemTemplate="{StaticResource RenglonVivo}"/></ScrollViewer>
+    <Button Content="Cerrar" Click="AlCancelar" HorizontalAlignment="Stretch" Padding="14,11"/>
+  </StackPanel>
+</local:Hoja>

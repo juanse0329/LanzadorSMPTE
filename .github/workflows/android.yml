@@ -1,0 +1,76 @@
+name: Android
+on:
+  push:
+    branches: [android-tablet]
+    paths: ["android/**", ".github/workflows/android.yml"]
+permissions:
+  contents: read
+jobs:
+  tablet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: "8.11.1", cache-read-only: false }
+      # la misma firma de pruebas en cada compilación, para instalar una versión encima de otra
+      - uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: firma-demo-1 }
+      - name: Probar el núcleo y crear la app
+        run: |
+          mkdir -p ~/.android
+          [ -f ~/.android/debug.keystore ] || keytool -genkeypair -keystore ~/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+          for i in 1 2 3; do gradle -p android --console=plain :nucleo:test :app:assembleRelease :app:assembleDebug :app:assembleDebugAndroidTest && break; [ $i = 3 ] && exit 1; sleep 40; done
+          cp android/app/build/outputs/apk/release/app-release.apk CueLine-tablet-demo.apk; ls -la *.apk
+      - name: Preparar lo que se publica
+        run: |
+          h=$("$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs CueLine-tablet-demo.apk | sed -n 's/.*certificate SHA-256 digest: //p' | head -1)
+          echo "Firma: $h"; [ -n "$h" ]
+          v=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' android/app/build.gradle.kts)
+          mkdir publicar; cp CueLine-tablet-demo.apk publicar/
+          jq -n --arg v "$v" --argjson c "$GITHUB_RUN_NUMBER" --argjson b "$(stat -c %s CueLine-tablet-demo.apk)" --arg h "$(sha256sum CueLine-tablet-demo.apk | cut -d' ' -f1)" --arg f "$h" '{version:$v,codigo:$c,bytes:$b,sha256:$h,firma:$f}' | tee publicar/tablet.json
+      - uses: actions/upload-artifact@v4
+        with: { name: CueLine-tablet-demo, path: publicar }
+      - name: Permitir el emulador rápido
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - name: Recorrer la app en un emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          disable-animations: false
+          script: bash android/recorrer.sh
+      - name: Fotos y app en el registro
+        if: always()
+        run: |
+          # datos ficticios: se pueden revisar sin descargar nada
+          for f in fotos/*.jpg CueLine-tablet-demo.apk; do [ -f "$f" ] && base64 -w 6000 "$f" | sed "s#^#IMG|$(basename "$f")|#"; done; true
+  publicar:
+    # Solo si pasó todo y la versión cambió. Va como versión previa: el programa de Windows no la ve.
+    needs: tablet
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: CueLine-tablet-demo, path: publicar }
+      - run: |
+          v=$(jq -r .version publicar/tablet.json)
+          curl -sfL "https://github.com/$GH_REPO/releases/download/tablet/tablet.json" -o antes.json || echo '{}' > antes.json
+          if [ "$(jq -r .version antes.json)" = "$v" ]; then echo "$v ya está publicada"; exit 0; fi
+          # con otra firma, las tablets que ya la tienen no podrían actualizar: es mejor parar aquí
+          f=$(jq -r '.firma // empty' antes.json)
+          if [ -n "$f" ] && [ "$f" != "$(jq -r .firma publicar/tablet.json)" ]; then echo "La firma cambió: no se publica"; exit 1; fi
+          nota="App de prueba para tablet Android, $v. Descarga el archivo .apk. Desde la 0.4 se actualiza desde la misma app."
+          gh release view tablet >/dev/null 2>&1 || gh release create tablet --prerelease --target "$GITHUB_SHA" --title "CueLine para tablet, $v" --notes "$nota"
+          gh release upload tablet publicar/CueLine-tablet-demo.apk --clobber
+          gh release upload tablet publicar/tablet.json --clobber
+          gh release edit tablet --prerelease --title "CueLine para tablet, $v" --notes "$nota"

@@ -32,3 +32,48 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D027 | Animación de entrada a 1,5x. La app ya trabaja debajo; se cierra con clic, tecla, al terminar o si llega SMPTE | APPROVED |
 | D028 | La entrada se guarda como imágenes, no como video: Windows mostraba gris el fondo negro. Fondo #000000; el brillo queda pegado a las líneas y se conservan las chispas | APPROVED |
 | D029 | Al abrir, la app corrige el nombre y el ícono de sus propios accesos directos. No toca los de otros programas | APPROVED |
+| D030 | La 1.0 es la versión que pase todas las pruebas, sin funciones nuevas. Lo nuevo va a la 1.1 | APPROVED |
+| D031 | Control completo desde una tablet Android por la red local, después de una 1.0 estable | APPROVED |
+| D032 | Adelantar la app de tablet en la rama `android-tablet`, solo en modo demo: sin servidor, sin red y sin cambiar el programa de Windows. Se une después de la 1.0, junto con el servidor. Precisa D031 | APPROVED |
+| D033 | Línea gráfica de la tablet: distribución y colores de la propuesta A, efecto de vidrio y esquinas poco redondeadas | APPROVED |
+| D034 | Pantalla completa «En vivo»: hora SMPTE, cue actual y siguiente, línea de tiempo con los cues, y bloqueo. Sin tarjeta ni simulador | APPROVED |
+| D035 | En «En vivo», lanzar un cue a mano exige mantener presionado, para evitar toques accidentales | APPROVED |
+| D036 | Tablet 0.2: las ventanas salen del botón tocado y quedan cerca de él; el editor de cues queda grande y centrado. Las pestañas deslizan su recuadro | APPROVED |
+| D037 | Tablet 0.2, «En vivo»: al deslizar se encogen reloj y línea y aparece la lista de cues. Sin nada sonando se puede tocar una canción, ver sus cues y lanzarlos sosteniendo; si llega SMPTE, pasa a la que suena | APPROVED |
+| D038 | Tablet 0.2: el registro se guarda completo por día y se puede exportar | APPROVED |
+| D039 | Tablet 0.2: la entrada conserva su animación sobre el degradado de la app, no sobre negro | APPROVED |
+| D040 | Tablet 0.2: el color de cada canción es una luz difusa en su borde izquierdo; las listas se desvanecen arriba y abajo al deslizar | APPROVED |
+| D041 | Tablet 0.3: el botón del servidor lleva su nombre y permite cambiarlo. Demo aparece como un servidor más, también en la versión final | APPROVED |
+| D042 | Tablet 0.3, «En vivo»: los cues de una canción que no suena se ven en una ventana con scroll. Reemplaza la vista completa de D037 | APPROVED |
+| D043 | Tablet 0.3: las listas se desvanecen solo en el espacio libre que las rodea, nunca dentro de su zona. Precisa D040 | APPROVED |
+| D044 | Tablet 0.3: modo grabación, desde las opciones de cada canción. Marca cues con un botón mientras corre el reloj | APPROVED |
+| D045 | Un cue grabado queda sin acciones, «por completar», y no lanza ni cuenta para el show hasta tenerlas. El programa del PC hoy exige al menos una acción: hay que admitirlo al hacer el servidor | APPROVED |
+| D046 | Tablet 0.3: al cortar el simulador se vuelve sola a la tarjeta que estaba en uso. En el PC hoy hay que elegirla de nuevo a mano | APPROVED |
+| D047 | Lo probado en la tablet, funciones y línea gráfica (D033 a D046), se llevará también a la versión de PC. El orden cambió con D048 | APPROVED |
+| D048 | La renovación del PC empieza antes de la 1.0, porque la prueba con SoundGrid se demora. Va en la rama `renovacion-pc`, en una sola entrega. La 0.6.1 queda congelada en `main` para esa prueba | APPROVED |
+| D049 | La versión de prueba es «CueLine Beta»: se instala aparte, empieza con una copia del show, no se actualiza sola y no abre si la publicada está abierta. No cambian el motor, la lectura del SMPTE ni la tarjeta | IN_PROGRESS |
+| D050 | Los vidrios reflejan una copia pequeña y ya difuminada del fondo, y las ventanas una foto tomada una sola vez: nada trabaja en cada cuadro. Se pueden apagar en App, porque Arena usa la misma tarjeta de video | IN_PROGRESS |
+| D051 | El simulador se puede usar con una tarjeta elegida: la reemplaza mientras suena y al cortarlo vuelve. Si está llegando SMPTE, pregunta antes | IN_PROGRESS |
+| D052 | Ajustes de la línea gráfica (2026-12-25): la cuenta regresiva lleva el color de la canción, aclarado, y queda blanca si la canción es roja, naranja o amarilla; barra sólida del color junto al nombre y luz más ancha; etiqueta verde «Sonando»; «+ Canción» y «Usar esta entrada» en vidrio. El verde lleno queda para lo activo. Precisa D033 y D040 | APPROVED |
+| D053 | La app de tablet y la beta del PC buscan versiones nuevas solas, al abrir y cada seis horas, y con el botón «Buscar actualizaciones». Avisan, pero nunca descargan ni instalan sin que se lo pidan. Las versiones de prueba se publican como previas (`tablet` y `beta`), aparte de la publicada. Cambia D049: la beta ya se actualiza | APPROVED |
+| D054 | «En vivo» se abre en la ventana como esté. Pantalla completa solo con su botón, o con F11 estando en «En vivo» | APPROVED |
+| D055 | El reloj muestra un cuadro más que el último leído, que es el que ya suena. Los lanzamientos siguen usando la hora leída | APPROVED |
+| D056 | Cada salto pequeño dice su causa: el audio llegó tarde, se perdió dentro de CueLine o ya venía cortado. El arranque de una canción no cuenta como salto. Cambia D049: la beta ya toca el motor | APPROVED |
+| D057 | Con una tarjeta ASIO se abre solo el canal del SMPTE y ninguna salida. El modo anterior, con todos los canales, queda en Entrada para comparar | APPROVED |
+| D058 | La tarjeta ASIO se lee en un programa aparte, para que las pausas de memoria de CueLine no le hagan perder audio. Es el mismo ejecutable con `--lector`; si se cae, CueLine lo abre de nuevo, y si se cae CueLine, se cierra solo | APPROVED |
+| D059 | La salida de audio existe solo para el simulador: se abre al reproducir y se cierra al cortar. En show, CueLine solo recibe SMPTE por la tarjeta y le habla a Arena por su API; Arena recibe el SMPTE directo de SoundGrid | APPROVED |
+| D060 | Un cuadro de SMPTE que no tenga 80 bits justos se descarta: es la unión de dos pedazos | APPROVED |
+| D061 | Cada salto pequeño se investiga un segundo después: el registro dice si la tarjeta no entregó audio, si se perdió en CueLine o si ya venía dañado, y guarda medio segundo de audio. Reemplaza la causa inmediata de D056 | APPROVED |
+| D062 | El registro dice qué pasó con cada video al terminar su canción: cerrado, ya no estaba activo, no está en Arena o su cue no pide cerrarlo | APPROVED |
+| D063 | Cada acción de video o control dice cuánto queda activa: hasta que otra la cambie, durante unos segundos o hasta el final de la canción. Al cumplirse, el video en piano se suelta, el normal se quita y el control vuelve al valor que tenía, de golpe o en unos segundos. Los segundos los cuenta el SMPTE; a mano, el computador | APPROVED |
+| D064 | Lo que ya está activo por un tiempo se suelta también en BLOQUEADO. Los cues existentes quedan igual | APPROVED |
+| D065 | No se avisa de canciones sin cue al pasar a AUTOMÁTICO | APPROVED |
+| D066 | Ctrl+Z y Ctrl+Y deshacen y rehacen los últimos 100 cambios de canciones y cues, y las acciones dentro del editor. Solo editan: nunca lanzan. Se olvidan al cambiar de escena o cerrar | APPROVED |
+| D067 | Se puede salir de la grabación descartando: la canción queda como al entrar. Con Esc, si hubo cambios, pregunta. Los cues se corren arrastrándolos en la línea | APPROVED |
+| D068 | Un cue se copia a una o varias canciones y queda activo. Las acciones se duplican por grupo y se pasan a otro video de una vez; si le falta ese control, avisa y no duplica | APPROVED |
+| D069 | El modo anterior de la tarjeta sale de la app. Queda solo para las pruebas automáticas. Cambia D057 | APPROVED |
+| D070 | Un video en piano con «Hasta que otra la cambie» queda presionado hasta que CueLine lance otro en su capa. Si no llega, se suelta al salir de la canción o a los 5 segundos de detenerse el SMPTE. Cambia D064 para esos cues | APPROVED |
+| D071 | Las 2 horas seguidas de SMPTE por SoundGrid dejan de ser requisito de la 1.0: los shows van por canciones de menos de 6 minutos, con pausas. Queda anotado como no probado | APPROVED |
+| D072 | La lista de canciones se busca escribiendo, sin abrir nada, y la ventana de copiar un cue trae buscador. La lista se ordena por hora SMPTE (por defecto), nombre o duración. En vivo y la vista acoplada siguen por hora | APPROVED |
+| D073 | La 0.7.11 fue aprobada y es la base de la 1.0, sin funciones nuevas. El servidor, sus opciones en la pestaña App y la conexión de la tablet van en la 1.1 | APPROVED |
+| D074 | La primera vez, la 1.0 trae las escenas y ajustes de CueLine Beta y guarda una copia de lo que había. La beta no se toca. Las dos no pueden estar abiertas a la vez | APPROVED |

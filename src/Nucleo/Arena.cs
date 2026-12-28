@@ -7,13 +7,23 @@ namespace LanzadorSmpte.Nucleo;
 public sealed record Elemento(string Kind, long? Id, string Name, string Parent, string Donde, bool Activo, string Ruta, long? Capa = null)
 {
     public string Visible { get; init; } = Name;
+    /// <summary>Cómo responde el video al clic: "Piano", "Normal"… Otro valor significa que usa el de la composición.</summary>
+    public string Disparo { get; init; } = "";
 }
 public sealed record Composicion(Elemento[] Elementos, string? Deck, DateTime Leida)
 {
+    /// <summary>Modo de disparo general, el de los videos que no tienen uno propio.</summary>
+    public (long? Id, string Valor) Disparo { get; init; }
     /// <summary>Controles de capas, grupos y composición, por tipo e identificador. Los de cada video se piden aparte.</summary>
     public Dictionary<(string Kind, long? Id), List<Parametro>> Controles { get; init; } = [];
 }
-public sealed record Resultado(Destino Destino, bool Bien, string Texto);
+public sealed record Resultado(Destino Destino, bool Bien, string Texto)
+{
+    /// <summary>Quedó presionado: hay que soltarlo.</summary>
+    public bool Piano { get; init; }
+    /// <summary>Arena no alcanzó a confirmar: pudo haber quedado activo.</summary>
+    public bool Dudoso { get; init; }
+}
 
 /// <summary>
 /// Conexión con Resolume Arena 7.8 o superior. Arena avisa los cambios por WebSocket; la composición
@@ -21,6 +31,7 @@ public sealed record Resultado(Destino Destino, bool Bien, string Texto);
 /// </summary>
 public sealed class Arena : IDisposable
 {
+    public const string SinRespuesta = "Arena no respondió al buscarlo";
     private readonly HttpClient _http = new(new SocketsHttpHandler { UseProxy = false, ConnectTimeout = TimeSpan.FromSeconds(2) })
         { Timeout = Timeout.InfiniteTimeSpan };
     private readonly SemaphoreSlim _turno = new(1, 1);
@@ -154,7 +165,7 @@ public sealed class Arena : IDisposable
         {
             string nombre = Valor(o, "name");
             if (IdDe(o) is not { } id || nombre == "" || (kind == "clip" && Valor(o, "connected") == "Empty")) return;
-            salida.Add(new(kind, id, nombre, padre, donde, EstaActivo(o), RutaDe(kind, id), capaId));
+            salida.Add(new(kind, id, nombre, padre, donde, EstaActivo(o), RutaDe(kind, id), capaId) { Disparo = Valor(o, "triggerstyle") });
         }
         void PonerFijo(string kind, JsonElement o, string crudo, string visible, string donde)
         {
@@ -199,7 +210,9 @@ public sealed class Arena : IDisposable
         for (int i = 0; i < salida.Count; i++)
             if (salida[i].Kind is "column" or "group" && salida[i].Name.Contains('#') && salida[i].Donde.LastIndexOf(' ') is var k)
                 salida[i] = salida[i] with { Visible = salida[i].Name.Replace("#", salida[i].Donde[(k + 1)..]) };
-        return new([.. salida], deck, DateTime.UtcNow) { Controles = controles };
+        string general = comp.TryGetProperty("cliptriggerstyle", out _) ? "cliptriggerstyle" : "triggerstyle";
+        long? idGeneral = comp.TryGetProperty(general, out var g0) && g0.ValueKind == JsonValueKind.Object ? IdDe(g0) : null;
+        return new([.. salida], deck, DateTime.UtcNow) { Controles = controles, Disparo = (idGeneral, Valor(comp, general)) };
     }
 
     /// <summary>
@@ -234,13 +247,13 @@ public sealed class Arena : IDisposable
         return d.Id == id && d.Capa == e.Capa && d.Otros is { } o && o.SequenceEqual(otros) ? d : d with { Id = id, Capa = e.Capa, Otros = otros };
     }
 
-    private async Task<(int Codigo, string? Nombre, bool Activo)> Consultar(string ruta)
+    private async Task<(int Codigo, string? Nombre, bool Activo, string Disparo)> Consultar(string ruta)
     {
         using var plazo = new CancellationTokenSource(1500);
         using var r = await _http.GetAsync(Url(ruta), plazo.Token);
-        if (!r.IsSuccessStatusCode) return ((int)r.StatusCode, null, false);
+        if (!r.IsSuccessStatusCode) return ((int)r.StatusCode, null, false, "");
         using var doc = JsonDocument.Parse(await r.Content.ReadAsByteArrayAsync(plazo.Token));
-        return (200, Valor(doc.RootElement, "name"), EstaActivo(doc.RootElement));
+        return (200, Valor(doc.RootElement, "name"), EstaActivo(doc.RootElement), Valor(doc.RootElement, "triggerstyle"));
     }
 
     /// <summary>Confirma con Arena que el elemento sigue siendo el que creemos, donde quiera que esté.</summary>
@@ -251,10 +264,10 @@ public sealed class Arena : IDisposable
         if (e is not null && d.Kind is not ("clip" or "column" or "group")) return (e, null);     // estos vienen en los avisos de Arena
         if (e?.Id is not null)
         {
-            var (codigo, nombre, activo) = await Consultar(e.Ruta);
-            if (codigo == 200 && nombre == d.Name) return (e with { Activo = activo }, null);
+            var (codigo, nombre, activo, disparo) = await Consultar(e.Ruta);
+            if (codigo == 200 && nombre == d.Name) return (e with { Activo = activo, Disparo = disparo }, null);
         }
-        if (!await Actualizar()) return (null, "Arena no respondió al buscarlo");
+        if (!await Actualizar()) return (null, SinRespuesta);
         return Buscar(_comp, d);
     }
 
@@ -322,37 +335,114 @@ public sealed class Arena : IDisposable
         finally { _envio.Release(); }
     }
 
-    /// <summary>Lanza en orden videos y columnas.</summary>
+    /// <summary>Un video en modo piano solo suena mientras está presionado. Si no tiene modo propio, manda el de la composición.</summary>
+    private async Task<bool> EsPiano(Elemento e)
+    {
+        static bool Piano(string s) => s.Contains("Piano", StringComparison.OrdinalIgnoreCase);
+        if (e.Kind != "clip") return false;
+        if (Piano(e.Disparo)) return true;
+        if (e.Disparo is "Normal" or "Toggle" || _comp?.Disparo is not { } general) return false;
+        if (general.Id is not { } id) return Piano(general.Valor);
+        try      // Arena no avisa cuando cambia: se lee el actual
+        {
+            using var plazo = new CancellationTokenSource(1500);
+            using var r = await _http.GetAsync(Url($"/parameter/by-id/{id}"), plazo.Token);
+            if (!r.IsSuccessStatusCode) return Piano(general.Valor);
+            using var doc = JsonDocument.Parse(await r.Content.ReadAsByteArrayAsync(plazo.Token));
+            return Piano(Valor(doc.RootElement, "value"));
+        }
+        catch (Exception x) when (x is HttpRequestException or OperationCanceledException or JsonException or IOException) { return Piano(general.Valor); }
+    }
+
+    /// <summary>Presiona o suelta un video, como el dedo en una tecla. Sin valor es un clic completo.</summary>
+    private Task<HttpResponseMessage> Tocar(string ruta, bool? presionar, CancellationToken c) =>
+        _http.PostAsync(Url(ruta + "/connect"), presionar is { } si ? new StringContent(si ? "true" : "false", System.Text.Encoding.UTF8, "application/json") : null, c);
+
+    // Para Arena, un video en piano sigue presionado hasta que lo suelten, aunque otro ya ocupe su capa. Y uno presionado no responde.
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<long, Elemento> _presionados = [];
+    /// <summary>Los que se sabe que quedaron sueltos. De los demás no hay certeza: pudieron quedar presionados antes.</summary>
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, bool> _sueltos = [];
+
+
+    /// <summary>Presiona un video en piano y devuelve la respuesta. Si pudo haber quedado presionado, primero lo suelta.</summary>
+    private async Task<HttpResponseMessage> Presionar(Elemento e, CancellationToken c)
+    {
+        if (!e.Activo && !_sueltos.ContainsKey(e.Ruta)) (await Tocar(e.Ruta, false, c)).Dispose();
+        _sueltos.TryRemove(e.Ruta, out _);
+        if (e.Capa is { } capa) _presionados[capa] = e;
+        return await Tocar(e.Ruta, true, c);
+    }
+
+    /// <summary>Suelta el que estaba presionado en esa capa, porque otro lo va a reemplazar. Se hace antes: al soltar uno en piano, Arena vacía la capa.</summary>
+    private async Task SoltarAnterior(Elemento nuevo, CancellationToken c)
+    {
+        if (nuevo.Capa is not { } capa || !_presionados.TryGetValue(capa, out var viejo) || viejo.Ruta == nuevo.Ruta) return;
+        _presionados.TryRemove(capa, out _);
+        try
+        {
+            // si ya no está activo, lo reemplazaron desde Arena: no se toca lo que haya ahora. Se soltará antes de volver a usarlo
+            if (!(await Consultar(viejo.Ruta)).Activo) return;
+            using var r = await Tocar(viejo.Ruta, false, c);
+            if (r.IsSuccessStatusCode) _sueltos[viejo.Ruta] = true;
+        }
+        catch (Exception x) when (x is HttpRequestException or JsonException or IOException) { }
+    }
+
+    /// <summary>Lo suelta y lo vuelve a presionar, con una pausa para que Arena lo note.</summary>
+    public async Task Insistir(Elemento e)
+    {
+        using var plazo = new CancellationTokenSource(2000);
+        (await Tocar(e.Ruta, false, plazo.Token)).Dispose();
+        await Task.Delay(50, plazo.Token);
+        (await Presionar(e with { Activo = true }, plazo.Token)).Dispose();
+    }
+
+    public async Task<string?> Soltar(Elemento e)
+    {
+        using var plazo = new CancellationTokenSource(2000);
+        using var r = await Tocar(e.Ruta, false, plazo.Token);
+        if (r.IsSuccessStatusCode)
+        {
+            _sueltos[e.Ruta] = true;
+            if (e.Capa is { } capa && _presionados.TryGetValue(capa, out var p) && p.Ruta == e.Ruta) _presionados.TryRemove(capa, out _);
+        }
+        return r.IsSuccessStatusCode ? null : $"Arena respondió {(int)r.StatusCode}";
+    }
+
+    /// <summary>Dice si ese mismo video sigue activo.</summary>
+    public async Task<bool> SigueActivo(Elemento e) => (await Consultar(e.Ruta)).Activo;
+
+    /// <summary>Lanza en orden videos y columnas. Los de modo piano quedan presionados: hay que soltarlos.</summary>
     public async Task<List<Resultado>> Lanzar(IReadOnlyList<Destino> destinos)
     {
         // Primero se verifica todo en paralelo y luego se lanza seguido, para que salgan juntos.
         var listos = (await Task.WhenAll(destinos.Select(async d =>
         {
-            try { var (e, falla) = await Verificar(d); return (D: d, E: e, Falla: falla); }
+            try { var (e, falla) = await Verificar(d); return (D: d, E: e, Falla: falla, Piano: e is not null && await EsPiano(e)); }
             catch (Exception e) when (e is HttpRequestException or OperationCanceledException or JsonException or IOException)
-            { return (D: d, E: null, Falla: "Arena no responde"); }
+            { return (D: d, E: null, Falla: "Arena no responde", Piano: false); }
         }))).ToList();
         var salida = new List<Resultado>();
         bool desplazado = false;      // una columna recién lanzada pudo cambiar lo que estaba activo
-        foreach (var (d, e, falla) in listos)
+        foreach (var (d, e, falla, piano) in listos)
         {
             string texto = falla ?? "";
-            bool bien = false;
-            if (e is { Activo: true, Kind: "clip" } && !desplazado) (bien, texto) = (true, "ya estaba activo");
+            bool bien = false, dudoso = false;
+            if (e is { Activo: true, Kind: "clip" } && !desplazado && !piano) (bien, texto) = (true, "ya estaba activo");
             else if (e is not null)
             {
                 try
                 {
                     using var plazo = new CancellationTokenSource(2000);
-                    // sin cuerpo = un clic completo (presionar y soltar)
-                    using var r = await _http.PostAsync(Url(e.Ruta + "/connect"), null, plazo.Token);
-                    (bien, texto) = r.IsSuccessStatusCode ? (true, "lanzado") : (false, $"Arena respondió {(int)r.StatusCode}");
+                    if (e.Kind == "clip") await SoltarAnterior(e, plazo.Token);
+                    using var r = piano ? await Presionar(e, plazo.Token) : await Tocar(e.Ruta, null, plazo.Token);
+                    (bien, texto) = r.IsSuccessStatusCode ? (true, piano ? "presionado" : "lanzado") : (false, $"Arena respondió {(int)r.StatusCode}");
                 }
                 catch (HttpRequestException) { texto = "Arena no responde"; }
-                catch (OperationCanceledException) { texto = "sin confirmación de Arena"; }
+                catch (OperationCanceledException) { (texto, dudoso) = ("sin confirmación de Arena", true); }
                 desplazado |= e.Kind != "clip";
             }
-            salida.Add(new(d, bien, texto));
+            salida.Add(new(d, bien, texto) { Piano = piano, Dudoso = dudoso });
         }
         return salida;
     }

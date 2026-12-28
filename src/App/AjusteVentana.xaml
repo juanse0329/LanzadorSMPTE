@@ -1,0 +1,23 @@
+<local:Hoja x:Class="LanzadorSmpte.AjusteVentana" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LanzadorSmpte">
+  <StackPanel>
+    <TextBlock Text="Ajustar cue" Style="{StaticResource TituloVentana}"/>
+    <TextBlock Text="Nombre" Style="{StaticResource Etiqueta}"/>
+    <TextBox x:Name="Nombre" AutomationProperties.Name="Nombre"/>
+    <TextBlock Text="Desde el inicio de la canción" Style="{StaticResource Etiqueta}"/>
+    <TextBox x:Name="Hora" Style="{StaticResource Hora}" AutomationProperties.Name="Desde el inicio de la canción"/>
+    <UniformGrid Rows="1" Margin="-3,8,-3,0">
+      <Button Content="−1 s" Tag="-1s" Click="AlMover" HorizontalAlignment="Stretch" Margin="3,0" Padding="2,10"/>
+      <Button Content="−1 cuadro" Tag="-1" Click="AlMover" HorizontalAlignment="Stretch" Margin="3,0" Padding="2,10"/>
+      <Button Content="+1 cuadro" Tag="1" Click="AlMover" HorizontalAlignment="Stretch" Margin="3,0" Padding="2,10"/>
+      <Button Content="+1 s" Tag="1s" Click="AlMover" HorizontalAlignment="Stretch" Margin="3,0" Padding="2,10"/>
+    </UniformGrid>
+    <TextBlock x:Name="Falla" Foreground="{StaticResource Falla}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+    <Button x:Name="BotonAcciones" Style="{StaticResource BotonMarcado}" Click="AlAcciones" HorizontalAlignment="Stretch" Margin="0,6,0,0" Padding="14,11"/>
+    <UniformGrid Rows="1" Margin="-4,10,-4,0">
+      <Button Content="Borrar" Style="{StaticResource BotonPeligro}" Click="AlBorrar" HorizontalAlignment="Stretch" Margin="4,0" Padding="6,11"/>
+      <Button Content="Cancelar" Click="AlCancelar" HorizontalAlignment="Stretch" Margin="4,0" Padding="6,11"/>
+      <Button Content="Guardar" Style="{StaticResource BotonLleno}" local:Ventanas.Principal="True" Click="AlGuardar" HorizontalAlignment="Stretch" Margin="4,0" Padding="6,11"/>
+    </UniformGrid>
+  </StackPanel>
+</local:Hoja>

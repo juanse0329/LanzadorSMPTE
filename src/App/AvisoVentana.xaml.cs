@@ -33,11 +33,11 @@ public partial class AvisoVentana : Window
     /// <summary>Devuelve la respuesta elegida, o nada si se cerró sin elegir.</summary>
     public static string? Preguntar(Window? dueno, string titulo, string texto, bool cuidado, params string[] respuestas)
     {
+        // dentro de la app sale del botón; fuera de ella, en una ventana aparte
+        if (dueno is MainWindow { IsVisible: true } app) return app.Ventanas.Preguntar(titulo, texto, cuidado, respuestas);
         var a = new AvisoVentana(titulo, texto, cuidado, respuestas);
         if (dueno is { IsVisible: true }) a.Owner = dueno; else a.WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        var principal = dueno as MainWindow;
-        principal?.Oscurecer(true);
-        try { a.ShowDialog(); } finally { principal?.Oscurecer(false); }
+        a.ShowDialog();
         return a._elegido;
     }
 

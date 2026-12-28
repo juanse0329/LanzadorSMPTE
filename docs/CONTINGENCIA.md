@@ -8,6 +8,7 @@
 | Un cue no sale | Lánzalo en Arena | CueLine dice «Falló» en rojo y el registro explica por qué |
 | Se lanza algo que no debía | Pulsa AUTOMÁTICO para dejarlo en BLOQUEADO. Corrige en Arena | No sale nada más solo. Al reactivarlo, sigue desde el próximo cue |
 | CueLine se cierra | Lanza a mano. Ábrela, revisa el reloj y pulsa AUTOMÁTICO | Los videos de Arena siguen. Abre en BLOQUEADO: si falta el cue actual, pulsa Lanzar en ese cue |
+| Un video en modo piano queda presionado | Limpia su capa en Arena | Solo puede pasar si CueLine se cerró de golpe. En los demás casos lo suelta sola |
 | Un control queda como lo dejó CueLine (opacidad, escala) | Corrígelo en Arena | Si CueLine se cerró de golpe, ya no recuerda el valor original |
 | Arena se cierra | Ábrela con la composición del show y revisa las salidas | CueLine se conecta sola. Pulsa Lanzar en el cue actual |
 | Arena abierta, pero «sin conexión» | Revisa el webserver en las preferencias de Arena. Mientras tanto, lanza a mano | Al activarlo, CueLine se conecta sola |

@@ -6,6 +6,8 @@
 | 2B. Acciones | Catálogo de acciones, efectos y Transform | Entrega 2A |
 | 3. Vista compacta | Ventana pequeña siempre visible y acople sobre Arena | Entrega 1, E4 |
 | 4. Listo para show | Instalador, prueba de resistencia y ensayo real | Entregas 1 a 3 |
+| 5. Control desde tablet (1.1) | App Android con todo el control de CueLine por la red local. Ver [requisitos](docs/REQUIREMENTS.md#control-desde-tablet-11) | 1.0 estable |
+| 6. Renovación del PC | Llevar al PC las funciones y la línea gráfica probadas en la tablet: En vivo, grabación, ventanas, exportar registro, vidrio y entrada. Hecha en la beta y aprobada: sale en la 1.0 | Aceptada el 2026-12-27 |
 
 ### Puertas, entrega 1
 | Puerta | Aplica | Responsable | Estado |

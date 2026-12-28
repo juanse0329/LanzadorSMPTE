@@ -1,0 +1,170 @@
+package cueline.tablet
+
+import android.content.Intent
+import android.graphics.Bitmap
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import androidx.test.uiautomator.By
+import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Configurator
+import androidx.test.uiautomator.UiDevice
+import androidx.test.uiautomator.UiObject2
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.regex.Pattern
+
+/** Abre la app de verdad en un emulador, la recorre como una persona y guarda fotos. */
+@RunWith(AndroidJUnit4::class)
+class Recorrido {
+    private val inst = InstrumentationRegistry.getInstrumentation()
+    private val d = UiDevice.getInstance(inst)
+    private val carpeta = File(inst.targetContext.getExternalFilesDir(null), "fotos").apply { mkdirs() }
+
+    private fun foto(n: String) = File(carpeta, "$n.jpg").outputStream().use { inst.uiAutomation.takeScreenshot().compress(Bitmap.CompressFormat.JPEG, 82, it) }
+    /** Busca leyendo la pantalla de nuevo cada vez: con el reloj corriendo, la copia de Android se queda vieja. */
+    private fun esperar(plazo: Long, listo: () -> Boolean): Boolean {
+        val fin = System.currentTimeMillis() + plazo
+        while (true) { inst.uiAutomation.clearCache(); if (listo()) return true; if (System.currentTimeMillis() > fin) return false; Thread.sleep(250) }
+    }
+    private fun hallar(s: BySelector, que: String): UiObject2 {
+        var o: UiObject2? = null
+        if (!esperar(30000) { o = d.findObject(s); o != null }) { foto("error"); throw AssertionError("No apareció: $que") }
+        return o!!
+    }
+    private fun seFue(s: BySelector, que: String) { if (!esperar(12000) { !d.hasObject(s) }) { foto("error"); throw AssertionError("Sigue: $que") } }
+    private fun texto(t: String) = hallar(By.text(t), t)
+    private fun nombre(t: String) = hallar(By.desc(t), t)
+    private fun tocar(o: UiObject2) { val c = o.visibleCenter; d.click(c.x, c.y); Thread.sleep(500) }
+    private fun falta(t: String) = seFue(By.text(t), t)
+
+    @Test fun recorrido() {
+        Configurator.getInstance().waitForIdleTimeout = 0
+        val ctx = inst.targetContext
+        ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        Thread.sleep(2600); foto("01-entrada"); Thread.sleep(900); foto("01b-entrada")
+        // las flechas mueven el cursor dentro del campo
+        nombre("Entrar a Demo"); Thread.sleep(3000); tocar(texto("Escribir la IP"))
+        val ip = hallar(By.desc("Dirección IP"), "campo IP").visibleBounds; d.click(ip.right - 20, ip.centerY()); Thread.sleep(800)
+        d.executeShellCommand("input text 25"); d.executeShellCommand("input keyevent 21"); d.executeShellCommand("input text 7"); Thread.sleep(800); foto("30-flechas")
+        hallar(By.text("192.168.1.275"), "IP escrita con flechas"); tocar(texto("Cancelar")); Thread.sleep(800)
+        tocar(nombre("Entrar a PC-VIDEO").also { Thread.sleep(6000) }); foto("02-pin")
+        tocar(hallar(By.desc("PIN"), "campo PIN")); d.executeShellCommand("input text 1234"); Thread.sleep(600)
+        tocar(texto("Entrar"))
+        texto("Bloqueado"); foto("03-panel")
+        // el botón lleva el nombre del servidor y permite cambiarlo; Demo es uno más y no pide PIN
+        tocar(texto("PC-VIDEO")); tocar(texto("Cambiar de servidor")); tocar(nombre("Entrar a Demo")); texto("Demo"); texto("Bloqueado")
+
+        // llega SMPTE de la consola con el automático encendido
+        tocar(texto("Bloqueado")); texto("Automático")
+        tocar(texto("Demo")); foto("04-demo"); tocar(texto("Que llegue SMPTE de la consola"))
+        hallar(By.textStartsWith("Sigue en"), "próximo cue"); Thread.sleep(7000); foto("05-sonando")
+
+        // cambiar de tarjeta con señal pide confirmar
+        tocar(hallar(By.desc(Pattern.compile("Tarjeta: .*")), "tarjeta")); tocar(texto("CABLE Output (demo)"))
+        texto("¿Cambiar de tarjeta?"); foto("06-confirmar"); tocar(texto("Cancelar"))
+
+        // el emulador es lento: se empieza la canción de nuevo para alcanzar a ver la línea de tiempo
+        tocar(texto("Demo")); tocar(texto("Cortar el SMPTE de la consola")); tocar(texto("Demo")); tocar(texto("Que llegue SMPTE de la consola"))
+        tocar(nombre("En vivo")); texto("Salir"); nombre("Cue Coro"); Thread.sleep(6000); foto("07-en-vivo")
+        tocar(nombre("Cue Coro")); foto("08-cue-en-vivo")
+        // un toque corto no lanza; mantenerlo sí
+        val lanzar = nombre("Mantén presionado para lanzar"); val punto = lanzar.visibleCenter
+        d.click(punto.x, punto.y); Thread.sleep(1200); nombre("Mantén presionado para lanzar")
+        d.swipe(punto.x, punto.y, punto.x, punto.y, 400)
+        seFue(By.desc("Mantén presionado para lanzar"), "No lanzó al mantenerlo")
+        // deslizar encoge la línea de tiempo y muestra los cues; al revés, vuelve
+        d.swipe(640, 640, 640, 250, 40); nombre("Mantener para lanzar Coro"); Thread.sleep(1500); foto("19-en-vivo-lista")
+        val uno = nombre("Mantener para lanzar Final").visibleCenter; d.swipe(uno.x, uno.y, uno.x, uno.y, 400); Thread.sleep(800)
+        tocar(texto("Ver línea")); nombre("Cue Coro"); Thread.sleep(800); foto("20-en-vivo-linea")
+        tocar(texto("Salir"))
+
+        tocar(texto("Demo")); tocar(texto("Perder la conexión 6 segundos"))
+        hallar(By.textStartsWith("Sin conexión con"), "aviso de conexión"); foto("09-sin-conexion")
+        seFue(By.textStartsWith("Sin conexión con"), "No reconectó")
+
+        // editar un cue
+        tocar(texto("Demo")); tocar(texto("Cortar el SMPTE de la consola"))
+        tocar(nombre("Más de Coro")); tocar(texto("Editar…"))
+        tocar(hallar(By.descStartsWith("Editar Video «Luces rojas»: Transform"), "acción")); Thread.sleep(600); foto("10-editar-cue")
+        tocar(texto("Guardar cue")); falta("Guardar cue")
+
+        tocar(texto("+ Canción")); foto("11-cancion"); tocar(texto("Cancelar"))
+        tocar(texto("Simulador")); Thread.sleep(400); foto("12-simulador")
+        tocar(texto("Arena")); foto("13-arena")
+        tocar(texto("Registro")); foto("14-registro"); texto("Canción demo 1, Coro (manual)"); texto("Canción demo 1, Final (manual)")
+        tocar(texto("Exportar registro")); texto("Guardar el de hoy"); foto("21-exportar")
+        tocar(texto("Compartir el de hoy")); Thread.sleep(3500); foto("22-compartir"); d.pressBack(); Thread.sleep(1200)
+        val hoy = File(inst.targetContext.filesDir, "registro").listFiles()!!.single().readText()
+        check("Canción demo 1, Coro (manual)" in hoy && "Modo demo" in hoy) { hoy }
+
+        // el rebote al final de la lista: la foto se toma con el dedo puesto
+        val dedo = Thread { d.swipe(400, 700, 400, 120, 160) }
+        d.swipe(400, 680, 400, 150, 15); d.swipe(400, 680, 400, 150, 15); Thread.sleep(600)
+        dedo.start(); Thread.sleep(900); foto("23-rebote"); dedo.join(); Thread.sleep(900); foto("24-despues-del-rebote")
+
+        // animaciones a cámara lenta, para verlas a medio camino
+        d.executeShellCommand("settings put global animator_duration_scale 8"); Thread.sleep(600)
+        val arena = texto("Arena").visibleCenter; d.click(arena.x, arena.y); Thread.sleep(500); foto("25-pestana-en-camino"); Thread.sleep(3000)
+        val demo = texto("Demo").visibleCenter; d.click(demo.x, demo.y); Thread.sleep(700); foto("26-ventana-saliendo")
+        d.executeShellCommand("settings put global animator_duration_scale 1"); Thread.sleep(4000); d.pressBack(); Thread.sleep(1500)
+        tocar(nombre("Escena Show demo")); foto("15-escenas"); tocar(texto("Cerrar"))
+
+        // entre canciones, y en una tablet pequeña
+        tocar(nombre("En vivo")); texto("Esperando SMPTE"); foto("16-en-vivo-sin-cancion")
+        tocar(nombre("Ver cues de Canción demo 2")); nombre("Mantener para lanzar Destello"); Thread.sleep(1200); foto("27-cues-en-ventana")
+        tocar(texto("Cerrar")); nombre("Ver cues de Canción demo 1"); tocar(texto("Salir"))
+
+        // modo grabación, con el simulador
+        tocar(nombre("Más de Canción demo 2")); tocar(texto("Grabar cues…")); texto("Esperando SMPTE"); foto("31-grabar")
+        tocar(texto("Reproducir con simulador")); texto("Cortar simulador"); Thread.sleep(3500)
+        tocar(nombre("Marcar cue")); nombre("Ajustar Cue 1"); Thread.sleep(2500); d.pressKeyCode(android.view.KeyEvent.KEYCODE_SPACE); nombre("Ajustar Cue 2")
+        Thread.sleep(2500); tocar(nombre("Marcar cue")); nombre("Ajustar Cue 3"); foto("32-grabando")
+        tocar(texto("Deshacer la última marca")); Thread.sleep(800); foto("32b-deshecho"); seFue(By.desc("Ajustar Cue 3"), "No deshizo")
+        tocar(texto("Cortar simulador")); tocar(nombre("Ajustar Cue 1")); tocar(texto("+1 cuadro")); Thread.sleep(600); foto("33-ajustar"); tocar(texto("Ponerle acciones…"))
+        texto("Editar cue"); Thread.sleep(900); foto("34-acciones"); tocar(texto("Cancelar")); Thread.sleep(600); tocar(texto("Listo"))
+        hallar(By.textContains("por completar"), "cues por completar"); Thread.sleep(500); foto("35-por-completar")
+        d.executeShellCommand("wm size 960x600"); Thread.sleep(2500)
+        tocar(texto("Demo")); tocar(texto("Que llegue SMPTE de la consola")); hallar(By.textStartsWith("Sigue en"), "próximo cue"); Thread.sleep(6000); foto("17-pequena")
+        tocar(nombre("En vivo")); Thread.sleep(3000); foto("18-pequena-en-vivo"); tocar(texto("Ver cues")); Thread.sleep(1500); foto("29-pequena-lista")
+        d.executeShellCommand("wm size 1280x800")
+    }
+
+    /** Una versión publicada de mentira, en una carpeta de la tablet: la encuentra sola, la descarga y se la entrega a Android. */
+    @Test fun actualizar() {
+        Configurator.getInstance().waitForIdleTimeout = 0
+        val ctx = inst.targetContext
+        val c = File(ctx.filesDir, "publicada").apply { mkdirs() }
+        val apk = File(ctx.packageCodePath).copyTo(File(c, "CueLine-tablet-demo.apk"), true)
+        fun publicar(huella: String) = File(c, "tablet.json").writeText("""{"version":"demo 9.9","codigo":999999,"bytes":${apk.length()},"sha256":"$huella"}""")
+        val huella = java.security.MessageDigest.getInstance("SHA-256").digest(apk.readBytes()).joinToString("") { "%02x".format(it) }
+        val antes = Actualizador.base
+        try {
+            Actualizador.base = "file://${c.path}"; publicar("0".repeat(64))
+            d.executeShellCommand("appops set ${ctx.packageName} REQUEST_INSTALL_PACKAGES allow")
+            ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+            texto("Hay una versión nueva: demo 9.9"); Thread.sleep(3500); foto("36-version-nueva")
+            // una descarga dañada no se instala
+            tocar(texto("Actualizar")); hallar(By.textStartsWith("No se pudo descargar"), "aviso de descarga dañada")
+            publicar(huella); tocar(texto("Buscar actualizaciones")); texto("Hay una versión nueva: demo 9.9"); tocar(texto("Actualizar"))
+            hallar(By.pkg(Pattern.compile(".*packageinstaller.*")), "instalador de Android"); Thread.sleep(1500); foto("37-instalador")
+            d.pressBack()
+        } finally { Actualizador.base = antes; c.deleteRecursively() }
+    }
+
+    /** La búsqueda de verdad, en GitHub. */
+    @Test fun buscarEnInternet() {
+        Configurator.getInstance().waitForIdleTimeout = 0
+        val ctx = inst.targetContext
+        ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        nombre("Entrar a Demo"); Thread.sleep(4500); tocar(texto("Buscar actualizaciones"))
+        hallar(By.text(Pattern.compile("Tienes la última versión|Todavía no hay versiones publicadas")), "respuesta de GitHub")
+    }
+
+    @Test fun importar() {
+        val o = Archivo.leer(inst.context.assets.open("demo.json").use { it.readBytes().decodeToString() })
+        check(o.canciones.size == 3 && o.escenas.map { it.nombre } == listOf("Otro show")) { "$o" }
+        val x = o.canciones[0].cues[1].targets[1]
+        check(x.accion == "poner" && x.numero == 1.5 && x.volver && x.control == "Transform, Scale" && o.canciones[1].duracion == null) { "$x" }
+    }
+}

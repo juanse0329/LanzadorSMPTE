@@ -7,7 +7,7 @@ public sealed class LectorLtc(double muestrasPorSegundo)
     private readonly double _sr = muestrasPorSegundo;
     private long _pos, _ultimoCruce, _ultimaSincronia = -1;
     private int _nivel, _bits;
-    private bool _medio;
+    private bool _medio, _enFase;   // en fase: ya se vio dónde empieza un cuadro y no ha habido cortes
     private float _pico, _dc;
     private ulong _bajo;      // bits 0-63 del cuadro
     private ushort _alto;     // bits 64-79
@@ -45,7 +45,7 @@ public sealed class LectorLtc(double muestrasPorSegundo)
     {
         long d = en - _ultimoCruce;
         _ultimoCruce = en;
-        if (d > _sr / 1400 || d < _sr / 8000) { _medio = false; _bits = 0; return; }
+        if (d > _sr / 1400 || d < _sr / 8000) { _medio = _enFase = false; _bits = 0; return; }
         bool uno;
         if (d > _sr / 3000) { _medio = false; uno = false; }
         else if (_medio) { _medio = false; uno = true; }
@@ -53,8 +53,12 @@ public sealed class LectorLtc(double muestrasPorSegundo)
 
         _bajo = (_bajo >> 1) | ((ulong)(_alto & 1) << 63);
         _alto = (ushort)((_alto >> 1) | (uno ? 0x8000 : 0));
-        if (++_bits < 80 || _alto != Sincronia) return;
-        _bits = 0;
+        _bits++;
+        if (_alto != Sincronia) return;
+        // Un cuadro tiene 80 bits justos. Con otra cantidad es la unión de dos pedazos, y su hora sería falsa.
+        bool entero = _enFase ? _bits == 80 : _bits >= 80;
+        (_bits, _enFase) = (0, true);
+        if (!entero) { _ultimaSincronia = en; return; }
         if (_ultimaSincronia >= 0)
         {
             double real = _sr / (en - _ultimaSincronia);

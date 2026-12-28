@@ -6,10 +6,12 @@ using Control = LanzadorSmpte.Nucleo.Control;
 
 namespace LanzadorSmpte;
 
-public partial class CueVentana : Window
+public partial class CueVentana : Hoja
 {
-    private sealed record Elegido(Destino D)
+    // clase y no registro: dos acciones iguales siguen siendo dos renglones distintos
+    private sealed class Elegido(Destino d)
     {
+        public Destino D { get; } = d;
         public override string ToString() => MainWindow.Frase(D, D.Name);
     }
     public sealed record Opcion(string Texto, string Ahora, Destino? Accion, Parametro? P)
@@ -27,8 +29,9 @@ public partial class CueVentana : Window
     private bool _cargando, _leyendo;
     private Quiere? _quiere;
     /// <summary>Lo que debe quedar elegido cuando lleguen los controles de otro elemento.</summary>
-    private sealed record Quiere(string? Ruta, string Control, string Accion, string? Cue, string Valor, string Tiempo, bool Volver);
+    private sealed record Quiere(string? Ruta, string Control, string Accion, string? Cue, string Valor, string Tiempo, int Queda, string Cuantos, string Regreso);
     private readonly ObservableCollection<Elegido> _elegidos;
+    private readonly List<Elegido[]> _deshacer = [], _rehacer = [];
 
     public CueVentana(Control control, string cancion, Cue? cue)
     {
@@ -36,8 +39,7 @@ public partial class CueVentana : Window
         _antes = cue ?? new Cue();
         _elegidos = [.. _antes.Targets.Select(t => new Elegido(t))];
         InitializeComponent();
-        Efectos.Barra(this);
-        Title = cue is null ? "Agregar cue" : "Editar cue";
+        Encabezado.Text = cue is null ? "Agregar cue" : "Editar cue";
         Nombre.Text = _antes.Nombre;
         var lista = _c.Show.Canciones.OrderBy(c => Tc.Parse(c.Inicio).Segundos(30)).ToArray();
         Canciones.ItemsSource = lista;
@@ -48,7 +50,6 @@ public partial class CueVentana : Window
         MostrarValor();
         Loaded += async (_, _) =>
         {
-            Nombre.Focus();
             if (await _c.Arena.Actualizar() && Elementos.SelectedItem is null && _editando is null) Filtrar();      // lista fresca, por si movieron algo
         };
     }
@@ -98,7 +99,7 @@ public partial class CueVentana : Window
         // al reemplazar un video, grupo o capa por otro se conserva lo que hacía
         if (_editando is null) _quiere = null;
         else if (!_leyendo && Controles.SelectedItem is Opcion o)
-            _quiere = new(o.P?.Ruta, o.Texto, o.Accion?.Accion ?? "poner", o.Accion?.Texto, o.P?.Tipo is "si" or "lista" ? Lista.SelectedItem as string ?? "" : Valor.Text, Tiempo.Text, Volver.IsChecked == true);
+            _quiere = new(o.P?.Ruta, o.Texto, o.Accion?.Accion ?? "poner", o.Accion?.Texto, o.P?.Tipo is "si" or "lista" ? Lista.SelectedItem as string ?? "" : Valor.Text, Tiempo.Text, Queda.SelectedIndex, Cuantos.Text, Regreso.Text);
         _ = Reemplazar();
     }
 
@@ -119,7 +120,7 @@ public partial class CueVentana : Window
         Controles.ScrollIntoView(o);
         if (p is not null) { Valor.Text = q.Valor; Lista.SelectedItem = q.Valor; }
         Tiempo.Text = q.Tiempo;
-        Volver.IsChecked = q.Volver;
+        (Queda.SelectedIndex, Cuantos.Text, Regreso.Text) = (q.Queda, q.Cuantos, q.Regreso);
         Falla.Text = "";
         return true;
     }
@@ -198,8 +199,9 @@ public partial class CueVentana : Window
         PanelTiempo.Visibility = V(p?.Tipo == "rango" || espera);
         TituloTiempo.Text = espera ? "Esperar (segundos)" : "En (segundos)";
         bool video = o?.Accion is { Accion: "lanzar", Kind: "clip" };
-        Volver.Visibility = V(p is not null || video);
-        TextoVolver.Text = video ? "Cerrar el video\nal terminar la canción" : "Volver al valor original\nal terminar la canción";
+        PanelQueda.Visibility = V(p is not null || video);
+        PanelQueda.Margin = new(0, p is null ? 0 : 10, 0, 0);
+        MostrarQueda();
         if (video) Indicacion.Visibility = Visibility.Collapsed;
         BotonAnadir.IsEnabled = BotonProbar.IsEnabled = o is not null;
         BotonProbar.Visibility = V(!espera);
@@ -210,23 +212,40 @@ public partial class CueVentana : Window
         Lista.SelectedItem = p.Mostrar(p.Numero, p.Texto);
     }
 
+    private void AlElegirQueda(object s, RoutedEventArgs e) => MostrarQueda();
+
+    /// <summary>Los segundos solo aparecen cuando hacen falta.</summary>
+    private void MostrarQueda()
+    {
+        if (PanelRegreso is null) return;
+        PanelCuantos.Visibility = Queda.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
+        // volver poco a poco solo tiene sentido en un control con recorrido, no en un sí o no
+        PanelRegreso.Visibility = Queda.SelectedIndex > 0 && (Controles?.SelectedItem as Opcion)?.P?.Tipo == "rango" ? Visibility.Visible : Visibility.Collapsed;
+    }
+
     private Destino Armar()
     {
         if (Controles.SelectedItem is not Opcion o || Elementos.SelectedItem is not Elemento x) throw new FormatException("Elige primero un control.");
-        double Seg(double min) => double.TryParse(Tiempo.Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v)
+        double Seg(double min, TextBox? de = null) => double.TryParse((de ?? Tiempo).Text.Trim().Replace(',', '.'), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v)
             && v >= min && v <= 600 ? v : throw new FormatException($"Escribe los segundos, entre {min:0.#} y 600.");
-        if (o.Accion is { } a) return a.Accion == "esperar" ? a with { Segundos = Seg(0.1) } : a is { Accion: "lanzar", Kind: "clip" } ? a with { Volver = Volver.IsChecked == true } : a;
+        Destino Durar(Destino d)
+        {
+            if (Queda.SelectedIndex == 1) d = d with { Activa = Seg(0.1, Cuantos) }; else if (Queda.SelectedIndex == 2) d = d with { Volver = true };
+            if (d.Termina && PanelRegreso.Visibility == Visibility.Visible) d = d with { Vuelve = Seg(0, Regreso) };
+            return d.Activa > 0 && d.Activa < d.Segundos ? throw new FormatException($"Tarda {d.Segundos:0.##} s en llegar al valor: debe quedar activa al menos ese tiempo.") : d;
+        }
+        if (o.Accion is { } a) return a.Accion == "esperar" ? a with { Segundos = Seg(0.1) } : a is { Accion: "lanzar", Kind: "clip" } ? Durar(a) : a;
         var p = o.P!;
         double? n = null;
         string? t = null;
         if (p.Tipo == "si") n = Lista.SelectedItem as string == "Sí" ? 1 : 0;
         else if (p.Tipo == "lista") t = Lista.SelectedItem as string ?? throw new FormatException("Elige un valor de la lista.");
         else (n, t) = p.Entender(Valor.Text);
-        return new Destino
+        return Durar(new Destino
         {
             Kind = x.Kind, Name = x.Name, Parent = x.Parent, Id = x.Id, Capa = x.Capa, Accion = "poner", Ruta = p.Ruta, Control = p.Grupo == "General" ? p.Nombre : $"{p.Grupo}, {p.Nombre}",
-            Numero = n, Texto = t, Muestra = p.Mostrar(n, t), Segundos = p.Tipo == "rango" ? Seg(0) : 0, Volver = Volver.IsChecked == true
-        };
+            Numero = n, Texto = t, Muestra = p.Mostrar(n, t), Segundos = p.Tipo == "rango" ? Seg(0) : 0
+        });
     }
 
     private void Hacer(Action<Destino> f)
@@ -244,8 +263,10 @@ public partial class CueVentana : Window
     private void Poner(Destino d)
     {
         var nuevo = new Elegido(d);
+        Recordar();
         if (_editando is { } x && Lugar(x) is >= 0 and var i) _elegidos[i] = nuevo; else _elegidos.Add(nuevo);
         Editando(null);
+        Elegidos.UnselectAll();
         Elegidos.SelectedItem = nuevo;
         Elegidos.ScrollIntoView(nuevo);
     }
@@ -263,7 +284,8 @@ public partial class CueVentana : Window
 
     private void AlEditar(object s, RoutedEventArgs e)
     {
-        if (Elegidos.SelectedItem is Elegido x) _ = Editar(x);
+        if (Elegidos.SelectedItems.Count > 1) Falla.Text = "Elige una sola acción para editarla.";
+        else if (Elegidos.SelectedItem is Elegido x) _ = Editar(x);
         else Falla.Text = "Elige primero una acción de la lista.";
     }
 
@@ -273,7 +295,8 @@ public partial class CueVentana : Window
         var d = x.D;
         Editando(x);
         bool lista = d.Texto is not null && d.Accion == "poner";
-        _quiere = new(d.Accion == "poner" ? d.Ruta : null, d.Control ?? "", d.Accion, d.Accion == "cue" ? d.Texto : null, lista ? d.Texto! : d.Muestra ?? "", d.Segundos.ToString("0.##"), d.Volver);
+        _quiere = new(d.Accion == "poner" ? d.Ruta : null, d.Control ?? "", d.Accion, d.Accion == "cue" ? d.Texto : null, lista ? d.Texto! : d.Muestra ?? "", d.Segundos.ToString("0.##"),
+            d.Activa > 0 ? 1 : d.Volver ? 2 : 0, d.Activa > 0 ? d.Activa.ToString("0.##") : "6", d.Vuelve.ToString("0.##"));
         _cargando = true;
         try
         {
@@ -293,15 +316,79 @@ public partial class CueVentana : Window
     }
 
     private void AlProbar(object s, RoutedEventArgs e) => Hacer(_c.Probar);
+    /// <summary>Lo elegido en la lista, en el orden del cue.</summary>
+    private List<int> Marcadas() => [.. Elegidos.SelectedItems.Cast<Elegido>().Select(_elegidos.IndexOf).Order()];
+
     private void Mover(int paso)
     {
-        int i = Elegidos.SelectedIndex;
-        if (i >= 0 && i + paso >= 0 && i + paso < _elegidos.Count) _elegidos.Move(i, i + paso);
+        var son = Marcadas();
+        if (son.Count == 0 || son[0] + paso < 0 || son[^1] + paso >= _elegidos.Count) return;
+        Recordar();
+        foreach (int i in paso < 0 ? son : son.AsEnumerable().Reverse()) _elegidos.Move(i, i + paso);
+        Marcar(son.Select(i => _elegidos[i + paso]));
     }
+
+    private void Marcar(IEnumerable<Elegido> cuales)
+    {
+        var lista = cuales.ToArray();
+        Elegidos.UnselectAll();
+        foreach (var x in lista) Elegidos.SelectedItems.Add(x);
+        if (lista.Length > 0) Elegidos.ScrollIntoView(lista[^1]);
+    }
+
     private void AlSubir(object s, RoutedEventArgs e) => Mover(-1);
     private void AlBajar(object s, RoutedEventArgs e) => Mover(1);
-    private void AlQuitar(object s, RoutedEventArgs e) { if (Elegidos.SelectedIndex is >= 0 and var i) { if (ReferenceEquals(_elegidos[i], _editando)) Editando(null); _elegidos.RemoveAt(i); } }
-    private void AlUsarHora(object s, RoutedEventArgs e) { if (_c.Monitor.Estado().Hora is { } h) Completa.Text = h.ToString(); }
+
+    private void AlQuitar(object s, RoutedEventArgs e)
+    {
+        var son = Marcadas();
+        if (son.Count == 0) return;
+        Recordar();
+        foreach (int i in son.AsEnumerable().Reverse()) { if (ReferenceEquals(_elegidos[i], _editando)) Editando(null); _elegidos.RemoveAt(i); }
+    }
+
+    /// <summary>Copia lo elegido debajo. Si todo es del mismo tipo, pregunta una sola vez dónde aplicar las copias.</summary>
+    private void AlDuplicar(object s, RoutedEventArgs e)
+    {
+        var son = Marcadas().Select(i => _elegidos[i]).ToList();
+        if (son.Count == 0) { Falla.Text = "Elige primero una o varias acciones de la lista."; return; }
+        Falla.Text = "";
+        void Copiar(List<Destino> copias)
+        {
+            var ultima = son.Select(_elegidos.IndexOf).Max();      // -1 si las quitaron mientras tanto
+            Recordar();
+            var nuevas = copias.ConvertAll(d => new Elegido(d));
+            for (int i = 0; i < nuevas.Count; i++) _elegidos.Insert(ultima < 0 ? _elegidos.Count : ultima + 1 + i, nuevas[i]);
+            Marcar(nuevas);
+        }
+        var acciones = son.ConvertAll(x => x.D);
+        if (acciones[0].Kind is "app" or "composition" || acciones.Exists(d => d.Kind != acciones[0].Kind)) Copiar(acciones);
+        else ((MainWindow)Window.GetWindow(this)).Ventanas.Abrir(new DuplicarVentana(_c, acciones, Copiar), 480);
+    }
+
+    // ---------- deshacer dentro del editor ----------
+    private void Recordar() { _deshacer.Add([.. _elegidos]); _rehacer.Clear(); }
+
+    private void Pasar(List<Elegido[]> de, List<Elegido[]> a)
+    {
+        if (de.Count == 0) return;
+        a.Add([.. _elegidos]);
+        var x = de[^1];
+        de.RemoveAt(de.Count - 1);
+        Editando(null);
+        Falla.Text = "";
+        _elegidos.Clear();
+        foreach (var k in x) _elegidos.Add(k);
+    }
+
+    public override bool Tecla(System.Windows.Input.KeyEventArgs e)
+    {
+        int que = Deshace(e);
+        if (que != 0) Pasar(que > 0 ? _deshacer : _rehacer, que > 0 ? _rehacer : _deshacer);
+        return que != 0;
+    }
+
+    private void AlUsarHora(object s, RoutedEventArgs e) { if (_c.Monitor.Estado().Reloj is { } h) Completa.Text = h.ToString(); }
 
     private void AlGuardar(object s, RoutedEventArgs e)
     {

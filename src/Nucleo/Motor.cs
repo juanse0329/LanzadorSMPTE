@@ -21,6 +21,8 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
     public Action<string, bool>? AlTerminar { get; set; }
     /// <summary>Avisa que el reloj se detuvo.</summary>
     public Action? AlDetenerse { get; set; }
+    /// <summary>Avisa de un salto y dice si fue pequeño: uno grande suele ser un cambio de canción.</summary>
+    public Action<Tc, bool>? AlSaltar { get; set; }
     public int Fps { get; set; } = 30;
     public bool Automatico { get; set; }
     public double Estable { get; set; } = 0.3;
@@ -112,12 +114,13 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
         anotar(Nivel.Aviso, "Se perdió la señal SMPTE. Los videos siguen como están.");
     }
 
-    private void Salto(Tc tc, double reloj)
+    private void Salto(Tc tc, double reloj, bool pequeno)
     {
         Saltos++;
         if (reloj - _ultimoAvisoSalto < 1) return;
         _ultimoAvisoSalto = reloj;
         anotar(Nivel.Aviso, $"El SMPTE saltó de {Hora} a {tc}");
+        AlSaltar?.Invoke(tc, pequeno);
     }
 
     public void Cuadro(Tc tc, double reloj, int fps)
@@ -129,11 +132,12 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
         if (_seguidos > 0 && paso > 0 && paso <= 4.5 / Fps)
         {
             _seguidos++;
-            if (paso > 1.5 / Fps && !(tc.F == 2 && tc.S == 0)) Salto(tc, reloj);   // 00:02 es normal en drop-frame
+            // 00:02 es normal en drop-frame. Antes de tener señal estable es el arranque de la canción, no un salto
+            if (paso > 1.5 / Fps && !(tc.F == 2 && tc.S == 0) && !SinSenal) Salto(tc, reloj, true);
         }
         else
         {
-            if (_seguidos > 0 && !SinSenal) Salto(tc, reloj);
+            if (_seguidos > 0 && !SinSenal) Salto(tc, reloj, paso is > 0 and < 1);
             _seguidos = 1;
         }
         (_previo, _previoReloj, Hora) = (t, reloj, tc);
@@ -167,8 +171,9 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
         if (regreso && !otra && !atras && Automatico)
         {
             // el reloj se había detenido y los controles volvieron a su original: se ponen como iban
-            var antes = tramo.Cues.Where(q => _hechos.Contains(q.Cue.Id) && toca?.Contains(q) != true && Hora_(tramo, q) <= t && q.Cue.Targets.Any(d => d.Accion != "lanzar" || d.Volver)).ToArray();
-            if (antes.Length > 0) lanzar(new(tramo.C.Nombre, Pasos(tramo, antes, t), "volvió la señal", true) { Cancion = tramo.C.Id, SoloControles = true });
+            // van todos los cues que ya pasaron: el que reemplazó a otro también cuenta para saber qué quedaba puesto
+            var antes = tramo.Cues.Where(q => _hechos.Contains(q.Cue.Id) && toca?.Contains(q) != true && Hora_(tramo, q) <= t).ToArray();
+            if (antes.Any(q => q.Cue.Targets.Any(d => d.Accion != "lanzar" || d.Termina))) lanzar(new(tramo.C.Nombre, Pasos(tramo, antes, t), "volvió la señal", true) { Cancion = tramo.C.Id, Hora = t, SoloControles = true });
         }
         if (toca is null && !(atras && !otra)) return;
         if (toca is not null || atras) (Vuelta, CueBloqueado) = (Vuelta + 1, !Automatico);
@@ -176,7 +181,7 @@ public sealed class Motor(Action<Lanzamiento> lanzar, Action<Nivel, string> anot
         string nombre = toca.Count == 0 ? tramo.C.Nombre : Nombre(tramo.C, toca[^1].Cue);
         if (Automatico)
             lanzar(new(nombre, Pasos(tramo, toca, t),
-                "automático", toca.Count > 1) { Cancion = tramo.C.Id, Atras = atras && !otra });
+                "automático", toca.Count > 1) { Cancion = tramo.C.Id, Hora = t, Atras = atras && !otra });
         else if (toca.Count > 0) anotar(Nivel.Aviso, $"BLOQUEADO: no se lanzó «{nombre}»");
     }
 

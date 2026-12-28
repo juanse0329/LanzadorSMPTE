@@ -8,7 +8,7 @@ namespace LanzadorSmpte.Pruebas;
 /// <summary>Imita la API de Arena que usa la app. No reemplaza las pruebas con Arena real.</summary>
 public sealed class ArenaFalso : IDisposable
 {
-    public sealed class Clip { public long Id; public string Nombre = ""; public bool Activo; public Dictionary<string, Par> Pars = []; }
+    public sealed class Clip { public long Id; public string Nombre = ""; public bool Activo, Presionado; public DateTime Suelto; public string Estilo = "Composition Determined"; public Dictionary<string, Par> Pars = []; }
     public sealed class Par { public long Id; public string Tipo = "ParamRange"; public object Valor = 1.0; public double Max = 1, Factor = 100; public string Sufijo = "%"; public string[]? Opciones; }
     private static long _siguiente = 900000;
     public static Par Rango(double v, double max = 1, double factor = 100, string sufijo = "%") => new() { Id = _siguiente++, Valor = v, Max = max, Factor = factor, Sufijo = sufijo };
@@ -20,7 +20,7 @@ public sealed class ArenaFalso : IDisposable
     };
     public readonly List<Clip> Elementos = [];      // capas y grupo, con sus controles
     public readonly List<double> Recorrido = [];     // valores recibidos por WebSocket
-    private Par? Buscar(long id) => Capas.SelectMany(x => x).Concat(Elementos).SelectMany(c => c.Pars.Values).FirstOrDefault(p => p.Id == id);
+    private Par? Buscar(long id) => Capas.SelectMany(x => x).Concat(Elementos).Append(Compo).SelectMany(c => c.Pars.Values).FirstOrDefault(p => p.Id == id);
     private static object Pj(Par p) => new { id = p.Id, valuetype = p.Tipo, value = p.Valor, min = 0.0, max = p.Max, options = p.Opciones, view = new { suffix = p.Sufijo, multiplier = p.Factor } };
     private static object? Video(Dictionary<string, Par> p) => p.Count == 0 ? null : new
     {
@@ -39,6 +39,12 @@ public sealed class ArenaFalso : IDisposable
     public readonly List<string> Ordenes = [];
     public int LecturasCompletas, Relleno, Demora;
     public bool ConWebSocket = true;
+    public bool Fallar;              // responde con error, como si se estuviera cerrando
+    /// <summary>Si se suelta y se presiona casi a la vez, no alcanza a notarlo.</summary>
+    public bool Lento;
+    public bool SoltarNoSirve;       // un piano que no obedece al soltarlo
+    /// <summary>Modo de disparo de la composición.</summary>
+    public readonly Clip Compo = new() { Id = -1, Pars = { ["disparo"] = new() { Id = 777, Tipo = "ParamChoice", Valor = "Normal", Opciones = ["Normal", "Piano", "Toggle"] } } };
 
     public ArenaFalso(int puerto)
     {
@@ -55,6 +61,7 @@ public sealed class ArenaFalso : IDisposable
     private object Json(Clip c) => new
     {
         id = c.Id, name = V(c.Nombre), connected = V(c.Nombre == "" ? "Empty" : c.Activo ? "Connected" : "Disconnected"),
+        triggerstyle = V(c.Estilo),
         relleno = Enumerable.Range(0, Relleno).Select(i => new { id = i, valuetype = "ParamRange", min = 0.0, max = 1.0, value = 0.5 }).ToArray(),
         video = Video(c.Pars)
     };
@@ -64,7 +71,7 @@ public sealed class ArenaFalso : IDisposable
         lock (Ordenes)
             return JsonSerializer.SerializeToUtf8Bytes(new
             {
-                name = V("Show"),
+                name = V("Show"), cliptriggerstyle = Pj(Compo.Pars["disparo"]),
                 decks = new[] { new { id = 1, name = V("Principal"), selected = V(true) }, new { id = 2, name = V("Deck #"), selected = V(false) } },
                 layers = Capas.Select((c, i) => new { id = i, name = V("Layer #"), video = Elementos.Find(e => e.Id == i) is { } el ? Video(el.Pars) : null, clips = c.Select(Json).ToArray() }).ToArray(),
                 columns = Columnas.Select(Json).ToArray(),
@@ -104,6 +111,7 @@ public sealed class ArenaFalso : IDisposable
                 }
                 return;
             }
+            if (Fallar) { c.Response.StatusCode = 503; c.Response.Close(); return; }
             if (Demora > 0) await Task.Delay(Demora);
             byte[] cuerpo = [];
             if (ruta == "/api/v1/composition") { Interlocked.Increment(ref LecturasCompletas); cuerpo = Composicion(); }
@@ -123,7 +131,11 @@ public sealed class ArenaFalso : IDisposable
             }
             else if (c.Request.HttpMethod == "POST" && (ruta.EndsWith("/clear") || ruta.EndsWith("/select") || ruta.EndsWith("disconnect-all")))
             {
-                lock (Ordenes) Ordenes.Add(ruta["/api/v1/composition/".Length..]);
+                lock (Ordenes)
+                {
+                    Ordenes.Add(ruta["/api/v1/composition/".Length..]);
+                    if (ruta.Contains("/layers/") && ruta.EndsWith("/clear")) foreach (var k in Capas[int.Parse(ruta.Split('/')[^2])]) k.Activo = false;
+                }
                 c.Response.StatusCode = 204;
             }
             else
@@ -135,7 +147,22 @@ public sealed class ArenaFalso : IDisposable
                 if (x is null) c.Response.StatusCode = 404;
                 else if (c.Request.HttpMethod == "POST")
                 {
-                    lock (Ordenes) { Ordenes.Add(x.Nombre + "@" + x.Id); x.Activo = true; }
+                    string orden = await new StreamReader(c.Request.InputStream).ReadToEndAsync();      // "" = clic, true = presionar, false = soltar
+                    lock (Ordenes)
+                    {
+                        bool piano = (x.Estilo == "Composition Determined" ? (string)Compo.Pars["disparo"].Valor : x.Estilo) == "Piano";
+                        Ordenes.Add((orden == "true" ? "+" : orden == "false" ? "-" : "") + x.Nombre + "@" + x.Id);
+                        // como el Arena real: uno que quedó presionado no vuelve a responder hasta que lo suelten
+                        bool toque = orden != "false" && !x.Presionado && !(Lento && DateTime.UtcNow - x.Suelto < TimeSpan.FromMilliseconds(20));
+                        if (toque)
+                        {
+                            foreach (var k in Capas.FirstOrDefault(q => q.Contains(x)) ?? []) k.Activo = false;
+                            x.Activo = !piano || orden == "true" || SoltarNoSirve;
+                        }
+                        if (orden == "false" && piano && !SoltarNoSirve) x.Activo = false;
+                        if (orden == "false" && x.Presionado) x.Suelto = DateTime.UtcNow;
+                        if (orden == "true" ? toque : true) x.Presionado = orden == "true";
+                    }
                     c.Response.StatusCode = 204;
                 }
                 else cuerpo = JsonSerializer.SerializeToUtf8Bytes(Json(x));

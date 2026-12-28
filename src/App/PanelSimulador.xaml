@@ -1,6 +1,6 @@
 <UserControl x:Class="LanzadorSmpte.PanelSimulador" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Foreground="{StaticResource Texto}">
-          <ScrollViewer VerticalScrollBarVisibility="Auto"><Border Style="{StaticResource Tarjeta}"><StackPanel>
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:LanzadorSmpte" Foreground="{StaticResource Texto}">
+          <ScrollViewer local:Deslizador.Suave="True"><local:Placa><StackPanel>
             <TextBlock x:Name="EstadoSalida" TextWrapping="Wrap"/>
             <TextBlock Text="Enviar el sonido a" Style="{StaticResource Etiqueta}"/>
             <ComboBox x:Name="Salidas" HorizontalAlignment="Stretch" AutomationProperties.Name="Tarjeta de salida"/>
@@ -22,5 +22,5 @@
             <TextBlock x:Name="FallaSimulador" Foreground="{StaticResource Falla}" TextWrapping="Wrap" Margin="0,8,0,0"/>
             <TextBlock Foreground="{StaticResource Aviso}" TextWrapping="Wrap" Margin="0,8,0,0"
                        Text="El SMPTE es un chillido fuerte. Verifica que ese canal no salga por los parlantes."/>
-          </StackPanel></Border></ScrollViewer>
+          </StackPanel></local:Placa></ScrollViewer>
 </UserControl>

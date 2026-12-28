@@ -2,7 +2,7 @@ using System.Windows;
 
 namespace LanzadorSmpte;
 
-public partial class NombreVentana : Window
+public partial class NombreVentana : Hoja
 {
     private readonly Action<string> _guardar;
 
@@ -10,10 +10,8 @@ public partial class NombreVentana : Window
     {
         _guardar = guardar;
         InitializeComponent();
-        Efectos.Barra(this);
-        Title = titulo;
+        Encabezado.Text = titulo;
         Nombre.Text = valor;
-        Loaded += (_, _) => { Nombre.Focus(); Nombre.SelectAll(); };
     }
 
     private void AlGuardar(object s, RoutedEventArgs e)
