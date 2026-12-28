@@ -7,6 +7,12 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.InputDevice
 import android.view.MotionEvent
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
@@ -52,11 +58,22 @@ class Recorrido {
         Thread.sleep(150); dedo(MotionEvent.ACTION_UP, false); Thread.sleep(3000)
     }
 
+    /** Instantes fijos de la entrada, para revisar el dibujo sin depender de la velocidad del emulador. */
+    @Test fun entrada() {
+        val e = Entrada()
+        for (t in listOf(.2, .45, .62, 1.12)) {
+            val b = Bitmap.createBitmap(1280, 800, Bitmap.Config.ARGB_8888); b.eraseColor(0xFF0B1611.toInt())
+            CanvasDrawScope().draw(Density(1f), LayoutDirection.Ltr, Canvas(b.asImageBitmap()), Size(1280f, 800f)) { with(e) { mostrar(t) } }
+            File(carpeta, "00-entrada-${(t * 100).toInt()}.jpg").outputStream().use { b.compress(Bitmap.CompressFormat.JPEG, 90, it) }
+            check(b.getPixel(640, 780) == 0xFF0B1611.toInt() && (0 until 1280 step 4).any { x -> (0 until 800 step 4).any { y -> b.getPixel(x, y) != 0xFF0B1611.toInt() } }) { "No dibujó en $t" }
+        }
+    }
+
     @Test fun recorrido() {
         Configurator.getInstance().waitForIdleTimeout = 0
         val ctx = inst.targetContext
         ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
-        Thread.sleep(2600); foto("01-entrada"); Thread.sleep(900); foto("01b-entrada")
+        Thread.sleep(1700); foto("01-entrada"); Thread.sleep(1800); foto("01b-entrada")
         // las flechas mueven el cursor dentro del campo
         nombre("Entrar a Demo"); Thread.sleep(3000); tocar(texto("Escribir la IP"))
         val ip = hallar(By.desc("Dirección IP"), "campo IP").visibleBounds; d.click(ip.right - 20, ip.centerY()); Thread.sleep(800)

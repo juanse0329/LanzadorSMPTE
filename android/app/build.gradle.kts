@@ -9,14 +9,11 @@ android {
         minSdk = 26
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "beta 0.7.1"
+        versionName = "beta 0.7.2"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildFeatures { compose = true; buildConfig = true }
-    // la animación de entrada es el mismo archivo del programa de Windows
-    sourceSets["main"].assets.srcDir("../../src/App/Recursos")
     sourceSets["androidTest"].assets.srcDir("../../tests")
-    androidResources { noCompress += "cuadros" }
     // La misma firma en cada compilación: con otra, Android no deja instalar una versión encima de la anterior.
     // Se nombra el archivo porque Android busca el suyo en otra carpeta y, si no está, crea una firma nueva.
     val firma = file(System.getProperty("user.home") + "/.android/debug.keystore")
