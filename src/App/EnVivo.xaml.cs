@@ -45,6 +45,7 @@ public partial class EnVivo : UserControl
         Hora.RenderTransform = new ScaleTransform();
         Cues.ItemsSource = _filas;
         AddHandler(BotonSostenido.SostenidoEvent, new RoutedEventHandler(_app.AlSostener));
+        AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((_, e) => _app.AlAlternarVivo(e)));
         Linea.Elegido += (q, r) => { if (_cancion is { } c) _app.VerCue(c, q, Linea.TransformToAncestor(_app.Lienzo).TransformBounds(r)); };
         _reloj.Tick += (_, _) => Pintar();
         IsVisibleChanged += (_, _) => { if (IsVisible) { _reloj.Start(); Pintar(); Focus(); } else _reloj.Stop(); };

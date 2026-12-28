@@ -5,14 +5,19 @@ namespace LanzadorSmpte;
 /// <summary>Los cues de una canción que no está sonando. Si empieza a sonar algo, se cierra sola: manda el show.</summary>
 public partial class ListaCuesVentana : Hoja
 {
-    public ListaCuesVentana(MainWindow app, Cancion c, IReadOnlyList<FilaCue> filas)
+    public ListaCuesVentana(MainWindow app, Cancion c, Func<FilaCue[]> leer)
     {
+        var filas = leer();
         InitializeComponent();
         Titulo.Text = c.Nombre;
         Aviso.Text = $"No está sonando. Empieza en {c.Inicio}";
-        Ayuda.Text = filas.Count == 0 ? "Esta canción no tiene cues." : "Mantén presionado Lanzar para hacerlo a mano";
+        Ayuda.Text = filas.Length == 0 ? "Esta canción no tiene cues." : "Mantén presionado Lanzar para hacerlo a mano";
         Rodillo.MaxHeight = Math.Max(160, app.ActualHeight * .58);
-        Cues.ItemsSource = filas.Select(f => new Fila(f.Cue.Id, f)).ToArray();
+        var lista = new System.Collections.ObjectModel.ObservableCollection<Fila>();
+        void Poner(FilaCue[] fs) => Fila.Igualar(lista, Array.ConvertAll(fs, f => (f.Cue.Id, (object)f, Array.Empty<(string, object)>())));
+        Poner(filas);
+        Cues.ItemsSource = lista;
+        AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new System.Windows.RoutedEventHandler((_, e) => { if (app.AlAlternarVivo(e)) Poner(leer()); }));
         AddHandler(BotonSostenido.SostenidoEvent, new System.Windows.RoutedEventHandler(app.AlSostener));
     }
 }

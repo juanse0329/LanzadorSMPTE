@@ -1,8 +1,8 @@
 # Estado: 2026-12-27
-- Fase: 1.0 en uso.
-- Publicada y probada por el Product Owner: 1.0.0 (2026-12-27).
+- Fase: 1.1 en uso.
+- Publicada: 1.1.0 (2026-12-27). El Product Owner probó la tablet por wifi: encontró el computador, lanzó y volvió sola.
 - La 1.0 salió de la beta 0.7.11 (D073).
-- Próxima acción: integrar la 1.0.1 y planear la 1.1.
+- Próxima acción: revisar la 1.1.1 y la tablet 0.7.1, y probar la LV1 con la tablet conectada.
 - En paralelo, rama `android-tablet`: app de tablet en modo demo. La 0.3 fue probada y aceptada por el Product Owner en su tablet (2026-12-25). La 0.4.1 trae los ajustes de línea gráfica (D052) y las actualizaciones desde la app (D053); pendiente su prueba en la tablet.
 - La rama `renovacion-pc` llegó hasta CueLine Beta 0.7.11 y es la base de la 1.0. Su historia está en [validación](docs/VALIDATION.md).
 - La 0.7.5 pasó su prueba con SoundGrid, LV1 y Arena reales: sin errores de red y con 30 lanzamientos correctos.
@@ -10,4 +10,3 @@
 - La 0.7.7 operó en AUTOMÁTICO un show real completo el 2026-12-27: 39 acciones enviadas sin error, aunque algunos clips en piano no respondieron. Corregido en la 0.7.10 y probado con Arena real. Ver [validación](docs/VALIDATION.md).
 - La 0.7.9 agrega deshacer, descartar y arrastrar en la grabación, copiar cues y duplicar acciones (D066 a D069). No cambia la lectura del SMPTE ni los lanzamientos: la prueba de 2 horas puede hacerse con la 0.7.7.
 - Saltos pequeños: el audio llega incompleto desde SoundGrid o su driver, no se pierde en CueLine. No han afectado lanzamientos.
-- 1.1: el servidor y sus opciones están en la rama `entrega-1.1`, que reemplaza a `servidor`; la tablet, en `android-tablet`. Hablan el mismo idioma, ver [protocolo](docs/PROTOCOLO.md). Falta probarlo por wifi con la tablet real.

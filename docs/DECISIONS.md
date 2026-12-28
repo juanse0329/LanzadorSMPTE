@@ -78,6 +78,7 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D073 | La 0.7.11 fue aprobada y es la base de la 1.0, sin funciones nuevas. El servidor, sus opciones en la pestaña App y la conexión de la tablet van en la 1.1 | APPROVED |
 | D074 | La primera vez, la 1.0 trae las escenas y ajustes de CueLine Beta y guarda una copia de lo que había. La beta no se toca. Las dos no pueden estar abiertas a la vez | APPROVED |
 | D075 | El cue que suena queda en la parte de arriba de las listas (vista acoplada, En vivo y panel), para ver los que siguen | APPROVED |
+| D076 | La entrada del PC se dibuja con trazos, no con imágenes: queda nítida a cualquier tamaño. Dura 1,8 s (antes 3,8) y las letras salen a los 0,36 s (antes 1,1). La tablet sigue con la anterior. Cambia D027 | APPROVED |
 | D080 | El servidor para tablets se empieza ya, en la rama `servidor`, sin esperar la 1.0 publicada. Cambia D032 en ese punto | APPROVED |
 | D081 | Arranca apagado y solo contesta: nunca manda nada a la red por su cuenta, para no molestar a SoundGrid. Se puede limitar a una sola red, como el wifi. Hasta 4 tablets | APPROVED |
 | D082 | Una orden de la tablet que mueve el show y llega más de 1,5 s tarde no se hace. Bloquear se acepta siempre | APPROVED |
@@ -86,3 +87,5 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D085 | Una tablet nueva solo entra mientras la persona pulsa «Agregar tablet»: el PIN aparece ahí, sirve una vez y vence a los 2 minutos. El nombre del computador se puede cambiar | APPROVED |
 | D086 | Cada tablet tiene permiso de control completo o de solo ver. Con solo ver no lanza, no edita y no bloquea; lo impide el computador | APPROVED |
 | D087 | Los editores del computador también preguntan si alguien cambió o borró lo mismo mientras estaba abierto. Completa D083 | APPROVED |
+| D088 | El nivel de entrada, al escuchar el simulador, sigue el volumen y el silencio de salida. La lectura del SMPTE interno no depende de ese volumen | APPROVED |
+| D089 | En vivo, cada cue tiene «Desactivar» o «Activar» al lado de «Lanzar», en el PC y en la tablet | APPROVED |

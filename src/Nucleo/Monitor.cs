@@ -141,6 +141,8 @@ public sealed class Monitor : IDisposable
     private volatile ColaAudio? _cola;
     private volatile bool _fin;
     private float _nivel;
+    /// <summary>Con el simulador como entrada, lo que sale por la tarjeta lleva un volumen que aquí no se oye. Solo cambia el nivel que se muestra.</summary>
+    public Func<float>? Volumen { get; init; }
     private long _desde = Stopwatch.GetTimestamp();
     private readonly Action<Nivel, string> _anotar;
     private long _tardesAntes, _perdidasVistas, _tardesVistas, _pausaCuando;
@@ -173,7 +175,7 @@ public sealed class Monitor : IDisposable
         lock (_llave)
         {
             return new(_motor.Hora, _motor.SinSenal, _motor.Fps, _motor.Automatico, _motor.Actual, _motor.CueActual, _motor.Siguiente(),
-                Volatile.Read(ref _nivel), _motor.Perdidas, _motor.Saltos, Stopwatch.GetElapsedTime(_desde))
+                Volatile.Read(ref _nivel) * (Volumen?.Invoke() ?? 1), _motor.Perdidas, _motor.Saltos, Stopwatch.GetElapsedTime(_desde))
             { Vuelta = _motor.Vuelta, CueBloqueado = _motor.CueBloqueado, CueHace = _motor.CueHace, EnPausa = _motor.EnPausa(Reloj()), Tardes = _tardesAntes, MayorTardanza = _mayorDesde };
         }
     }
