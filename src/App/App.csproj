@@ -8,7 +8,7 @@
     <AssemblyName>LanzadorSMPTE</AssemblyName>
     <!-- La versión de prueba (-p:Beta=true) se instala al lado de la publicada, sin tocarla -->
     <Beta Condition="'$(Beta)' == ''">false</Beta>
-    <Version>1.0.1</Version>
+    <Version>1.0.2</Version>
     <StartupObject>LanzadorSmpte.App</StartupObject>
     <DefaultItemExcludes>$(DefaultItemExcludes);salida/**</DefaultItemExcludes>
     <AssemblyTitle>CueLine</AssemblyTitle>
@@ -33,7 +33,6 @@
     <PackageReference Include="Velopack" Version="1.2.158" />
     <Resource Include="icono.ico" />
     <Resource Include="Fuentes/*.ttf" />
-    <Resource Include="Recursos/intro.cuadros" />
     <Resource Include="Recursos/*.ps" />
     <Content Include="cueline.ico" CopyToOutputDirectory="PreserveNewest" />
     <!-- como página normal, para que la app tenga su propio arranque: el instalador lo necesita -->

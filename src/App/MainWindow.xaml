@@ -179,6 +179,6 @@
       </Grid>
     </Grid>
     <Grid x:Name="Paginas"/>
-    <Grid x:Name="CapaIntro" Visibility="Collapsed" Background="Transparent" MouseDown="AlSaltarIntro"><Image x:Name="Cuadros" Stretch="Uniform"/></Grid>
+    <Grid x:Name="CapaIntro" Visibility="Collapsed" Background="Transparent" MouseDown="AlSaltarIntro"><local:Intro x:Name="Entrada"/></Grid>
   </Grid>
 </Window>

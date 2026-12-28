@@ -325,9 +325,23 @@ internal static class Capturas
             v.Ventanas.CerrarTodo();
             await Task.Delay(400);
             v.ReproducirIntro(t => c.Anotar(Nivel.Info, "Intro: " + t));
-            await Task.Delay(1800);
+            await Task.Delay(700);
             Foto(v, "intro");
             await Task.Delay(4500);
+            // instantes fijos de la entrada, en 1440p, para revisar el dibujo sin depender de la velocidad del equipo
+            foreach (var t in new[] { .45, .62, 1.12 })
+            {
+                var entrada = new Intro();
+                entrada.Measure(new Size(2560, 1440));
+                entrada.Arrange(new Rect(0, 0, 2560, 1440));
+                entrada.Mostrar(t);
+                var img = new RenderTargetBitmap(2560, 1440, 96, 96, PixelFormats.Pbgra32);
+                img.Render(entrada);
+                var png = new PngBitmapEncoder();
+                png.Frames.Add(BitmapFrame.Create(img));
+                using var f = File.Create(Path.Combine(destino, $"entrada-{t * 100:0}.png"));
+                png.Save(f);
+            }
             audio.Cortar();
             await Task.Delay(1500);
             // En vivo sin nada sonando: las canciones, y los cues de una en su ventana

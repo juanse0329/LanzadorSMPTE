@@ -482,17 +482,13 @@ public partial class MainWindow : Window
     // ---------- animación de entrada ----------
     private DispatcherTimer? _finIntro;
 
-    private Intro? _intro;
-
     /// <summary>Muestra la entrada mientras la app ya trabaja debajo. Un clic, una tecla o la llegada del SMPTE la cierran.</summary>
     public void ReproducirIntro(Action<string>? contar = null)
     {
-        if (Application.GetResourceStream(new Uri("Recursos/intro.cuadros", UriKind.Relative))?.Stream is not { } archivo) return;
         CapaIntro.Visibility = Visibility.Visible;
         CapaIntro.BeginAnimation(OpacityProperty, null);
         CapaIntro.Opacity = 1;
         // con efectos, los trazos se ven sobre el degradado de la app; sin ellos, sobre negro
-        Cuadros.Effect = Paisaje.Activo ? new SinNegro() : null;
         CapaIntro.Background = Paisaje.Activo ? Brushes.Transparent : Brushes.Black;
         if (Paisaje.Activo)
         {
@@ -501,11 +497,10 @@ public partial class MainWindow : Window
             Paisaje.OcultarOnda();
         }
         // por si algo la detiene, la app no se queda esperando
-        _finIntro = new DispatcherTimer { Interval = TimeSpan.FromSeconds(8) };
+        _finIntro = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _finIntro.Tick += (_, _) => { contar?.Invoke("cerrada por tiempo"); CerrarIntro(); };
         _finIntro.Start();
-        _intro = new Intro(Cuadros, t => { contar?.Invoke(t); CerrarIntro(); });
-        _intro.Empezar(archivo);
+        Entrada.Empezar(t => { contar?.Invoke(t); CerrarIntro(); });
     }
 
     private void AlSaltarIntro(object s, System.Windows.Input.MouseButtonEventArgs e) => CerrarIntro();
@@ -515,7 +510,7 @@ public partial class MainWindow : Window
         if (_finIntro is null) return;
         _finIntro.Stop();
         _finIntro = null;
-        _intro?.Cerrar();
+        Entrada.Detener();
         if (Paisaje.Activo)
         {
             // al final, la línea del logo aparece en el fondo y la app encima
@@ -524,7 +519,7 @@ public partial class MainWindow : Window
             Panel.BeginAnimation(OpacityProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(520)));
         }
         var a = Efectos.Hacia(0, 420);
-        a.Completed += (_, _) => { CapaIntro.Visibility = Visibility.Collapsed; Cuadros.Source = null; Cuadros.Effect = null; };
+        a.Completed += (_, _) => { CapaIntro.Visibility = Visibility.Collapsed; Entrada.Limpiar(); };
         CapaIntro.BeginAnimation(OpacityProperty, a);
     }
 

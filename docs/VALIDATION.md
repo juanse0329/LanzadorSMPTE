@@ -195,3 +195,7 @@ La misma 0.7.11, más el traspaso del show desde la beta.
 ## CueLine 1.0.1 (rama `entrega-1.0.1`)
 Solo cambia cómo se mueven las listas. Comprobado en Windows en las tres, a mitad y al final de la canción.
 - [ ] Revisión del Product Owner.
+
+## CueLine 1.0.2 (rama `entrega-1.0.2`)
+Solo cambia la animación de entrada (D076). No toca el SMPTE, el motor ni los lanzamientos.
+- [ ] Revisión del Product Owner en su equipo: nitidez, velocidad y que corra fluida.

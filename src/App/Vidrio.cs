@@ -31,14 +31,6 @@ internal sealed class EfectoVidrio : ShaderEffect
     public Point4D Luces { get => (Point4D)GetValue(LucesProperty); set => SetValue(LucesProperty, value); }
 }
 
-/// <summary>Quita el negro de los cuadros de la entrada, para verlos sobre el degradado de la app.</summary>
-internal sealed class SinNegro : ShaderEffect
-{
-    private static readonly PixelShader Sombra = new() { UriSource = new Uri("pack://application:,,,/Recursos/sinnegro.ps") };
-    public static readonly DependencyProperty CuadroProperty = RegisterPixelShaderSamplerProperty("Cuadro", typeof(SinNegro), 0);
-    public SinNegro() { PixelShader = Sombra; UpdateShaderValue(CuadroProperty); }
-}
-
 /// <summary>
 /// La lámina de vidrio que va detrás de un contenido. Refleja la copia pequeña y difuminada del fondo:
 /// no captura la pantalla. Solo se vuelve a dibujar si cambia de lugar, de tamaño o de fondo.

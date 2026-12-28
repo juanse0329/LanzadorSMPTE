@@ -78,3 +78,4 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D073 | La 0.7.11 fue aprobada y es la base de la 1.0, sin funciones nuevas. El servidor, sus opciones en la pestaña App y la conexión de la tablet van en la 1.1 | APPROVED |
 | D074 | La primera vez, la 1.0 trae las escenas y ajustes de CueLine Beta y guarda una copia de lo que había. La beta no se toca. Las dos no pueden estar abiertas a la vez | APPROVED |
 | D075 | El cue que suena queda en la parte de arriba de las listas (vista acoplada, En vivo y panel), para ver los que siguen | APPROVED |
+| D076 | La entrada del PC se dibuja con trazos, no con imágenes: queda nítida a cualquier tamaño. Dura 1,8 s (antes 3,8) y las letras salen a los 0,36 s (antes 1,1). La tablet sigue con la anterior. Cambia D027 | IN_PROGRESS |
