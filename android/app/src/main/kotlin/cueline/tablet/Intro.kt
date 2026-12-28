@@ -63,6 +63,7 @@ fun Intro(alAparecer: () -> Unit, alTerminar: () -> Unit) {
     LaunchedEffect(Unit) {
         val t0 = snapshotFlow { tam }.first { it.width > 8 && it.height > 8 }
         withContext(Dispatchers.Default) { entrada.preparar(t0.width, t0.height) }
+        android.util.Log.i("Entrada", "preparada $t0")
         var antes = -1L
         var inicio = -1L
         while (!saltar && instante < Entrada.FIN) {
@@ -73,8 +74,10 @@ fun Intro(alAparecer: () -> Unit, alTerminar: () -> Unit) {
             antes = t
             if (t - inicio > 5_000_000_000L) break
         }
+        android.util.Log.i("Entrada", "termina")
         alAparecer()
         alfa.animateTo(0f, tween(500))
+        android.util.Log.i("Entrada", "se fue")
         alTerminar()
     }
     Box(Modifier.fillMaxSize().onSizeChanged { tam = it }.clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Saltar la animación") { saltar = true }
@@ -167,6 +170,7 @@ internal class Entrada {
     fun mostrar(c: Canvas, w: Int, h: Int, t: Double) {
         val m = listo ?: return
         if (m.w != w || m.h != h) return      // giraron la tablet a mitad de la entrada: dura menos de dos segundos
+        android.util.Log.i("Entrada", "cuadro ${"%.3f".format(t)} ${c.isHardwareAccelerated}")
         val antes = c.save()
         c.translate(m.dx, m.dy); c.scale(m.e, m.e)
         recorrido(c, m, t)
