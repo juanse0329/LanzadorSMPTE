@@ -122,7 +122,13 @@ public partial class EnVivo : UserControl
         if (Pliegue < .5 || _cueVisto == _escenario.Cue || Deslizador.De(Rodillo) is not { } d || Environment.TickCount64 - d.AMano < 5000) return;
         _cueVisto = _escenario.Cue;
         int i = _filas.ToList().FindIndex(x => x.Id == _cueVisto);
-        if (i >= 0 && Cues.ItemContainerGenerator.ContainerFromIndex(Math.Max(0, i - 1)) is FrameworkElement fila) d.Ir(fila.TranslatePoint(default, Cues).Y);
+        if (i < 0 || Cues.ItemContainerGenerator.ContainerFromIndex(i) is not FrameworkElement fila) return;
+        // el cue actual queda arriba, para ver los que siguen; al final se deja espacio para que también suban los últimos
+        Rodillo.UpdateLayout();
+        double y = fila.TranslatePoint(default, Cues).Y;
+        Cues.Margin = new Thickness(0, 10, 10, Math.Max(12, Rodillo.ViewportHeight - (Cues.ActualHeight - y) - 10));
+        Rodillo.UpdateLayout();
+        d.Ir(y);
     }
 
     private void PintarReposo(Cancion[] activas)

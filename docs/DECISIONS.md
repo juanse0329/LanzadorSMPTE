@@ -77,3 +77,4 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D072 | La lista de canciones se busca escribiendo, sin abrir nada, y la ventana de copiar un cue trae buscador. La lista se ordena por hora SMPTE (por defecto), nombre o duración. En vivo y la vista acoplada siguen por hora | APPROVED |
 | D073 | La 0.7.11 fue aprobada y es la base de la 1.0, sin funciones nuevas. El servidor, sus opciones en la pestaña App y la conexión de la tablet van en la 1.1 | APPROVED |
 | D074 | La primera vez, la 1.0 trae las escenas y ajustes de CueLine Beta y guarda una copia de lo que había. La beta no se toca. Las dos no pueden estar abiertas a la vez | APPROVED |
+| D075 | El cue que suena queda en la parte de arriba de las listas (vista acoplada, En vivo y panel), para ver los que siguen | APPROVED |
