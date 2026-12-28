@@ -331,7 +331,7 @@ fun ColumnScope.EditorCue(servidor: Servidor, sesion: Sesion, cancion: String, a
                 if (video || h.p != null) {
                     Espacio(8.dp)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Selector("Queda activa", QUEDA[queda], Modifier.weight(2f)) { capas.elegir("Queda activa", QUEDA.mapIndexed { i, t -> Opcion(t, if (i == 1) "Los cuenta el SMPTE. A mano, el computador" else "", i == queda) { queda = i } }) }
+                        Selector("Queda activa", QUEDA[queda], Modifier.weight(3f)) { capas.elegir("Queda activa", QUEDA.mapIndexed { i, t -> Opcion(t, if (i == 1) "Los cuenta el SMPTE. A mano, el computador" else "", i == queda) { queda = i } }) }
                         if (queda == 1) Campo("Segundos", cuantos, Modifier.weight(1f), tipo = KeyboardType.Decimal) { cuantos = it }
                     }
                     if (queda > 0 && h.p?.tipo == "rango") { Espacio(8.dp); Campo("Vuelve en (segundos)", regreso, Modifier.fillMaxWidth(), tipo = KeyboardType.Decimal) { regreso = it } }

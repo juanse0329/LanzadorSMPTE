@@ -84,3 +84,8 @@ Todo simulado, en emulador: 17 pruebas del núcleo y el recorrido completo.
 - Un toque corto no lanza aunque la pantalla se congele segundo y medio; un cue sin acciones no se puede lanzar desde la línea.
 - La firma quedó guardada, cifrada, en la publicación `tablet` (2026-12-26). Cada compilación la recupera de ahí y se detiene si no puede abrirla.
 - [ ] En la tablet del Product Owner.
+
+## Tablet, demo 0.5.0 (rama `android-tablet`)
+Todo simulado, en emulador: 21 pruebas del núcleo y el recorrido completo, que ahora incluye tiempo activo, duplicar acciones a otro video, copiar a otra canción, deshacer y rehacer, arrastrar un cue y descartar una grabación.
+- El comportamiento de los clips en piano y de los controles que regresan se probó con Arena real solo en el PC.
+- [ ] En la tablet del Product Owner.

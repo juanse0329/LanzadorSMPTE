@@ -190,7 +190,7 @@ class Recorrido {
         // un toque abre su ajuste; Atrás con cambios pregunta, y sin cambios sale
         tocar(nombre("Más de Canción demo 2")); tocar(texto("Grabar cues…")); Thread.sleep(1500)
         val otra = nombre("Cue Destello").visibleCenter; check(kotlin.math.abs(otra.x - de.x) < 6) { "No quedó como estaba" }
-        d.click(otra.x, otra.y); texto("+1 cuadro"); tocar(texto("+1 cuadro")); Thread.sleep(500); d.pressBack(); falta("+1 cuadro")
+        d.click(otra.x, otra.y); texto("+1 cuadro"); tocar(texto("+1 cuadro")); Thread.sleep(500); tocar(texto("Guardar")); falta("+1 cuadro")
         d.pressBack(); texto("¿Guardar lo grabado?"); foto("50-guardar"); tocar(texto("Seguir grabando")); tocar(empieza("Deshacer: ")); Thread.sleep(1000); d.pressBack(); falta("Listo")
         try {
             d.executeShellCommand("wm size 960x600"); Thread.sleep(2500); foto("51-pequena")

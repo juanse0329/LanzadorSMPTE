@@ -52,6 +52,27 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D047 | Lo probado en la tablet, funciones y línea gráfica (D033 a D046), se llevará también a la versión de PC. No se toca el PC antes de la 1.0 | APPROVED |
 | D052 | Ajustes de la línea gráfica (2026-12-25): la cuenta regresiva lleva el color de la canción, aclarado, y queda blanca si la canción es roja, naranja o amarilla; barra sólida del color junto al nombre y luz más ancha; etiqueta verde «Sonando»; «+ Canción» y «Usar esta entrada» en vidrio. El verde lleno queda para lo activo. Precisa D033 y D040 | APPROVED |
 | D053 | La app de tablet y la beta del PC buscan versiones nuevas solas, al abrir y cada seis horas, y con el botón «Buscar actualizaciones». Avisan, pero nunca descargan ni instalan sin que se lo pidan. Las versiones de prueba se publican como previas (`tablet` y `beta`), aparte de la publicada. Cambia D049: la beta ya se actualiza | APPROVED |
-| D061 | Tablet 0.4.2: se iguala a la beta del PC 0.7.5 en cues por completar, protección al mantener presionado y conteo de saltos del arranque. La lectura de la tarjeta, la pantalla completa a pedido y el apagado de efectos quedan solo en el PC | APPROVED |
-| D062 | Para la 1.1, el PC envía a la tablet la hora que muestra (un cuadro más, D055) y las entregas de audio tarde | APPROVED |
-| D063 | La firma de la tablet se guarda cifrada en la publicación `tablet`. La clave es el secreto `CLAVE_FIRMA`, que crea el Product Owner en GitHub | APPROVED |
+| D048 | La renovación del PC empieza antes de la 1.0, porque la prueba con SoundGrid se demora. Va en la rama `renovacion-pc`, en una sola entrega. La 0.6.1 queda congelada en `main` para esa prueba | APPROVED |
+| D049 | La versión de prueba es «CueLine Beta»: se instala aparte, empieza con una copia del show, no se actualiza sola y no abre si la publicada está abierta. No cambian el motor, la lectura del SMPTE ni la tarjeta | IN_PROGRESS |
+| D050 | Los vidrios reflejan una copia pequeña y ya difuminada del fondo, y las ventanas una foto tomada una sola vez: nada trabaja en cada cuadro. Se pueden apagar en App, porque Arena usa la misma tarjeta de video | IN_PROGRESS |
+| D051 | El simulador se puede usar con una tarjeta elegida: la reemplaza mientras suena y al cortarlo vuelve. Si está llegando SMPTE, pregunta antes | IN_PROGRESS |
+| D054 | «En vivo» se abre en la ventana como esté. Pantalla completa solo con su botón, o con F11 estando en «En vivo» | APPROVED |
+| D055 | El reloj muestra un cuadro más que el último leído, que es el que ya suena. Los lanzamientos siguen usando la hora leída | APPROVED |
+| D056 | Cada salto pequeño dice su causa: el audio llegó tarde, se perdió dentro de CueLine o ya venía cortado. El arranque de una canción no cuenta como salto. Cambia D049: la beta ya toca el motor | APPROVED |
+| D057 | Con una tarjeta ASIO se abre solo el canal del SMPTE y ninguna salida. El modo anterior, con todos los canales, queda en Entrada para comparar | APPROVED |
+| D058 | La tarjeta ASIO se lee en un programa aparte, para que las pausas de memoria de CueLine no le hagan perder audio. Es el mismo ejecutable con `--lector`; si se cae, CueLine lo abre de nuevo, y si se cae CueLine, se cierra solo | APPROVED |
+| D059 | La salida de audio existe solo para el simulador: se abre al reproducir y se cierra al cortar. En show, CueLine solo recibe SMPTE por la tarjeta y le habla a Arena por su API; Arena recibe el SMPTE directo de SoundGrid | APPROVED |
+| D060 | Un cuadro de SMPTE que no tenga 80 bits justos se descarta: es la unión de dos pedazos | APPROVED |
+| D061 | Cada salto pequeño se investiga un segundo después: el registro dice si la tarjeta no entregó audio, si se perdió en CueLine o si ya venía dañado, y guarda medio segundo de audio. Reemplaza la causa inmediata de D056 | APPROVED |
+| D062 | El registro dice qué pasó con cada video al terminar su canción: cerrado, ya no estaba activo, no está en Arena o su cue no pide cerrarlo | APPROVED |
+| D063 | Cada acción de video o control dice cuánto queda activa: hasta que otra la cambie, durante unos segundos o hasta el final de la canción. Al cumplirse, el video en piano se suelta, el normal se quita y el control vuelve al valor que tenía, de golpe o en unos segundos. Los segundos los cuenta el SMPTE; a mano, el computador | APPROVED |
+| D064 | Lo que ya está activo por un tiempo se suelta también en BLOQUEADO. Los cues existentes quedan igual | APPROVED |
+| D065 | No se avisa de canciones sin cue al pasar a AUTOMÁTICO | APPROVED |
+| D066 | Ctrl+Z y Ctrl+Y deshacen y rehacen los últimos 100 cambios de canciones y cues, y las acciones dentro del editor. Solo editan: nunca lanzan. Se olvidan al cambiar de escena o cerrar | APPROVED |
+| D067 | Se puede salir de la grabación descartando: la canción queda como al entrar. Con Esc, si hubo cambios, pregunta. Los cues se corren arrastrándolos en la línea | APPROVED |
+| D068 | Un cue se copia a una o varias canciones y queda activo. Las acciones se duplican por grupo y se pasan a otro video de una vez; si le falta ese control, avisa y no duplica | APPROVED |
+| D069 | El modo anterior de la tarjeta sale de la app. Queda solo para las pruebas automáticas. Cambia D057 | APPROVED |
+| T01 | Tablet 0.4.2: se iguala a la beta del PC 0.7.5 en cues por completar, protección al mantener presionado y conteo de saltos del arranque. La lectura de la tarjeta, la pantalla completa a pedido y el apagado de efectos quedan solo en el PC | APPROVED |
+| T02 | Para la 1.1, el PC envía a la tablet la hora que muestra (un cuadro más, D055) y las entregas de audio tarde | APPROVED |
+| T03 | La firma de la tablet se guarda cifrada en la publicación `tablet`. La clave es el secreto `CLAVE_FIRMA`, que crea el Product Owner en GitHub | APPROVED |
+| T04 | Tablet 0.5.0: se iguala a la beta del PC 0.7.10 (D063, D064, D066, D067 y D068). No aplican a la tablet el diagnóstico de audio, la prueba de piano con Arena ni el modo anterior de la tarjeta. Las decisiones propias de la tablet llevan T: T01 a T03 eran D061 a D063 en esta rama | APPROVED |
