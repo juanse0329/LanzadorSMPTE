@@ -1,15 +1,12 @@
 package cueline.tablet
 
 import android.graphics.Bitmap
-import android.graphics.BitmapShader
 import android.graphics.Canvas
-import android.graphics.ComposeShader
-import android.graphics.LinearGradient
-import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.RadialGradient
+import android.graphics.RectF
 import android.graphics.Shader
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -41,12 +38,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import kotlin.math.PI
 import kotlin.math.abs
-import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
@@ -63,7 +60,6 @@ fun Intro(alAparecer: () -> Unit, alTerminar: () -> Unit) {
     LaunchedEffect(Unit) {
         val t0 = snapshotFlow { tam }.first { it.width > 8 && it.height > 8 }
         withContext(Dispatchers.Default) { entrada.preparar(t0.width, t0.height) }
-        android.util.Log.i("Entrada", "preparada $t0")
         var antes = -1L
         var inicio = -1L
         while (!saltar && instante < Entrada.FIN) {
@@ -74,10 +70,8 @@ fun Intro(alAparecer: () -> Unit, alTerminar: () -> Unit) {
             antes = t
             if (t - inicio > 5_000_000_000L) break
         }
-        android.util.Log.i("Entrada", "termina")
         alAparecer()
         alfa.animateTo(0f, tween(500))
-        android.util.Log.i("Entrada", "se fue")
         alTerminar()
     }
     Box(Modifier.fillMaxSize().onSizeChanged { tam = it }.clickable(remember { MutableInteractionSource() }, null, onClickLabel = "Saltar la animación") { saltar = true }
@@ -88,6 +82,7 @@ fun Intro(alAparecer: () -> Unit, alTerminar: () -> Unit) {
  * Las medidas son de un lienzo de 1280 x 720 que se ajusta a la pantalla; la línea llega hasta los bordes.
  * El computador suma cientos de trazos casi transparentes en cada cuadro. Eso es demasiado para una tablet: aquí se
  * dibujan una sola vez, completos y a la medida de la pantalla, y cada cuadro solo decide qué parte se ve.
+ * En cada cuadro no hay degradados: prepararlos en plena animación la frenaba, y apagaba el emulador de Android.
  */
 internal class Entrada {
     companion object {
@@ -98,6 +93,7 @@ internal class Entrada {
         private const val CLARO = 0xE9FFF2
         /** La mitad del ancho que ocupa la línea con su resplandor. */
         private const val MEDIO = 34f
+        private const val CELDAS = 160
 
         // las letras de docs/cueline.svg, ya como contorno
         private const val CONTORNO = "M746.16 442.48L734.98 442.48L734.98 430.82L746.16 430.82L746.16 442.48ZM647.26 520.73L647.26 436.65L636.08 436.65L636.08 531.91L726.96 531.91L726.96 520.73L647.26 520.73ZM445.57 454.39L372.18 454.39Q371.93 454.39 371.72 454.40Q371.70 454.72 371.70 455.12L371.70 513.44Q371.70 513.84 371.72 514.16Q371.93 514.17 372.18 514.17L445.57 514.17L445.57 531.66L372.18 531.66Q368.42 531.66 365.31 530.60Q361.60 529.33 358.99 526.65Q354.20 521.74 354.20 513.44L354.20 455.12Q354.20 446.82 358.99 441.91Q361.60 439.23 365.31 437.96Q368.42 436.89 372.18 436.89L445.57 436.89L445.57 454.39ZM475.70 513.44L475.70 455.12L458.20 455.12L458.20 513.44Q458.20 521.74 462.99 526.65Q465.61 529.33 469.31 530.60Q472.42 531.66 476.19 531.66L516.04 531.66Q519.80 531.66 522.91 530.60Q526.62 529.33 529.23 526.65Q534.02 521.74 534.02 513.44L534.02 455.12L516.52 455.12L516.52 513.44Q516.52 513.84 516.50 514.16Q516.29 514.17 516.04 514.17L476.19 514.17Q475.93 514.17 475.73 514.16Q475.70 513.84 475.70 513.44ZM746.16 531.91L746.16 455.12L734.98 455.12L734.98 531.91L746.16 531.91ZM621.50 531.66L564.15 531.66Q560.36 531.66 557.24 530.62Q553.50 529.38 550.86 526.73Q548.21 524.09 546.97 520.35Q545.93 517.23 545.93 513.44L545.93 473.59Q545.93 469.80 546.97 466.68Q548.21 462.94 550.86 460.29Q553.50 457.65 557.24 456.40Q560.36 455.36 564.15 455.36L603.03 455.36Q611.45 455.36 616.43 460.22Q619.14 462.86 620.42 466.61Q621.50 469.76 621.50 473.59L621.50 502.99L563.42 502.99L563.42 513.44Q563.42 513.84 563.45 514.14Q563.75 514.17 564.15 514.17L621.50 514.17L621.50 531.66ZM760.74 531.91L760.74 455.36L820.76 455.36Q828.26 455.36 832.50 459.51Q836.80 463.70 836.80 471.16L836.80 531.91L825.62 531.91L825.62 471.16Q825.62 468.41 824.69 467.50Q824.32 467.14 823.60 466.90Q822.49 466.54 820.76 466.54L771.92 466.54L771.92 531.91L760.74 531.91ZM865.47 531.91L926.22 531.91L926.22 520.73L865.47 520.73Q863.89 520.73 862.88 520.39Q862.26 520.19 861.95 519.88Q861.64 519.56 861.43 518.95Q861.10 517.94 861.10 516.36L861.10 499.59L926.22 499.59L926.22 471.16Q926.22 463.78 922.14 459.60Q918.01 455.36 910.67 455.36L865.47 455.36Q858.14 455.36 854.00 459.60Q849.92 463.78 849.92 471.16L849.92 516.36Q849.92 523.65 854.05 527.78Q858.18 531.91 865.47 531.91ZM861.10 488.41L861.10 471.16Q861.10 469.49 861.45 468.42Q861.67 467.75 862.00 467.41Q862.85 466.54 865.47 466.54L910.67 466.54Q913.30 466.54 914.14 467.41Q914.48 467.75 914.70 468.42Q915.04 469.49 915.04 471.16L915.04 488.41L861.10 488.41ZM604.00 485.49L563.42 485.49L563.42 473.59Q563.42 473.19 563.45 472.88Q563.75 472.86 564.15 472.86L603.03 472.86Q603.58 472.86 603.98 472.90Q604.00 473.20 604.00 473.59L604.00 485.49Z"
@@ -105,13 +101,15 @@ internal class Entrada {
     }
 
     private class Chispa(val x: Double, val y: Double, val vida: Double, val inicio: Double, val grosor: Double)
-    private class Lamina(val bitmap: Bitmap, val shader: BitmapShader)
+    /** Un pedazo ya dibujado, con su lugar en el lienzo. */
+    private class Lamina(val bitmap: Bitmap, val x0: Float, val y0: Float, val x1: Float, val y1: Float)
     private class Listo(val w: Int, val h: Int, val e: Float, val dx: Float, val dy: Float, val izq: Float, val der: Float, val px: FloatArray, val py: FloatArray, val s: DoubleArray,
-        val logo: Lamina, val cola: Lamina, val luz: Lamina, val quieta: Lamina, val frente: Lamina, val filo: Lamina, val reflejo: Lamina)
+        val logo: List<Lamina?>, val cola: List<Lamina?>, val luz: List<Lamina?>, val punta: Lamina, val destello: Lamina, val quieta: Lamina, val frente: Lamina, val filo: Lamina, val reflejo: Lamina)
 
     private val chispas: List<Chispa>
     @Volatile private var listo: Listo? = null
-    private val pincel = Paint()
+    private val pincel = Paint(Paint.FILTER_BITMAP_FLAG)
+    private val lugar = RectF()
     private val linea = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
 
     init {
@@ -131,21 +129,32 @@ internal class Entrada {
         val px = floatArrayOf(izq - 20, 432f, 432f, 555f, 555f, 640f, 640f, 726f, 726f, 848f, 848f, der + 20)
         val py = floatArrayOf(369f, 369f, 283f, 283f, 197f, 197f, 369f, 369f, 283f, 283f, 369f, 369f)
         val s = DoubleArray(px.size).also { for (i in 1 until px.size) it[i] = it[i - 1] + abs(px[i] - px[i - 1]) + abs(py[i] - py[i - 1]) }
+        // los bordes caen en un píxel exacto, para que entre un pedazo y otro no se note la unión
+        fun px(x: Float) = (x * e + dx).roundToInt(); fun py(y: Float) = (y * e + dy).roundToInt()
         fun lamina(x0: Float, y0: Float, x1: Float, y1: Float, dibujar: Canvas.() -> Unit): Lamina {
-            val b = Bitmap.createBitmap(ceil((x1 - x0) * e).toInt().coerceAtLeast(1), ceil((y1 - y0) * e).toInt().coerceAtLeast(1), Bitmap.Config.ARGB_8888)
-            Canvas(b).apply { scale(e, e); translate(-x0, -y0); dibujar() }
+            val ax = px(x0); val ay = py(y0); val bx = max(px(x1), ax + 1); val by = max(py(y1), ay + 1)
+            val b = Bitmap.createBitmap(bx - ax, by - ay, Bitmap.Config.ARGB_8888)
+            Canvas(b).apply { translate(dx - ax, dy - ay); scale(e, e); dibujar() }
             b.prepareToDraw()
-            return Lamina(b, BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP).apply { setLocalMatrix(Matrix().apply { setScale(1 / e, 1 / e); postTranslate(x0, y0) }) })
+            return Lamina(b, (ax - dx) / e, (ay - dy) / e, (bx - dx) / e, (by - dy) / e)
+        }
+        // la línea se guarda por tramos rectos: cada uno se descubre en su dirección
+        fun tramos(desde: Int, hasta: Int, dibujar: Canvas.() -> Unit) = List(px.size - 1) { i ->
+            val acostado = py[i] == py[i + 1]
+            val x0 = if (!acostado) px[i] - MEDIO else if (i == 0) izq else px[i] + MEDIO
+            val x1 = if (!acostado) px[i] + MEDIO else if (i == px.size - 2) der else px[i + 1] - MEDIO
+            if (i < desde || i > hasta) null else lamina(x0, 197 - MEDIO, x1, 369 + MEDIO, dibujar)
+        }
+        fun luzRedonda(x: Float, y: Float, radio: Float, medio: Pair<Double, Float>, lejos: Pair<Double, Float>, alfa: Double) = lamina(x - radio, y - radio, x + radio, y + radio) {
+            drawCircle(x, y, radio, Paint().apply { shader = RadialGradient(x, y, radio, intArrayOf(color(CLARO, alfa), color(CLARO, medio.first), color(VERDE, lejos.first), color(VERDE, 0.0)), floatArrayOf(0f, medio.second, lejos.second, 1f), Shader.TileMode.CLAMP) })
         }
         fun trazo(c: Int, alfa: Double, ancho: Double, redondo: Boolean = true, esquina: Paint.Join = Paint.Join.ROUND) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE; color = color(c, alfa); strokeWidth = ancho.toFloat(); strokeJoin = esquina; strokeMiter = 10f; strokeCap = if (redondo) Paint.Cap.ROUND else Paint.Cap.BUTT
         }
         fun camino(a: Int, b: Int) = Path().apply { moveTo(px[a], py[a]); for (i in a + 1..b) lineTo(px[i], py[i]) }
         val todo = camino(0, px.size - 1); val solo = camino(2, 9)
-        val y0 = 197 - MEDIO; val y1 = 369 + MEDIO
-        fun largo(d: Canvas.() -> Unit) = lamina(izq, y0, der, y1, d)
-        val logo = lamina(432 - MEDIO, y0, 848 + MEDIO, y1) { repeat(10) { drawPath(solo, trazo(VERDE, .014, 20 + it * 2.8)) }; drawPath(solo, trazo(VERDE, 1.0, 18.2)) }
-        val cola = largo {
+        val logo = tramos(1, 9) { repeat(10) { drawPath(solo, trazo(VERDE, .014, 20 + it * 2.8)) }; drawPath(solo, trazo(VERDE, 1.0, 18.2)) }
+        val cola = tramos(0, 10) {
             drawPath(todo, trazo(VERDE, .51, 13.0, false))
             // los dos bordes: un trazo claro más ancho, vacío por dentro. Afuera dobla en curva y adentro en esquina
             val capa = saveLayer(null, null)
@@ -153,7 +162,7 @@ internal class Entrada {
             drawPath(todo, trazo(0, 1.0, 13.0, false).apply { xfermode = android.graphics.PorterDuffXfermode(PorterDuff.Mode.CLEAR) })
             restoreToCount(capa)
         }
-        val luz = largo { repeat(16) { drawPath(todo, trazo(VERDE, .024, 20 + it * 2.6)) } }
+        val luz = tramos(0, 10) { repeat(16) { drawPath(todo, trazo(VERDE, .024, 20 + it * 2.6)) } }
 
         val letras = PathParser().parsePathString(CONTORNO).toPath().asAndroidPath().apply { fillType = Path.FillType.EVEN_ODD }
         fun palabra(d: Canvas.() -> Unit) = lamina(328f, 405f, 954f, 558f, d)
@@ -162,7 +171,9 @@ internal class Entrada {
         val frente = palabra { repeat(10) { contorno(VERDE, .043, 3 + it * 3.8) } }
         val filo = palabra { contorno(CLARO, 1.0, 2.2) }
         val reflejo = palabra { contorno(CLARO, .95, 2.2); listOf(5.0 to .10, 8.0 to .08, 11.0 to .07, 14.0 to .06, 17.0 to .05, 20.0 to .04).forEach { (a, f) -> contorno(VERDE, f, a) } }
-        listo = Listo(w, h, e, dx, dy, izq, der, px, py, s, logo, cola, luz, quieta, frente, filo, reflejo)
+        val punta = luzRedonda(0f, 0f, 46f, .47 to .16f, .20 to .45f, .92)
+        val destello = luzRedonda(0f, 0f, 160f, .55 to .12f, .235 to .42f, 1.0)
+        listo = Listo(w, h, e, dx, dy, izq, der, px, py, s, logo, cola, luz, punta, destello, quieta, frente, filo, reflejo)
     }
 
     // ---------- cada cuadro ----------
@@ -170,7 +181,6 @@ internal class Entrada {
     fun mostrar(c: Canvas, w: Int, h: Int, t: Double) {
         val m = listo ?: return
         if (m.w != w || m.h != h) return      // giraron la tablet a mitad de la entrada: dura menos de dos segundos
-        android.util.Log.i("Entrada", "cuadro ${"%.3f".format(t)} ${c.isHardwareAccelerated}")
         val antes = c.save()
         c.translate(m.dx, m.dy); c.scale(m.e, m.e)
         recorrido(c, m, t)
@@ -190,43 +200,54 @@ internal class Entrada {
         if (punta < total) {
             var i = 0; while (i < m.s.size - 2 && m.s[i + 1] <= punta) i++
             val f = ((punta - m.s[i]) / (m.s[i + 1] - m.s[i])).toFloat()
-            luzRedonda(c, m.px[i] + (m.px[i + 1] - m.px[i]) * f, m.py[i] + (m.py[i + 1] - m.py[i]) * f, 46f, 1f, .92, .47 to .16f, .20 to .45f)
+            luz(c, m.px[i] + (m.px[i + 1] - m.px[i]) * f, m.py[i] + (m.py[i + 1] - m.py[i]) * f, 46f, 46f, 1.0, m.punta)
         }
     }
 
-    /** Muestra la parte de la línea que va de la punta hacia atrás. Cada tramo recto es una franja de la pantalla con su propio degradado. */
-    private fun descubrir(c: Canvas, m: Listo, l: Lamina, punta: Double, alcance: Double, fuerza: (Double) -> Double) {
-        for (i in 0 until m.px.size - 1) {
-            val s0 = m.s[i]; val s1 = m.s[i + 1]
-            if (s0 >= punta || punta - s1 >= alcance) continue
-            val acostado = m.py[i] == m.py[i + 1]
-            val x0 = if (!acostado) m.px[i] - MEDIO else if (i == 0) m.izq else m.px[i] + MEDIO
-            val x1 = if (!acostado) m.px[i] + MEDIO else if (i == m.px.size - 2) m.der else m.px[i + 1] - MEDIO
-            // hasta la punta, y ahí se corta
-            val fin = min(1.0, (punta - s0) / (s1 - s0))
-            val n = 8
-            val donde = FloatArray(n + 2); val colores = IntArray(n + 2)
-            for (j in 0..n) { val u = fin * j / n; donde[j] = u.toFloat(); val d = punta - (s0 + u * (s1 - s0)); colores[j] = color(0xFFFFFF, if (d > alcance) 0.0 else fuerza(max(0.0, d))) }
-            donde[n + 1] = if (fin < 1) fin.toFloat() else 1f; colores[n + 1] = if (fin < 1) 0 else colores[n]
-            franja(c, l, x0, 197 - MEDIO, x1, 369 + MEDIO, LinearGradient(m.px[i], m.py[i], m.px[i + 1], m.py[i + 1], colores, donde, Shader.TileMode.CLAMP))
+    /** Muestra la parte de la línea que va de la punta hacia atrás. */
+    private fun descubrir(c: Canvas, m: Listo, tramos: List<Lamina?>, punta: Double, alcance: Double, fuerza: (Double) -> Double) = tramos.forEachIndexed { i, l ->
+        if (l == null || m.s[i] >= punta || punta - m.s[i + 1] >= alcance) return@forEachIndexed
+        val acostado = m.py[i] == m.py[i + 1]
+        val largo = m.s[i + 1] - m.s[i]
+        val hacia = if (m.py[i + 1] > m.py[i]) 1 else -1
+        malla(c, l, acostado) { p ->
+            val d = punta - (m.s[i] + (if (acostado) p - m.px[i] else (p - m.py[i]) * hacia).toDouble().coerceIn(0.0, largo))
+            if (d < 0 || d > alcance) 0.0 else fuerza(d)
         }
     }
 
-    /** Un pedazo de una lámina, con la fuerza que diga el degradado. */
-    private fun franja(c: Canvas, l: Lamina, x0: Float, y0: Float, x1: Float, y1: Float, mascara: Shader) {
-        if (x1 <= x0) return
-        pincel.shader = ComposeShader(l.shader, mascara, PorterDuff.Mode.DST_IN)
-        pincel.isFilterBitmap = true
-        c.drawRect(x0, y0, x1, y1, pincel)
+    private val puntos = FloatArray(4 * (CELDAS + 1))
+    private val tonos = IntArray(2 * (CELDAS + 1))
+
+    /** Dibuja una lámina con una fuerza distinta en cada punto, a lo largo o a lo alto. */
+    private inline fun malla(c: Canvas, l: Lamina, acostada: Boolean, fuerza: (Float) -> Double) {
+        val largo = if (acostada) l.x1 - l.x0 else l.y1 - l.y0
+        val n = (largo / 5).toInt().coerceIn(1, CELDAS)
+        var algo = false
+        for (j in 0..n) {
+            val p = (if (acostada) l.x0 else l.y0) + largo * j / n
+            val f = fuerza(p); if (f > 0) algo = true
+            val t = color(0xFFFFFF, f)
+            // Android recorre los puntos por renglones: acostada, son dos renglones de n + 1; parada, n + 1 renglones de dos
+            val a = if (acostada) j else 2 * j; val b = if (acostada) n + 1 + j else 2 * j + 1
+            tonos[a] = t; tonos[b] = t
+            puntos[2 * a] = if (acostada) p else l.x0; puntos[2 * a + 1] = if (acostada) l.y0 else p
+            puntos[2 * b] = if (acostada) p else l.x1; puntos[2 * b + 1] = if (acostada) l.y1 else p
+        }
+        if (algo) c.drawBitmapMesh(l.bitmap, if (acostada) n else 1, if (acostada) 1 else n, puntos, 0, tonos, 0, pincel)
     }
 
-    private fun letras(c: Canvas, l: Lamina, vararg paradas: Pair<Double, Double>) {
-        val a = paradas.first().first; val b = paradas.last().first
-        // al empezar, el frente es más angosto que su borde: ninguna parada va antes que la anterior
-        var van = 0f
-        val donde = FloatArray(paradas.size) { van = max(van, ((paradas[it].first - a) / (b - a)).toFloat().coerceIn(0f, 1f)); van }
-        val colores = IntArray(paradas.size) { color(0xFFFFFF, paradas[it].second) }
-        franja(c, l, max(328.0, a).toFloat(), 405f, min(954.0, b).toFloat(), 558f, LinearGradient(a.toFloat(), 0f, b.toFloat(), 0f, colores, donde, Shader.TileMode.CLAMP))
+    private fun letras(c: Canvas, l: Lamina, vararg paradas: Pair<Double, Double>) = malla(c, l, true) { x ->
+        // al empezar, el frente es más angosto que su borde: se toma la primera parada que lo contiene
+        val i = paradas.indexOfFirst { it.first >= x }
+        if (i <= 0) 0.0 else { val (xa, fa) = paradas[i - 1]; val (xb, fb) = paradas[i]; if (xb - xa < 1e-6) fb else fa + (fb - fa) * ((x - xa) / (xb - xa)).coerceIn(0.0, 1.0) }
+    }
+
+    private fun luz(c: Canvas, x: Float, y: Float, ancho: Float, alto: Float, fuerza: Double, l: Lamina) {
+        pincel.alpha = (fuerza * 255).toInt().coerceIn(0, 255)
+        lugar.set(x - ancho, y - alto, x + ancho, y + alto)
+        c.drawBitmap(l.bitmap, null, lugar, pincel)
+        pincel.alpha = 255
     }
 
     private fun palabra(c: Canvas, m: Listo, t: Double) {
@@ -244,7 +265,7 @@ internal class Entrada {
 
         // el destello y sus chispas
         val d = k / .34
-        if (d < 1) { val a = (1 - d).pow(1.6); luzRedonda(c, 640f, 512f, (190 * (.45 + 1.25 * (1 - (1 - d).pow(3)))).toFloat(), .5f, a, .55 * a to .12f, .235 * a to .42f) }
+        if (d < 1) { val radio = (190 * (.45 + 1.25 * (1 - (1 - d).pow(3)))).toFloat(); luz(c, 640f, 512f, radio, radio / 2, (1 - d).pow(1.6), m.destello) }
         for (q in chispas) {
             val u = (k - q.inicio) / q.vida
             if (u <= 0 || u >= 1) continue
@@ -254,13 +275,5 @@ internal class Entrada {
             linea.color = color(VERDE, .16 * a); linea.strokeWidth = (q.grosor * 5).toFloat(); c.drawLine(x(w), y(w), x(v), y(v), linea)
             linea.color = color(CLARO, a); linea.strokeWidth = q.grosor.toFloat(); c.drawLine(x(w), y(w), x(v), y(v), linea)
         }
-    }
-
-    /** Una luz redonda: clara en el centro, verde hacia afuera. alto la aplasta. */
-    private fun luzRedonda(c: Canvas, x: Float, y: Float, radio: Float, alto: Float, alfa: Double, medio: Pair<Double, Float>, lejos: Pair<Double, Float>) {
-        pincel.shader = RadialGradient(0f, 0f, radio, intArrayOf(color(CLARO, alfa), color(CLARO, medio.first), color(VERDE, lejos.first), color(VERDE, 0.0)), floatArrayOf(0f, medio.second, lejos.second, 1f), Shader.TileMode.CLAMP)
-        val antes = c.save()
-        c.translate(x, y); c.scale(1f, alto); c.drawCircle(0f, 0f, radio, pincel)
-        c.restoreToCount(antes)
     }
 }
