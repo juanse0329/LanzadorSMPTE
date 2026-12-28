@@ -60,6 +60,7 @@ jobs:
             # la persona trabajaba en la beta: la primera vez se trae su show, con copia del que había
             $mio = "$env:APPDATA\LanzadorSMPTE"; $beta = "$env:APPDATA\CueLineBeta\show.json"
             mkdir (Split-Path $beta) -Force | Out-Null; Copy-Item tests/demo.json $beta -Force
+            Set-Content "$mio\show.json" '{"canciones":[{"id":"vieja","nombre":"La de antes","inicio":"01:00:00:00","cues":[]}]}'
             $hb = (Get-FileHash $beta).Hash; $tenia = Get-Content "$mio\show.json" -Raw
             Start-Process $exe; Start-Sleep 8
             Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
