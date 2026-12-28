@@ -181,4 +181,4 @@ Datos de su registro. CueLine en AUTOMÁTICO todo el tiempo, con SoundGrid y Are
 ## CueLine Beta 0.7.10 (rama `renovacion-pc`)
 - Falla reportada por el Product Owner con la 0.7.9 y Arena real: en una capa de efectos en piano, algunos clips dejaban de lanzarse hasta activarlos a mano. En su registro aparecen como «no hubo que soltarlo, ya no estaba activo».
 - Reproducida con Arena simulado: respondían 4 de 8 lanzamientos seguidos. Corregida: 8 de 8. 263 de 263 pruebas.
-- [ ] Repetir con Arena real.
+- [x] Con Arena real: funciona (reporte del Product Owner, 2026-12-27).
