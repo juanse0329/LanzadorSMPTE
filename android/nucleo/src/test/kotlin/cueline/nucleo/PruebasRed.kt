@@ -37,6 +37,41 @@ class PruebasJson {
     }
 }
 
+class PruebasFluido {
+    private fun hora(c: Long) = Tc.deCuadros(c, 30).toString()
+
+    /** Avisos cada 62 ms que llegan con hasta 90 ms de demora, y la pantalla mirando cada 16. */
+    @Test fun noSeSaltaCuadros() {
+        val f = Fluido(); val azar = java.util.Random(7); val inicio = 108000L
+        val avisos = (0 until 320).map { i -> val ms = i * 62.0; Triple(ms + azar.nextInt(90), ms, hora(inicio + (ms * 30 / 1000).toLong())) }.sortedBy { it.second }
+        var n = 0; var llegada = 0.0; val vistos = mutableListOf<Long>(); var peor = 0.0
+        var t = 0.0
+        while (t < 19000) {
+            while (n < avisos.size) { llegada = maxOf(llegada, avisos[n].first); if (llegada > t) break; f.poner(avisos[n].third, avisos[n].second, 30, false); n++ }
+            f.ver(t)?.let { val c = Tc.leer(it).cuadros(30); if (t > 1000) { vistos += c; peor = maxOf(peor, kotlin.math.abs(c - (inicio + t * 30 / 1000))) } }
+            t += 16
+        }
+        val pasos = vistos.zipWithNext { a, b -> b - a }
+        assertTrue(pasos.all { it in 0..1 }, "saltos: ${pasos.filter { it !in 0..1 }}")
+        assertTrue(vistos.distinct().size >= 535, "${vistos.distinct().size} cuadros en 18 s"); assertTrue(peor < 3, "se apartó $peor cuadros")
+    }
+
+    @Test fun seDetieneYSalta() {
+        val f = Fluido()
+        for (i in 0..20) f.poner(hora(1000L + i * 2), i * 66.7, 30, false)
+        // quieto: muestra la hora exacta del computador
+        for (i in 21..25) f.poner(hora(1040), i * 66.7, 30, false)
+        assertEquals(hora(1040), f.ver(25 * 66.7 + 40))
+        // otra canción: salta de una vez
+        for (i in 26..28) f.poner(hora(90000L + i * 2), i * 66.7, 30, false)
+        assertEquals(hora(90056), f.ver(28 * 66.7))
+        // sin avisos no sigue inventando
+        assertEquals(f.ver(28 * 66.7 + 260), f.ver(28 * 66.7 + 5000))
+        f.poner(hora(90060), 30 * 66.7, 30, true); assertEquals(hora(90060), f.ver(30 * 66.7 + 100))
+        f.poner(null, 31 * 66.7, 30, true); assertNull(f.ver(31 * 66.7))
+    }
+}
+
 /** Contra el servidor de verdad del programa de Windows. Solo corren si CUELINE_PC dice en qué puerto está (ver android/pc-de-prueba). */
 class PruebasRed {
     private val puerto = System.getenv("CUELINE_PC")?.toIntOrNull()

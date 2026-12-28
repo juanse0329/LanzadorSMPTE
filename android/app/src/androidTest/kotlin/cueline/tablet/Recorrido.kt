@@ -227,7 +227,9 @@ class Recorrido {
         pc("reproducir 01:00:43:00"); Thread.sleep(6000); foto("65-real-cue-arriba")
         check(nombre("Más de Paso 7").visibleCenter.y < 430) { "El cue que suena no quedó arriba: ${nombre("Más de Paso 7").visibleCenter.y}" }
         tocar(nombre("En vivo")); texto("Salir"); Thread.sleep(1500); foto("66-real-en-vivo")
-        d.swipe(640, 640, 640, 250, 40); Thread.sleep(6500); foto("67-real-en-vivo-lista"); tocar(texto("Salir"))
+        d.swipe(640, 640, 640, 250, 40); Thread.sleep(6500); foto("67-real-en-vivo-lista")
+        tocar(nombre("Desactivar Paso 10")); nombre("Activar Paso 10"); check("\"Activo\":false" in pc("cue q10")) { pc("cue q10") }; foto("67b-desactivado")
+        tocar(nombre("Activar Paso 10")); nombre("Desactivar Paso 10"); check("\"Activo\":true" in pc("cue q10")) { pc("cue q10") }; tocar(texto("Salir"))
         // con SMPTE llegando, el computador pide confirmar
         tocar(hallar(By.desc(Pattern.compile("Tarjeta: .*")), "tarjeta")); tocar(encima("SoundGrid")); texto("¿Cambiar de tarjeta?"); tocar(texto("Cancelar"))
         pc("cortar"); texto("Sin señal SMPTE"); tocar(texto("Automático")); texto("Bloqueado"); check(pc("automatico") == "False") { "El computador sigue en automático" }

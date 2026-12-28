@@ -102,3 +102,7 @@ Por red de verdad contra el servidor de la rama `servidor`, con Arena y tarjetas
 ## Tablet, beta 0.7.0 (rama `tablet-solo-ver`)
 La 0.6.1 más el permiso «Solo ver» y el PIN a pedido, contra el servidor de la rama `entrega-1.1`. Todo simulado, igual que la 0.6.1.
 - [ ] En la tablet del Product Owner, con CueLine 1.1 en el PC.
+
+## Tablet, beta 0.7.1 (rama `tablet-0.7.1`)
+- La 0.7.0, en la tablet del Product Owner por wifi: encontró sola el computador, órdenes rápidas, volvió al recuperar el wifi. La hora se detenía un poco en los cuadros: en su grabación, unas 16 horas distintas por segundo de 30.
+- [ ] Revisión del Product Owner: hora pareja y botón de desactivar en En vivo.

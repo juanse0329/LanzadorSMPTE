@@ -40,6 +40,7 @@ class ServidorRed internal constructor(private val red: Red, equipo: Equipo, pri
     /** Diferencia con el reloj del computador, para decir en su hora cuándo se dio cada orden. */
     @Volatile private var diferencia = Double.NEGATIVE_INFINITY
     @Volatile private var ultimoReloj = 0.0
+    private val fluido = Fluido()
     private var hayShow = false
     private val listo = CompletableDeferred<Unit>()
     private var ultimaNota = -1L
@@ -51,6 +52,8 @@ class ServidorRed internal constructor(private val red: Red, equipo: Equipo, pri
     internal suspend fun empezar(l: Linea): Boolean {
         ambito.launch { vivir(l) }
         ambito.launch { while (isActive) { delay(2000); linea?.let { mandar(it, mapOf("tipo" to "latido")) } } }
+        // los cuadros entre un aviso y otro
+        ambito.launch { while (isActive) { delay(12); if (_estado.value.enlace == Enlace.Conectado && listo.isCompleted) { val h = fluido.ver(diferencia + ahora()); if (h != _reloj.value.hora) _reloj.update { it.copy(hora = h) } } } }
         // sin la hora por 2 segundos no se sabe qué pasa en el show: la pantalla no debe hacer creer que sí
         ambito.launch { while (isActive) { delay(200); if (_estado.value.enlace == Enlace.Conectado && listo.isCompleted && ahora() - ultimoReloj > 2000) perdido("") } }
         return withTimeoutOrNull(12000) { listo.await() } != null
@@ -111,9 +114,11 @@ class ServidorRed internal constructor(private val red: Red, equipo: Equipo, pri
                 val t = ahora()
                 m.numero("ms")?.let { diferencia = maxOf(diferencia, it - t) }
                 ultimoReloj = t
-                _reloj.value = Reloj(m.texto("hora"), m.si("sinSenal", true), m.entero("fps") ?: 30, m.si("automatico"), m.texto("cancion"), m.texto("cue"), m.entero("vuelta") ?: 0, m.si("cueBloqueado"), m.numero("cueHace") ?: 0.0,
+                fluido.poner(m.texto("hora"), m.numero("ms") ?: 0.0, m.entero("fps") ?: 30, m.si("sinSenal", true))
+                val nuevo = Reloj(fluido.ver(diferencia + t), m.si("sinSenal", true), m.entero("fps") ?: 30, m.si("automatico"), m.texto("cancion"), m.texto("cue"), m.entero("vuelta") ?: 0, m.si("cueBloqueado"), m.numero("cueHace") ?: 0.0,
                     m.objeto("siguiente")?.let { Proximo(it.texto("nombre") ?: "", it.texto("id") ?: "", it.numero("falta") ?: 0.0) }, m.si("enPausa", true), (m.numero("nivel") ?: 0.0).toFloat(),
                     m.entero("perdidas") ?: 0, m.entero("saltos") ?: 0, (m.numero("midiendo") ?: 0.0).toLong(), m.entero("tardes") ?: 0, m.entero("mayorTardanza") ?: 0)
+                _reloj.value = nuevo
                 if (hayShow) {
                     if (_estado.value.enlace == Enlace.Perdido) _estado.update { it.copy(enlace = Enlace.Conectado, porque = "") }
                     if (!listo.isCompleted) { listo.complete(Unit); linea?.plazo(4000) }
