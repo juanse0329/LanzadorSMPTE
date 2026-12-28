@@ -98,7 +98,7 @@ public partial class PanelServidor : UserControl
 
     private static string Vista(DateTime d) => (DateTime.Today - d.Date).Days switch { 0 => $"Vista hoy, {d:HH:mm}", 1 => "Vista ayer", _ => $"Vista el {d:dd/MM/yyyy}" };
 
-    private void Opciones(Tablet t)
+    private void Opciones(LanzadorSmpte.Nucleo.Tablet t)
     {
         if (Window.GetWindow(this) is not MainWindow v) return;
         v.Ventanas.Menu(t.Nombre,
