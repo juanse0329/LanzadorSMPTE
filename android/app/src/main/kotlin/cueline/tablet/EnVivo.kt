@@ -109,7 +109,7 @@ fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Flo
     val id by servidor.ver { it.cancion }
     val c = e.show.canciones.find { it.id == id }
     val lista = remember(e.show.canciones) { orden(e.show.canciones.filter { it.activa }) }
-    val conectado = e.enlace == Enlace.Conectado
+    val conectado = e.manda
 
     // 0 = línea de tiempo grande; 1 = encogida, con la lista de cues
     var pliegue by remember { mutableFloatStateOf(0f) }
@@ -140,7 +140,7 @@ fun EnVivo(servidor: Servidor, sesion: Sesion, e: Estado, avance: Animatable<Flo
                 BotonArmar(servidor, sesion, anchoArmar, altoBarra, conectado)
                 Boton("Salir", alto = altoBarra, alTocar = alSalir)
             }
-            if (!conectado) AvisoEnlace(e, servidor.equipo.nombre)
+            if (e.enlace != Enlace.Conectado) AvisoEnlace(e, servidor.equipo.nombre)
             BoxWithConstraints(Modifier.fillMaxWidth().weight(1f)) {
                 val f = if (c == null) 0f else pliegue
                 val relojLleno = min(maxHeight * .62f, letra * 1.32f + if (bajo) 32.dp + 52.dp * escalaLetra else 54.dp + 88.dp * escalaLetra)
@@ -261,7 +261,7 @@ private fun CuesDeCancion(servidor: Servidor, sesion: Sesion, antes: Estado, ele
     else {
         Texto("Mantén presionado Lanzar para hacerlo a mano", 14, color = Tono.suave)
         LazyColumn(Modifier.heightIn(max = alto).fillMaxWidth().desvanecido(12.dp).rebote(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(cues, { it.id }) { q -> RenglonCue(sesion, e, q, false, false, null, e.enlace == Enlace.Conectado) }
+            items(cues, { it.id }) { q -> RenglonCue(sesion, e, q, false, false, null, e.manda) }
         }
     }
     Boton("Cerrar", Modifier.fillMaxWidth()) { capas.cerrar() }

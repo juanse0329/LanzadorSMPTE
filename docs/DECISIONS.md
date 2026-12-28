@@ -87,3 +87,4 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | T07 | Una orden sin respuesta no se repite sola: se avisa que no se sabe si se hizo. Sin la hora por 2 segundos se apagan los controles, y se insiste en volver cada segundo | IN_PROGRESS |
 | T08 | El orden de la lista de canciones es de cada tablet, no del show | IN_PROGRESS |
 | T09 | La app pasa a llamarse «CueLine Beta» y sale de la lista el PC inventado. Sigue siendo la misma app, para poder actualizarla | IN_PROGRESS |
+| T10 | Tablet 0.7.0, para el PC 1.1: el PIN se pide en el computador con «Agregar tablet» (D085) y la tablet respeta «Solo ver»: apaga sus controles y sigue mostrando todo (D086) | APPROVED |

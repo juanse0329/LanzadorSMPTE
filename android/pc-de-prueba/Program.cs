@@ -47,7 +47,8 @@ internal static class PcDePrueba
             {
                 switch (o[0])
                 {
-                    case "pin": r = s.Pin; break;
+                    case "pin": r = s.Agregar(); break;      // como pulsar «Agregar tablet»
+                    case "permiso": foreach (var t in s.Ajustes.Tablets) s.Permitir(t.Id, v == "ver"); break;
                     case "apagar": s.Encender(false); break;
                     case "encender": s.Encender(true); break;
                     case "olvidar": foreach (var t in s.Ajustes.Tablets) s.Olvidar(t.Id); break;

@@ -129,7 +129,7 @@ private fun Latido() {
     Box(Modifier.size(20.dp).drawBehind { drawCircle(Tono.verde.copy(alpha = 1f - f), size.minDimension / 2 * (.35f + .65f * f)); drawCircle(Tono.verde, size.minDimension * .18f) })
 }
 
-/** Los números del PIN los muestra el computador y sirven una sola vez. */
+/** Los números del PIN los muestra el computador al pulsar «Agregar tablet», y sirven una sola vez. */
 @Composable
 private fun PedirPin(e: Equipo, fallo: String, alEntrar: (String, (String) -> Unit) -> Unit) {
     val capas = LocalCapas.current
@@ -138,7 +138,7 @@ private fun PedirPin(e: Equipo, fallo: String, alEntrar: (String, (String) -> Un
     var espera by remember { mutableStateOf(false) }
     Titulo("PIN de ${e.nombre}")
     Espacio(8.dp)
-    Texto("Escribe los seis números que muestra CueLine en el computador. Se pide solo la primera vez.", 15, color = Tono.suave, lineas = 3)
+    Texto("En el computador, abre la pestaña App de CueLine y pulsa «Agregar tablet». Escribe aquí los seis números. Se pide solo la primera vez.", 15, color = Tono.suave, lineas = 3)
     Espacio(16.dp)
     Campo("PIN", pin, mono = true, tipo = KeyboardType.Number) { v -> pin = v.filter(Char::isDigit).take(6); falla = "" }
     if (falla != "") { Espacio(8.dp); Texto(falla, 15, color = Tono.falla, lineas = 3) }
