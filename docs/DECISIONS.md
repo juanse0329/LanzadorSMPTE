@@ -72,3 +72,8 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D067 | Se puede salir de la grabación descartando: la canción queda como al entrar. Con Esc, si hubo cambios, pregunta. Los cues se corren arrastrándolos en la línea | APPROVED |
 | D068 | Un cue se copia a una o varias canciones y queda activo. Las acciones se duplican por grupo y se pasan a otro video de una vez; si le falta ese control, avisa y no duplica | APPROVED |
 | D069 | El modo anterior de la tarjeta sale de la app. Queda solo para las pruebas automáticas. Cambia D057 | APPROVED |
+| D080 | El servidor para tablets se empieza ya, en la rama `servidor`, sin esperar la 1.0 publicada. Cambia D032 en ese punto | APPROVED |
+| D081 | Arranca apagado y solo contesta: nunca manda nada a la red por su cuenta, para no molestar a SoundGrid. Se puede limitar a una sola red, como el wifi. Hasta 4 tablets | IN_PROGRESS |
+| D082 | Una orden de la tablet que mueve el show y llega más de 1,5 s tarde no se hace. Bloquear se acepta siempre | IN_PROGRESS |
+| D083 | Si alguien cambió o borró un cue o canción mientras la tablet lo editaba, se pregunta antes de reemplazarlo | IN_PROGRESS |
+| D084 | Conexión propia por TCP con PIN de un solo uso y clave por tablet, sin cifrar lo que viaja: es para una red propia o con clave | IN_PROGRESS |

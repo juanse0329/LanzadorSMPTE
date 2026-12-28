@@ -182,3 +182,12 @@ Datos de su registro. CueLine en AUTOMÁTICO todo el tiempo, con SoundGrid y Are
 - Falla reportada por el Product Owner con la 0.7.9 y Arena real: en una capa de efectos en piano, algunos clips dejaban de lanzarse hasta activarlos a mano. En su registro aparecen como «no hubo que soltarlo, ya no estaba activo».
 - Reproducida con Arena simulado: respondían 4 de 8 lanzamientos seguidos. Corregida: 8 de 8. 263 de 263 pruebas.
 - [x] Con Arena real: funciona (reporte del Product Owner, 2026-12-27).
+
+## Servidor para tablets (rama `servidor`)
+Tablets y Arena simuladas, en el mismo computador. 89 pruebas propias en `tests/Pruebas/PruebasServidor.cs`.
+- Entrar con PIN, volver sin él, olvidar una tablet, cinco PIN equivocados y datos dañados.
+- Órdenes tardías rechazadas; bloquear no espera a Arena.
+- Cuatro tablets con SMPTE sonando y Arena avisando cambios: 0 cortes y 0 saltos.
+- Perder una tablet no cambia el show. Puerto ocupado o red desconectada: lo dice y sigue intentando.
+- [ ] Por wifi, con la tablet real.
+- [ ] Con SoundGrid y la LV1: que no aparezcan errores de red con una tablet conectada.

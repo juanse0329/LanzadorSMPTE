@@ -286,6 +286,9 @@ public sealed class Control : IDisposable
         }
     }
 
+    /// <summary>Hace varias cosas sin que nadie más cambie el show en medio.</summary>
+    public T Junto<T>(Func<T> f) { lock (_llave) return f(); }
+
     private Cancion LaCancion(string id) => Show.Canciones.First(c => c.Id == id);
 
     public void GuardarCancion(Cancion c)
@@ -458,9 +461,10 @@ public sealed class Control : IDisposable
     public void DuplicarCue(string cancion, Cue q) => GuardarCue(cancion, q with { Id = Cue.Nuevo(), Nombre = (q.Nombre == "" ? "Cue" : q.Nombre) + " (copia)", Activo = false }, $"duplicar el {DeCue(q)}");
 
     /// <summary>Agrega las canciones de un archivo. No reemplaza las que ya existen a la misma hora.</summary>
-    public (int Nuevas, int Omitidas) Importar(string ruta)
+    public (int Nuevas, int Omitidas) Importar(string ruta) => Importar(Archivo.Leer(ruta));
+
+    public (int Nuevas, int Omitidas) Importar(Show archivo)
     {
-        var archivo = Archivo.Leer(ruta);
         var leidas = archivo.Canciones;
         var nuevas = new List<Cancion>();
         lock (_llave)
@@ -703,6 +707,9 @@ public sealed class Control : IDisposable
     }
 
     public Nota[] Notas() { lock (_notas) return [.. _notas]; }
+
+    /// <summary>Las notas posteriores a esa versión, la más reciente primero, y la versión de ahora.</summary>
+    public (int Version, Nota[] Notas) NotasDesde(int version) { lock (_notas) return (VersionNotas, version == VersionNotas ? [] : [.. _notas.Take(VersionNotas - version)]); }
 
     private async Task EscribirRegistro()
     {

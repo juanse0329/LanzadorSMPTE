@@ -11,4 +11,4 @@
 - La 0.7.9 agrega deshacer, descartar y arrastrar en la grabación, copiar cues y duplicar acciones (D066 a D069). No cambia la lectura del SMPTE ni los lanzamientos: la prueba de 2 horas puede hacerse con la 0.7.7.
 - Saltos pequeños: el audio llega incompleto desde SoundGrid o su driver, no se pierde en CueLine. No han afectado lanzamientos.
 - Si algo toca el motor en `main`, hay que llevarlo también a `renovacion-pc`.
-- Después de la 1.0: servidor en el computador y unión con la tablet (1.1).
+- En paralelo, rama `servidor`: el servidor para tablets (D080 a D084), probado con tablets y Arena simuladas. Falta la conexión en la app Android, el botón y el PIN en el PC, y probarlo por wifi con la tablet real. Ver [protocolo](docs/PROTOCOLO.md).
