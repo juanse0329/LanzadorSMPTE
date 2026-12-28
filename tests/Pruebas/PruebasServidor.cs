@@ -266,6 +266,26 @@ internal static class PruebasServidor
         await hasta(() => c.Monitor.Estado().Hora is { } h && h.Segundos(30) > 3603, 4000);
         es(await t.Pedir("marcar", new { cancion = "c1", marcados = Array.Empty<string>() }) == "hecho" && t.Dato is not null && c.BuscarCue((string)t.Dato!) is { Pendiente: true }, "marcar un cue mientras suena");
 
+        // ---------- desactivar en vivo el cue que suena, y volverlo a activar: no lanza ninguno ----------
+        {
+            c.PonerAutomatico(false);
+            c.GuardarCancion(new() { Id = "cv", Nombre = "Viva", Inicio = "05:00:00:00", Duracion = "00:01:00:00", Cues = [
+                new() { Id = "v1", Nombre = "Uno", Desfase = "00:00:01:00", Targets = [new() { Name = "Olas" }] }, new() { Id = "v2", Nombre = "Dos", Desfase = "00:00:02:00", Targets = [new() { Name = "Luces" }] },
+                new() { Id = "v3", Nombre = "Tres", Desfase = "00:00:06:00", Targets = [new() { Name = "Olas" }] }] });
+            tarjetas.Reproducir(Tc.Parse("05:00:00:10"), 30);
+            c.PonerAutomatico(true);
+            es(await hasta(() => c.Monitor.Estado().CueActual == "v2", 5000), "suena el segundo cue"); await Task.Delay(300);
+            string hasta2 = Ordenes();
+            es(await t.Pedir("alternarCue", new { id = "v2" }) == "hecho", "desactivar el que suena"); await Task.Delay(700);
+            es(Ordenes() == hasta2, "desactivar el que suena no lanza el anterior");
+            await t.Pedir("alternarCue", new { id = "v2" }); await Task.Delay(700);
+            es(Ordenes() == hasta2, "volver a activarlo no lo lanza otra vez: " + Ordenes()[hasta2.Length..]);
+            await t.Pedir("alternarCue", new { id = "v3" });
+            es(await hasta(() => c.Monitor.Estado().Hora is { } h && h.Segundos(30) > 18007, 6000) && Ordenes() == hasta2, "un cue desactivado en vivo no se lanza al llegar su hora");
+            c.PonerAutomatico(false); tarjetas.Cortar(); c.BorrarCancion("cv");
+            tarjetas.Reproducir(Tc.Parse("01:00:03:00"), 30); await Task.Delay(500);
+        }
+
         // ---------- cuatro tablets, Arena grande y una que no recibe: el SMPTE no se entera ----------
         for (int i = 0; i < 12; i++) falso.Capas.Add([.. Enumerable.Range(0, 60).Select(k => new ArenaFalso.Clip { Id = 1000 + i * 100 + k, Nombre = $"V{i}-{k}" })]);
         var varias = new List<TabletFalsa>();
