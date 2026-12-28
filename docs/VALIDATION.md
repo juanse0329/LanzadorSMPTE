@@ -89,4 +89,4 @@ Todo simulado, en emulador: 17 pruebas del núcleo y el recorrido completo.
 Todo simulado, en emulador: 22 pruebas del núcleo y el recorrido completo, que ahora incluye tiempo activo, duplicar acciones a otro video, copiar a otra canción, deshacer y rehacer, arrastrar un cue, descartar una grabación, y buscar y ordenar canciones.
 - El modo demo no sabe qué videos están en piano: no simula que se suelten al salir de la canción (D070).
 - El comportamiento de los clips en piano y de los controles que regresan se probó con Arena real solo en el PC.
-- [ ] En la tablet del Product Owner.
+- [x] Versión aprobada por el Product Owner (2026-12-27).
