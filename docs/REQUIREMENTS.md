@@ -88,7 +88,7 @@ Una acción ya cargada se puede abrir, cambiar y guardar en su mismo lugar, sin 
 - **Llenado:** corre una sola vez por cue en cada ventana. Las listas se actualizan en su sitio, sin volver a crearse.
 
 ### Control desde tablet (1.1)
-Pedido por el Product Owner el 2026-12-23. **El servidor del computador no se empieza hasta que la 1.0 esté estable.** La app de la tablet se adelanta en modo demo, en la rama `android-tablet` (2026-12-25). La usaría él mismo para operar lejos del computador.
+Pedido por el Product Owner el 2026-12-23. El servidor del computador se empezó el 2026-12-27 en la rama `servidor` (D080). La app de la tablet se adelanta en modo demo, en la rama `android-tablet` (2026-12-25). La usaría él mismo para operar lejos del computador.
 
 - **Alcance:** todos los controles de la app del computador: canciones, cues y escenas, lanzar, AUTOMÁTICO/BLOQUEADO, simulador, cambio de tarjeta y canal, conexión con Arena, estabilidad y registro.
 - **Reparto:** el computador sigue leyendo el SMPTE, decidiendo y lanzando. La tablet muestra y ordena. El sonido del simulador sale por la tarjeta del computador.
@@ -105,4 +105,4 @@ Aprobado por el Product Owner (2026-12-23):
 - Si se pierde la conexión: aviso claro, controles inactivos y reconexión sola. El show sigue en el computador.
 - Confirmar antes de cambiar de tarjeta o encender el simulador si está llegando SMPTE.
 
-Por definir al planear la entrega: qué pasa si la tablet y el computador editan lo mismo a la vez.
+Si la tablet y el computador editan lo mismo a la vez: la tablet pregunta antes de pisar un cambio que no había visto (D083). Falta lo mismo en los editores del computador, que hoy guardan sin preguntar.

@@ -782,6 +782,9 @@ using (var falso = new ArenaFalso(puerto))
     Es(recortes.Count == 3 && recortes.TrueForAll(x => x.Audio.Length == 24000) && Monitor.Hueco(recortes[1].Audio) > 480, "medio segundo de audio por salto: " + string.Join(" ", recortes.Select(x => x.Audio.Length)));
 }
 
+// ---------- servidor para tablets ----------
+await PruebasServidor.Correr(Es, Hasta, puerto + 20);
+
 // ---------- resistencia: la causa de las caídas del prototipo ----------
 int segundos = args.Length > 0 ? int.Parse(args[0]) : 20;
 {

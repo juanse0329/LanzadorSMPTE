@@ -195,3 +195,20 @@ La misma 0.7.11, más el traspaso del show desde la beta.
 ## CueLine 1.0.1 (rama `entrega-1.0.1`)
 Solo cambia cómo se mueven las listas. Comprobado en Windows en las tres, a mitad y al final de la canción.
 - [ ] Revisión del Product Owner.
+
+## Servidor para tablets (rama `servidor`)
+Tablets y Arena simuladas, en el mismo computador. 89 pruebas propias en `tests/Pruebas/PruebasServidor.cs`.
+- Entrar con PIN, volver sin él, olvidar una tablet, cinco PIN equivocados y datos dañados.
+- Órdenes tardías rechazadas; bloquear no espera a Arena.
+- Cuatro tablets con SMPTE sonando y Arena avisando cambios: 0 cortes y 0 saltos.
+- Perder una tablet no cambia el show. Puerto ocupado o red desconectada: lo dice y sigue intentando.
+- En Windows: 359 de 359 pruebas. Con el programa abierto, sin `--servidor` no contesta nada; con él, se deja encontrar y saluda.
+- [ ] Por wifi, con la tablet real.
+- [ ] Con SoundGrid y la LV1: que no aparezcan errores de red con una tablet conectada.
+
+## CueLine 1.1.0 (rama `entrega-1.1`)
+La 1.0.1 más el servidor y sus opciones en la pestaña App. 373 de 373 pruebas del núcleo, con Arena y tablets simuladas.
+- PIN solo al pulsar «Agregar tablet», vence y sirve una vez. «Solo ver» lo impide el computador, no la tablet.
+- [ ] Con la tablet real por wifi: encontrar el computador, PIN, lanzar, perder el wifi y volver.
+- [ ] Con la LV1 y SoundGrid funcionando: que no aparezcan errores con la tablet conectada.
+- [ ] Revisión del Product Owner.

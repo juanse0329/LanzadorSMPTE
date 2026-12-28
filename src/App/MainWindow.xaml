@@ -167,6 +167,7 @@
                   <Button x:Name="BotonActualizar" Content="Actualizar y reiniciar" Click="AlActualizar" Style="{StaticResource BotonLleno}" Visibility="Collapsed"/>
                 </WrapPanel>
               </StackPanel></local:Placa>
+              <local:PanelServidor x:Name="PanelServidor" Margin="0,12,0,0"/>
               <local:Placa Margin="0,12,0,0"><StackPanel>
                 <TextBlock Text="Apariencia" Style="{StaticResource Titulo}"/>
                 <CheckBox x:Name="ConEfectos" Content="Vidrio, difuminados y movimiento" Click="AlEfectos" Margin="0,12,0,0"/>

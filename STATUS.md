@@ -10,4 +10,4 @@
 - La 0.7.7 operó en AUTOMÁTICO un show real completo el 2026-12-27: 39 acciones enviadas sin error, aunque algunos clips en piano no respondieron. Corregido en la 0.7.10 y probado con Arena real. Ver [validación](docs/VALIDATION.md).
 - La 0.7.9 agrega deshacer, descartar y arrastrar en la grabación, copiar cues y duplicar acciones (D066 a D069). No cambia la lectura del SMPTE ni los lanzamientos: la prueba de 2 horas puede hacerse con la 0.7.7.
 - Saltos pequeños: el audio llega incompleto desde SoundGrid o su driver, no se pierde en CueLine. No han afectado lanzamientos.
-- Después de la 1.0: servidor en el computador y unión con la tablet (1.1).
+- 1.1: el servidor y sus opciones están en la rama `entrega-1.1`, que reemplaza a `servidor`; la tablet, en `android-tablet`. Hablan el mismo idioma, ver [protocolo](docs/PROTOCOLO.md). Falta probarlo por wifi con la tablet real.

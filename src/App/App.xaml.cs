@@ -22,6 +22,8 @@ public partial class App : Application
     private Mutex? _unica;
     private Control? _control;
     private ServicioAudio? _audio;
+    /// <summary>Atiende a las tablets. Apagado hasta que la persona lo encienda.</summary>
+    public static Servidor? Servidor { get; private set; }
 
     [LibraryImport("kernel32.dll")]
     private static partial uint SetThreadExecutionState(uint estado);
@@ -77,6 +79,8 @@ public partial class App : Application
         _audio = new ServicioAudio(_control);
         _audio.Buscar();
         _audio.Elegir(_control.Show.Entrada, _control.Show.Salida);
+        Servidor = new Servidor(_control, new TarjetasDeLaApp(_control, _audio, Dispatcher), carpeta, System.Reflection.Assembly.GetExecutingAssembly().GetName().Version?.ToString(3) ?? "");
+        if (e.Args.Contains("--servidor")) Servidor.Encender(true);
         var act = new Actualizador(_control, Arg("--fuente"));
         var v = new MainWindow(_control, _audio, act);
         MainWindow = v;
@@ -131,6 +135,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        Servidor?.Dispose();
         _audio?.Dispose();
         _control?.Dispose();
         base.OnExit(e);

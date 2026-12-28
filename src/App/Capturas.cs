@@ -85,6 +85,42 @@ internal static class Capturas
         if (Relleno.Inicios - antes != 2 || d1 > 0.01 || d2 > 0.01) throw new InvalidOperationException("El llenado no es continuo");
     }
 
+    /// <summary>Enciende el servidor desde la pestaña App, deja entrar una tablet, le cambia el permiso y la quita, todo con los botones.</summary>
+    private static async Task ProbarServidor(MainWindow v, Control c, Action<System.Windows.Controls.Primitives.ButtonBase> clic, Func<string, System.Windows.Controls.Button> boton, Action<string> foto)
+    {
+        var s = App.Servidor!;
+        var p = v.PanelServidor;
+        async Task Hasta(Func<bool> f, string que) { for (int i = 0; i < 60 && !f(); i++) await Task.Delay(100); if (!f()) throw new InvalidOperationException("Servidor: " + que); }
+        void Poner(bool si) { p.Encendido.IsChecked = si; clic(p.Encendido); }
+        v.Pestanas.SelectedIndex = 4;
+        await Task.Delay(400);
+        if (s.Abierto || s.Ajustes.Encendido) throw new InvalidOperationException("El servidor no arrancó apagado");
+        Poner(true);
+        await Hasta(() => s.Abierto && p.Estado.Text.StartsWith("Encendido. Ninguna") && p.Direcciones.Children.Count > 0, "no encendió: " + s.Estado);
+        p.Nombre.Text = "Mesa de video"; p.AlNombrar(p, new RoutedEventArgs());
+        if (s.Equipo != "Mesa de video") throw new InvalidOperationException("No cambió el nombre");
+        clic(p.BotonAgregar);
+        await Hasta(() => s.Pin.Length == 6 && p.CajaPin.IsVisible && p.Vence.Text.StartsWith("Vence en"), "no mostró el PIN");
+        p.CajaPin.BringIntoView(); await Task.Delay(400); foto("servidor-pin");
+        using (var t = new System.Net.Sockets.TcpClient())
+        {
+            await t.ConnectAsync("127.0.0.1", s.Ajustes.Puerto);
+            var r = new StreamReader(t.GetStream());
+            await r.ReadLineAsync();
+            await t.GetStream().WriteAsync(System.Text.Encoding.UTF8.GetBytes($"{{\"tipo\":\"vincular\",\"protocolo\":1,\"tablet\":\"tablet-de-prueba\",\"nombre\":\"Tablet de prueba\",\"pin\":\"{s.Pin}\"}}\n"));
+            await Hasta(() => s.Conectadas.Length == 1 && !p.CajaPin.IsVisible && p.Lista.Children.Count == 1 && p.Estado.Text == "Encendido. 1 tablet conectada.", "no entró la tablet");
+            p.Lista.BringIntoView(); await Task.Delay(400); foto("servidor-conectada");
+            clic(boton("Control completo")); await Task.Delay(700); foto("servidor-permiso");
+            clic(boton("Solo ver")); await Task.Delay(700);
+            await Hasta(() => s.Ajustes.Tablets[0].SoloVer, "no quedó en solo ver");
+        }
+        s.Olvidar("tablet-de-prueba");
+        await Hasta(() => p.Lista.Children.Count == 0 && p.SinTablets.IsVisible, "no se quitó la tablet");
+        Poner(false);
+        await Hasta(() => !s.Abierto && !p.Abierto.IsVisible, "no apagó");
+        c.Anotar(Nivel.Info, "Servidor: encender, PIN, permiso, quitar y apagar desde la pestaña App");
+    }
+
     public static async Task Hacer(MainWindow v, Control c, ServicioAudio audio, string destino)
     {
         Activas = true;
@@ -151,6 +187,8 @@ internal static class Capturas
             v.Vista!.Pestana(0);
             await ProbarAcople(v, c);
             for (int i = 0; i < 5; i++) { v.Pestanas.SelectedIndex = i; await Task.Delay(400); Foto(v, $"principal-{i + 1}"); }
+            await ProbarServidor(v, c, Clic, Boton, n => Foto(v, n));
+            v.Pestanas.SelectedIndex = 0; await Task.Delay(300);
             v.Ventanas.Usado(Boton("Editar"));
             var ed = new CueVentana(c, c.Show.Canciones[0].Id, c.Show.Canciones[0].Cues[0]);
             v.Ventanas.Abrir(ed, 1080, grande: true);

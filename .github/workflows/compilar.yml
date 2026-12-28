@@ -62,7 +62,9 @@ jobs:
             mkdir (Split-Path $beta) -Force | Out-Null; Copy-Item tests/demo.json $beta -Force
             Set-Content "$mio\show.json" '{"canciones":[{"id":"vieja","nombre":"La de antes","inicio":"01:00:00:00","cues":[]}]}'
             $hb = (Get-FileHash $beta).Hash; $tenia = Get-Content "$mio\show.json" -Raw
-            Start-Process $exe; Start-Sleep 8
+            Start-Process $exe
+            # la máquina a veces va lenta: se espera a que corrija el acceso, no un tiempo fijo
+            for ($i = 0; $i -lt 30 -and -not (Test-Path "$esc\CueLine.lnk"); $i++) { Start-Sleep 1 }; Start-Sleep 4
             Get-Process LanzadorSMPTE -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 2
             $trajo = (Get-Content "$mio\show.json" -Raw) -match "Canción de prueba 1"
             $guardo = (Get-Content "$mio\show antes de la 1.0.json" -Raw) -eq $tenia

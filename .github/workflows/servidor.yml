@@ -1,0 +1,62 @@
+name: Servidor
+# Prueba el servidor para tablets en Windows. No publica nada.
+on:
+  push:
+    branches: [servidor]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with: { dotnet-version: 10.0.x }
+      - name: Probar el núcleo y el servidor
+        run: dotnet run --project tests/Pruebas -c Release -- 20
+      - name: Compilar el programa
+        shell: pwsh
+        run: |
+          dotnet build src/App -c Release -o normal
+          if ($LASTEXITCODE) { exit 1 }
+          dotnet build src/App -c Release -o beta -p:Beta=true
+          if ($LASTEXITCODE) { exit 1 }
+      - name: Encontrarlo y saludarlo con el programa abierto
+        shell: pwsh
+        run: |
+          function Preguntar {
+            $u = [Net.Sockets.UdpClient]::new(0); $u.Client.ReceiveTimeout = 1500
+            $b = [Text.Encoding]::ASCII.GetBytes("CUELINE?"); [void]$u.Send($b, $b.Length, "127.0.0.1", 47810)
+            $de = [Net.IPEndPoint]::new([Net.IPAddress]::Any, 0)
+            try { [Text.Encoding]::UTF8.GetString($u.Receive([ref]$de)) } catch { "" } finally { $u.Dispose() }
+          }
+          function Abrir($carpeta, $extra) {
+            mkdir $carpeta | Out-Null      # show vacío: con cambios sin guardar, al cerrar pregunta
+            Start-Process beta/CueLineBeta.exe -ArgumentList (@("--carpeta","$pwd\$carpeta") + $extra) -PassThru
+          }
+          # sin pedirlo, no abre nada en la red
+          $p = Abrir "apagado" @(); Start-Sleep 10
+          $r = Preguntar; $vivo = -not $p.HasExited; $p.Kill(); $p.WaitForExit()
+          Write-Host "Apagado: programa abierto $vivo, respuesta «$r»"
+          if ($r -or -not $vivo) { exit 1 }
+          $p = Abrir "encendido" @("--servidor")
+          for ($i = 0; $i -lt 15 -and -not ($r = Preguntar); $i++) { Start-Sleep 1 }
+          Write-Host "Encendido: $r"
+          $t = [Net.Sockets.TcpClient]::new("127.0.0.1", 47810); $t.ReceiveTimeout = 5000
+          $hola = [IO.StreamReader]::new($t.GetStream()).ReadLine(); Write-Host "Saludo: $hola"; $t.Dispose()
+          function Cerrar($p) {
+            $p.Refresh(); $w = $p.MainWindowTitle; $t = [Diagnostics.Stopwatch]::StartNew(); $pidio = $p.CloseMainWindow()
+            $ok = $p.WaitForExit(15000); $p.Refresh()
+            Write-Host "Ventana «$w», aceptó $pidio, cerró $ok en $($t.ElapsedMilliseconds) ms$(if (-not $ok) { ", ahora muestra «$($p.MainWindowTitle)»" })"
+            if (-not $ok) { $p.Kill() }
+            $ok
+          }
+          # con el servidor atendiendo y una conexión abierta debe cerrar igual que sin él
+          Start-Sleep 8; $t = [Net.Sockets.TcpClient]::new("127.0.0.1", 47810)
+          $con = Cerrar $p; $t.Dispose()
+          $p = Abrir "sinservidor" @(); Start-Sleep 12; $sin = Cerrar $p
+          Get-Content encendido/registro-*.txt
+          Write-Host "Cerró con servidor: $con. Sin servidor: $sin"
+          if (-not ($con -and $sin)) { exit 1 }
+          if ($r -notmatch '"protocolo":1' -or $hola -notmatch '"tipo":"hola"') { exit 1 }

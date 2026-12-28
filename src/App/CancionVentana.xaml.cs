@@ -9,11 +9,13 @@ public partial class CancionVentana : Hoja
     private static readonly string[] Paleta = ["#5FD38A", "#4DB6E5", "#7C8CF8", "#C77DFF", "#F472B6", "#FF7B6E", "#F2B84B", "#C5D24B", "#A0A9B0"];
     private readonly Control _c;
     private readonly Cancion _antes;
+    private readonly bool _nueva;
 
     public CancionVentana(Control control, Cancion? cancion)
     {
         _c = control;
         _antes = cancion ?? new Cancion { Inicio = "", Color = Paleta[control.Show.Canciones.Count % (Paleta.Length - 1)] };
+        _nueva = cancion is null;
         InitializeComponent();
         Encabezado.Text = cancion is null ? "Agregar canción" : "Editar canción";
         Nombre.Text = _antes.Nombre;
@@ -54,7 +56,9 @@ public partial class CancionVentana : Hoja
                 dura = b.Menos(a, Fps).ToString();
             }
             // se parte de la versión guardada, por si algo cambió mientras la ventana estaba abierta
-            var baseC = _c.Show.Canciones.FirstOrDefault(c => c.Id == _antes.Id) ?? _antes;
+            var hoy = _c.Show.Canciones.FirstOrDefault(c => c.Id == _antes.Id);
+            if (!_nueva && (hoy is null || (hoy.Nombre, hoy.Inicio, hoy.Duracion, hoy.Color, hoy.Activa) != (_antes.Nombre, _antes.Inicio, _antes.Duracion, _antes.Color, _antes.Activa)) && !CueVentana.Choque(this, hoy is null, "la canción")) return;
+            var baseC = hoy ?? _antes;
             _c.GuardarCancion(baseC with { Nombre = Nombre.Text.Trim(), Inicio = a.ToString(), Duracion = dura,
                 Color = ((string[])Colores.Tag)[Math.Max(0, Colores.SelectedIndex)], Activa = Activa.IsChecked == true });
             Close();
