@@ -45,8 +45,18 @@ jobs:
           Write-Host "Encendido: $r"
           $t = [Net.Sockets.TcpClient]::new("127.0.0.1", 47810); $t.ReceiveTimeout = 5000
           $hola = [IO.StreamReader]::new($t.GetStream()).ReadLine(); Write-Host "Saludo: $hola"; $t.Dispose()
-          # al cerrar la ventana, todo termina bien
-          [void]$p.CloseMainWindow(); $cerro = $p.WaitForExit(15000); if (-not $cerro) { $p.Kill() }
+          function Cerrar($p) {
+            $p.Refresh(); $w = $p.MainWindowTitle; $t = [Diagnostics.Stopwatch]::StartNew(); $pidio = $p.CloseMainWindow()
+            $ok = $p.WaitForExit(15000); $p.Refresh()
+            Write-Host "Ventana «$w», aceptó $pidio, cerró $ok en $($t.ElapsedMilliseconds) ms$(if (-not $ok) { ", ahora muestra «$($p.MainWindowTitle)»" })"
+            if (-not $ok) { $p.Kill() }
+            $ok
+          }
+          # con el servidor atendiendo y una conexión abierta debe cerrar igual que sin él
+          Start-Sleep 8; $t = [Net.Sockets.TcpClient]::new("127.0.0.1", 47810)
+          $con = Cerrar $p; $t.Dispose()
+          $p = Abrir "sinservidor" @(); Start-Sleep 12; $sin = Cerrar $p
           Get-Content encendido/registro-*.txt
-          Write-Host "Cerró solo: $cerro"
+          Write-Host "Cerró con servidor: $con. Sin servidor: $sin"
+          if ($con -ne $sin) { exit 1 }
           if ($r -notmatch '"protocolo":1' -or $hola -notmatch '"tipo":"hola"') { exit 1 }
