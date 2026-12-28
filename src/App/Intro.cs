@@ -109,7 +109,7 @@ public sealed class Intro : FrameworkElement
         double k = t - Letras, r = 330 * (1 - Math.Pow(1 - Lim(k / Abre), 2.2)) + 6, izq = 640 - r, der = 640 + r;
         const double f = 70;
         Brush Abierto(double a) => Franja(Verde, (izq - f, 0), (izq, a), (der, a), (der + f, 0));
-        void Contorno(Brush b, double ancho) => c.DrawGeometry(null, Congelar(new Pen(b, ancho)), Texto);
+        void Contorno(Brush b, double ancho) => c.DrawGeometry(null, Congelar(new Pen(b, ancho) { LineJoin = ancho < 3 ? PenLineJoin.Miter : PenLineJoin.Round }), Texto);
 
         // el frente que las abre va encendido y se calma
         double s = Lim((k - Abre * .55) / .42), fuerza = 1 - s * s * (3 - 2 * s);
