@@ -247,6 +247,10 @@ private fun Canciones(servidor: ServidorDemo, sesion: Sesion, e: Estado, avance:
     // si empieza a sonar otra canción, la búsqueda se quita sola: en el show nada debe quedar escondido
     LaunchedEffect(foco) { if (foco != null && busca != "") { busca = ""; buscando = false; withFrameNanos { } }; aMano.clear(); val i = ordenadas(e.show.canciones, e.show.orden).indexOfFirst { it.id == foco }; lista.animateScrollToItem(maxOf(0, i)) }
 
+    // al buscar u ordenar, la lista vuelve arriba, o a la canción que suena
+    var vista by remember { mutableStateOf(busca to e.show.orden) }
+    LaunchedEffect(busca, e.show.orden) { val v = busca to e.show.orden; if (v != vista) { vista = v; lista.scrollToItem(maxOf(0, canciones.indexOfFirst { it.id == foco })) } }
+
     BarraEscena(servidor, sesion, e, buscando, { buscando = !buscando; busca = "" }, alSalir, alReiniciar)
     if (buscando) Buscador(sesion, e, busca, { busca = it }) { buscando = false; busca = "" }
     if (busca != "" && canciones.isEmpty()) Texto("Ninguna canción con ese nombre o esa hora.", 17, color = Tono.suave, lineas = 2, modifier = Modifier.padding(top = 14.dp))
