@@ -49,7 +49,7 @@ class Actualizador(ctx: Context, private val ambito: CoroutineScope) {
         private set
     private var bajada: File? = null
 
-    suspend fun vigilar() { while (true) { buscarAhora(false); delay(6 * 3_600_000L) } }
+    suspend fun vigilar() { while (true) { buscarAhora(false); delay(20 * 60_000L) } }
     fun buscar() { ambito.launch { buscarAhora(true) } }
 
     private suspend fun buscarAhora(pedida: Boolean) {

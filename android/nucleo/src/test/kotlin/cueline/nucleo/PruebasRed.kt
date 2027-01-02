@@ -72,6 +72,17 @@ class PruebasFluido {
     }
 }
 
+class PruebasVia {
+    private fun ip(t: String) = java.net.InetAddress.getByName(t)
+    @Test fun sabeHastaDondeLlega() {
+        val v = Via(Camino.Usb, listOf(ip("192.168.42.129") to 24, ip("10.1.2.3") to 20, ip("fe80::1") to 64))
+        for (si in listOf("192.168.42.1", "192.168.42.255", "10.1.0.1", "10.1.15.254")) assertTrue(v.alcanza(ip(si)), si)
+        for (no in listOf("192.168.43.1", "10.1.16.1", "192.168.1.5", "fe80::2")) assertTrue(!v.alcanza(ip(no)), no)
+        assertEquals(listOf("192.168.42.255", "10.1.15.255"), v.todos.map { it.hostAddress })
+        assertEquals(listOf(Camino.Usb, Camino.Cable, Camino.Wifi, Camino.Otro), Camino.entries.sorted())
+    }
+}
+
 /** Contra el servidor de verdad del programa de Windows. Solo corren si CUELINE_PC dice en qué puerto está (ver android/pc-de-prueba). */
 class PruebasRed {
     private val puerto = System.getenv("CUELINE_PC")?.toIntOrNull()
@@ -204,4 +215,37 @@ class PruebasRed {
         pc("olvidar"); hasta("fuera", 6000) { s.e.enlace == Enlace.Fuera }; assertTrue("PIN" in s.e.porque)
         s.cerrar(); cable.cerrar()
     }
+
+    /** El mismo computador por dos redes inventadas: el «cable USB» es 127.0.0.1 y el «wifi», la dirección propia de esta máquina. */
+    @Test fun prefiereElCableYCambiaSola() = conPc { kotlinx.coroutines.coroutineScope {
+        fun via(c: Camino, d: String) = java.net.InetAddress.getByName(d).let { ip -> Via(c, listOf(ip to 32), { it.bind(InetSocketAddress(ip, 0)) }, { it.bind(InetSocketAddress(ip, 0)) }) }
+        val propia = java.net.NetworkInterface.getNetworkInterfaces().toList().filter { it.isUp && !it.isLoopback }.flatMap { it.interfaceAddresses }.first { it.address is java.net.Inet4Address }.address.hostAddress!!
+        val wifi = via(Camino.Wifi, propia); val usb = via(Camino.Usb, "127.0.0.1")
+        var hay = listOf(wifi, usb)
+        val red = Red(Recuerdo(), "Tablet E") { hay }
+        val v = red.buscar(puerto!!).toList().filter { it.nombre == "PC de prueba" && it.camino != Camino.Otro }.distinct()
+        assertEquals(setOf(propia to Camino.Wifi, "127.0.0.1" to Camino.Usb), v.map { it.ip to it.camino }.toSet())
+        val s = when (val x = red.entrar("127.0.0.1", puerto, pc("pin"))) { is Llegada.Dentro -> x.servidor; else -> error("$x") }
+        assertEquals(Camino.Usb, s.e.camino)
+        // se suelta el cable en plena canción: pasa al wifi, y la orden siguiente llega
+        s.bien(Orden.Reproducir("01:00:01:00", 30)); hasta("suena") { !s.r.sinSenal && s.r.cancion == "c1" && !s.r.enPausa }
+        hay = listOf(wifi); val t = System.nanoTime(); hasta("avisa") { s.e.enlace == Enlace.Perdido }
+        hasta("sigue por wifi", 5000) { s.e.enlace == Enlace.Conectado && s.e.camino == Camino.Wifi }; println("Del cable al wifi en ${(System.nanoTime() - t) / 1_000_000} ms")
+        assertEquals(propia, s.equipo.ip)
+        // vuelve el cable: mientras suena no se toca la conexión
+        hay = listOf(wifi, usb); val fin = System.nanoTime() + 4_000_000_000L
+        while (System.nanoTime() < fin) { assertEquals(Camino.Wifi, s.e.camino); assertEquals(Enlace.Conectado, s.e.enlace); delay(50) }
+        // con el SMPTE quieto pasa al cable sin mostrar que se cayó
+        s.bien(Orden.Cortar); var cayo = false; val mira = async { s.estado.collect { if (it.enlace != Enlace.Conectado) cayo = true } }
+        hasta("vuelve al cable", 16000) { s.e.camino == Camino.Usb }; delay(500); mira.cancel()
+        assertTrue(!cayo, "se vio como una caída"); assertEquals("127.0.0.1", s.equipo.ip); hasta("el show sigue a la vista") { s.e.show.canciones.size == 2 }
+        s.bien(Orden.Automatico(true)); hasta("manda por el cable") { s.r.automatico }; s.bien(Orden.Automatico(false))
+        // si el cable está pero por ahí no contesta nadie, se queda en el wifi
+        hay = listOf(wifi); hasta("otra vez wifi", 8000) { s.e.camino == Camino.Wifi && s.e.enlace == Enlace.Conectado }
+        hay = listOf(wifi, Via(Camino.Usb, listOf(java.net.InetAddress.getByName("10.255.255.1") to 32), { throw java.io.IOException("sin salida") }, { throw java.io.IOException("sin salida") }))
+        delay(3000); assertEquals(Camino.Wifi, s.e.camino); assertEquals(Enlace.Conectado, s.e.enlace)
+        // se va el wifi y queda el cable: también cambia
+        hay = listOf(usb); pc("apagar"); hasta("se cortó") { s.e.enlace == Enlace.Perdido }; pc("encender"); hasta("entra por el cable", 25000) { s.e.camino == Camino.Usb && s.e.enlace == Enlace.Conectado }
+        s.cerrar()
+    } }
 }

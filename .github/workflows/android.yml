@@ -6,14 +6,31 @@ on:
 permissions:
   contents: read
 jobs:
+  buscar:
+    # Al integrar, si esto mismo ya pasó todas las pruebas en su rama, se publica lo que se probó, sin repetirlas.
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read }
+    outputs: { id: "${{ steps.x.outputs.id }}" }
+    steps:
+      - id: x
+        env: { GH_TOKEN: "${{ github.token }}", R: "${{ github.repository }}" }
+        run: |
+          [ "$GITHUB_REF" = refs/heads/android-tablet ] || exit 0
+          arbol=$(gh api "repos/$R/git/commits/$GITHUB_SHA" --jq .tree.sha)
+          for id in $(gh api "repos/$R/actions/workflows/android.yml/runs?status=success&event=push&per_page=40" --jq ".workflow_runs[]|select(.head_commit.tree_id==\"$arbol\" and .head_repository.full_name==\"$R\")|.id"); do
+            if [ -n "$(gh api "repos/$R/actions/runs/$id/artifacts" --jq '.artifacts[]|select(.name=="CueLine-tablet-demo" and .expired==false)|.id')" ]; then echo "Ya probado en $id"; echo "id=$id" >> "$GITHUB_OUTPUT"; exit 0; fi
+          done
+          echo "Sin prueba anterior de estos mismos archivos: se prueba todo"
   tablet:
+    needs: buscar
+    if: needs.buscar.outputs.id == ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       # el servidor de verdad del programa de Windows, para probar la conexión contra él
       - uses: actions/checkout@v4
-        with: { ref: entrega-1.1.1, path: pc }
+        with: { ref: main, path: pc }
       - uses: actions/setup-dotnet@v4
         with: { dotnet-version: 10.0.x }
       - name: Abrir el computador de prueba
@@ -90,7 +107,6 @@ jobs:
   guardar-firma:
     # La copia de la firma no depende del recorrido. No reemplaza una que ya exista.
     needs: tablet
-    if: always()
     runs-on: ubuntu-latest
     permissions: { contents: write }
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
@@ -100,15 +116,15 @@ jobs:
       - run: |
           if [ -f publicar/firma.cifrada ]; then gh release upload tablet publicar/firma.cifrada; echo "Copia permanente de la firma guardada"; else echo "Nada que guardar"; fi
   publicar:
-    if: github.ref == 'refs/heads/android-tablet'
+    if: ${{ !cancelled() && github.ref == 'refs/heads/android-tablet' && needs.buscar.result == 'success' && (needs.tablet.result == 'success' || needs.buscar.outputs.id != '') }}
     # Solo si pasó todo y la versión cambió. Va como versión previa: el programa de Windows no la ve.
-    needs: tablet
+    needs: [buscar, tablet]
     runs-on: ubuntu-latest
-    permissions: { contents: write }
+    permissions: { contents: write, actions: read }
     env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
     steps:
       - uses: actions/download-artifact@v4
-        with: { name: CueLine-tablet-demo, path: publicar }
+        with: { name: CueLine-tablet-demo, path: publicar, run-id: "${{ needs.buscar.outputs.id || github.run_id }}", github-token: "${{ github.token }}" }
       - run: |
           v=$(jq -r .version publicar/tablet.json)
           curl -sfL "https://github.com/$GH_REPO/releases/download/tablet/tablet.json" -o antes.json || echo '{}' > antes.json
