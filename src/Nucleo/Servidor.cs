@@ -38,13 +38,18 @@ public sealed record AjustesServidor
 {
     public bool Encendido { get; init; }
     public int Puerto { get; init; } = Servidor.PuertoNormal;
-    /// <summary>Nombre de la única red por la que atiende, por ejemplo «Wi-Fi». Vacío = todas.</summary>
+    /// <summary>Hasta la 1.1, el nombre de la única red. Se lee para pasarlo a Redes.</summary>
     public string Red { get; init; } = "";
+    /// <summary>Nombres de las redes por las que atiende, por ejemplo «Wi-Fi». Ninguna = todas.</summary>
+    public List<string> Redes { get; init; } = [];
     /// <summary>Cómo se llama en las tablets. Vacío = el nombre del computador.</summary>
     public string Nombre { get; init; } = "";
     public string Id { get; init; } = Cue.Nuevo();
     public List<Tablet> Tablets { get; init; } = [];
 }
+
+/// <summary>Una red de este computador. Adaptador es su nombre en Windows; Nombre, el que se muestra y se guarda.</summary>
+public sealed record RedLocal(string Nombre, string Ip, string Adaptador);
 
 /// <summary>
 /// Deja ver y manejar CueLine desde la red local. Solo muestra y pide: el SMPTE, los cues y Arena siguen en Control.
@@ -104,7 +109,7 @@ public sealed partial class Servidor : IDisposable
 
     private static AjustesServidor Validos(AjustesServidor? a) => a is null ? new() : a with
     {
-        Red = a.Red ?? "", Nombre = a.Nombre ?? "", Id = string.IsNullOrEmpty(a.Id) ? Cue.Nuevo() : a.Id, Puerto = a.Puerto is > 0 and < 65536 ? a.Puerto : PuertoNormal,
+        Red = "", Redes = a.Redes is { Count: > 0 } varias ? [.. varias.Where(r => !string.IsNullOrEmpty(r)).Distinct()] : string.IsNullOrEmpty(a.Red) ? [] : [a.Red], Nombre = a.Nombre ?? "", Id = string.IsNullOrEmpty(a.Id) ? Cue.Nuevo() : a.Id, Puerto = a.Puerto is > 0 and < 65536 ? a.Puerto : PuertoNormal,
         Tablets = [.. (a.Tablets ?? []).Where(t => t is { Id.Length: > 0, Nombre: not null, Clave.Length: 64 })]
     };
 
@@ -139,13 +144,15 @@ public sealed partial class Servidor : IDisposable
     }
     private bool SoloVe(string tablet) { lock (_llave) return _a.Tablets.Find(t => t.Id == tablet)?.SoloVer ?? true; }
 
-    public void Configurar(int puerto, string red)
+    /// <summary>redes: por cuáles atiende. Ninguna = todas.</summary>
+    public void Configurar(int puerto, params string[] redes)
     {
+        List<string> nuevas = [.. redes.Where(r => r != "").Distinct()];
         if (puerto is < 1024 or > 65535) throw new FormatException("Puerto: escribe un número entre 1024 y 65535.");
         lock (_llave)
         {
-            if (puerto == _a.Puerto && red == _a.Red) return;
-            Guardar(_a with { Puerto = puerto, Red = red });
+            if (puerto == _a.Puerto && nuevas.SequenceEqual(_a.Redes)) return;
+            Guardar(_a with { Puerto = puerto, Redes = nuevas });
             if (_corte is null) return;
             Cerrar("Cambiando de red…");
             Abrir();
@@ -164,16 +171,30 @@ public sealed partial class Servidor : IDisposable
         foreach (var x in suyos) x.Cortar();
     }
 
-    /// <summary>Las redes de este computador: nombre y dirección.</summary>
-    public static (string Red, string Ip)[] Redes()
+    /// <summary>La red que crea el anclaje USB de una tablet. Windows le cambia el nombre según el puerto, así que se reconoce por el tipo.</summary>
+    public const string PorUsb = "Tablet por USB";
+
+    public static bool EsAnclajeUsb(string descripcion) =>
+        new[] { "Remote NDIS", "RNDIS", "UsbNcm", "USB NCM", "Internet Sharing Device" }.Any(x => descripcion.Contains(x, StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Las redes conectadas de este computador.</summary>
+    public static RedLocal[] Redes()
     {
         try
         {
             return [.. NetworkInterface.GetAllNetworkInterfaces().Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
-                .SelectMany(n => n.GetIPProperties().UnicastAddresses.Where(u => u.Address.AddressFamily == AddressFamily.InterNetwork).Select(u => (n.Name, u.Address.ToString())))];
+                .SelectMany(n => n.GetIPProperties().UnicastAddresses.Where(u => u.Address.AddressFamily == AddressFamily.InterNetwork)
+                    .Select(u => new RedLocal(EsAnclajeUsb(n.Description) ? PorUsb : n.Name, u.Address.ToString(), n.Name)))];
         }
         catch (NetworkInformationException) { return []; }
     }
+
+    /// <summary>De dónde salen las redes. Las pruebas ponen unas inventadas.</summary>
+    public Func<RedLocal[]> VerRedes { get; init; } = Redes;
+    /// <summary>Cada cuánto se mira si una red elegida apareció, se fue o cambió de dirección. El anclaje USB cambia casi siempre.</summary>
+    public int MirarRedMs { get; init; } = 2000;
+
+    private string? Direccion(string red) => VerRedes().FirstOrDefault(r => r.Nombre == red || r.Adaptador == red)?.Ip;
 
     private void Guardar(AjustesServidor a)
     {
@@ -190,9 +211,12 @@ public sealed partial class Servidor : IDisposable
     private void Abrir()
     {
         _corte = new();
-        var (c, puerto, red) = (_corte.Token, _a.Puerto, _a.Red);
+        var (c, puerto) = (_corte.Token, _a.Puerto);
         Estado = "Abriendo…";
-        _ = Task.Run(() => Atender(puerto, red, c));
+        // cada red se atiende aparte: si una no está, las demás siguen
+        string[] redes = _a.Redes.Count == 0 ? [""] : [.. _a.Redes];
+        _frentes.Clear();
+        foreach (string red in redes) { _frentes[red] = new(false, false, "Abriendo…"); _ = Task.Run(() => Atender(puerto, red, redes.Length > 1, c)); }
         _ = Task.Run(() => Publicar(c));
     }
 
@@ -201,38 +225,58 @@ public sealed partial class Servidor : IDisposable
         _corte?.Cancel();
         _corte = null;
         foreach (var x in _clientes.ToArray()) x.Cortar();
+        _frentes.Clear();
         (Abierto, Estado, _reloj, _secciones) = (false, estado, null, []);
     }
 
-    private async Task Atender(int puerto, string red, CancellationToken c)
+    /// <summary>Cómo va una de las redes. Falta: la red no está conectada, que con un cable es normal.</summary>
+    private sealed record Frente(bool Abierto, bool Falta, string Estado);
+    private readonly Dictionary<string, Frente> _frentes = [];
+
+    private void Contar(string red, Frente f, CancellationToken c)
+    {
+        lock (_llave)
+        {
+            if (c.IsCancellationRequested) return;
+            _frentes[red] = f;
+            var abiertos = _frentes.Values.Where(x => x.Abierto).ToArray();
+            // con alguna abierta, una red desconectada no es un problema; otra falla sí se cuenta
+            var peor = _frentes.Values.FirstOrDefault(x => !x.Abierto && !x.Falta) ?? _frentes.Values.FirstOrDefault(x => !x.Abierto);
+            (Abierto, Estado) = (abiertos.Length > 0, peor is null || abiertos.Length > 0 && (peor.Falta || peor.Estado == "Abriendo…") ? abiertos.MaxBy(x => x.Estado.Length)!.Estado : peor.Estado);
+        }
+    }
+
+    private async Task Atender(int puerto, string red, bool hayOtras, CancellationToken c)
     {
         bool avisado = false;
         while (!c.IsCancellationRequested)
         {
             TcpListener? tcp = null;
             Socket? udp = null;
+            bool falta = false;
+            using var vuelta = CancellationTokenSource.CreateLinkedTokenSource(c);
             try
             {
-                var ip = red == "" ? IPAddress.Any : Redes().FirstOrDefault(r => r.Red == red) is { Ip: { } suya } ? IPAddress.Parse(suya) : throw new IOException($"la red «{red}» no está conectada");
+                string? suya = red == "" ? null : Direccion(red);
+                if (red != "" && suya is null) { falta = true; throw new IOException($"la red «{red}» no está conectada"); }
+                var ip = suya is null ? IPAddress.Any : IPAddress.Parse(suya);
                 tcp = new TcpListener(ip, puerto) { ExclusiveAddressUse = true };
                 tcp.Start(MaximoSinEntrar);
                 try
                 {
                     udp = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp) { ExclusiveAddressUse = true };
                     // fuera de Windows, un puerto abierto en una sola dirección no oye las preguntas a toda la red
-                    udp.Bind(new IPEndPoint(OperatingSystem.IsWindows() ? ip : IPAddress.Any, puerto));
-                    _ = Task.Run(() => Contestar(udp, puerto, c), c);
+                    udp.Bind(new IPEndPoint(OperatingSystem.IsWindows() || hayOtras ? ip : IPAddress.Any, puerto));
+                    var boca = udp;
+                    _ = Task.Run(() => Contestar(boca, puerto, vuelta.Token), c);
                 }
                 catch (SocketException) { udp?.Dispose(); udp = null; }
-                lock (_llave)
-                {
-                    if (c.IsCancellationRequested) return;
-                    (Abierto, Estado) = (true, udp is null ? $"Atendiendo en el puerto {puerto}. Las tablets no lo encuentran solas: escribe la IP a mano" : $"Atendiendo en el puerto {puerto}");
-                }
+                Contar(red, new(true, false, udp is null ? $"Atendiendo en el puerto {puerto}. Las tablets no lo encuentran solas: escribe la IP a mano" : $"Atendiendo en el puerto {puerto}"), c);
                 avisado = false;
+                if (suya is not null) _ = Task.Run(() => Vigilar(red, suya, vuelta), c);
                 while (true)
                 {
-                    var s = await tcp.AcceptSocketAsync(c);
+                    var s = await tcp.AcceptSocketAsync(vuelta.Token);
                     lock (_llave)
                     {
                         if (c.IsCancellationRequested || _clientes.Count(x => !x.Dentro) >= MaximoSinEntrar) { s.Dispose(); continue; }
@@ -242,18 +286,29 @@ public sealed partial class Servidor : IDisposable
                     }
                 }
             }
-            catch (OperationCanceledException) { return; }
+            catch (OperationCanceledException) { if (c.IsCancellationRequested) return; continue; }       // la red cambió: se abre otra vez donde esté
             catch (Exception e) when (e is SocketException or IOException or FormatException)
             {
                 if (c.IsCancellationRequested) return;
                 string porque = e is SocketException { SocketErrorCode: SocketError.AddressAlreadyInUse or SocketError.AccessDenied } ? $"otro programa usa el puerto {puerto}" : e.Message;
-                lock (_llave) if (!c.IsCancellationRequested) (Abierto, Estado) = (false, $"No está atendiendo: {porque}. Se sigue intentando");
-                if (!avisado) _c.Anotar(Nivel.Error, $"El servidor para tablets no está atendiendo: {porque}");
+                Contar(red, new(false, falta, $"No está atendiendo: {porque}. Se sigue intentando"), c);
+                if (!avisado) _c.Anotar(falta && hayOtras ? Nivel.Info : Nivel.Error, falta && hayOtras ? $"Servidor para tablets: {porque}. Atiende por las otras" : $"El servidor para tablets no está atendiendo: {porque}");
                 avisado = true;
             }
-            finally { tcp?.Dispose(); udp?.Dispose(); }
-            try { await Task.Delay(5000, c); } catch (OperationCanceledException) { return; }
+            finally { tcp?.Dispose(); udp?.Dispose(); try { vuelta.Cancel(); } catch (ObjectDisposedException) { } }
+            try { await Task.Delay(falta ? MirarRedMs : 5000, c); } catch (OperationCanceledException) { return; }
         }
+    }
+
+    /// <summary>Un puerto abierto en una dirección que ya no existe no avisa: se quedaría sordo al volver a conectar el cable.</summary>
+    private async Task Vigilar(string red, string ip, CancellationTokenSource vuelta)
+    {
+        try
+        {
+            var c = vuelta.Token;
+            while (true) { await Task.Delay(MirarRedMs, c); if (Direccion(red) != ip) { vuelta.Cancel(); return; } }
+        }
+        catch (Exception e) when (e is OperationCanceledException or ObjectDisposedException) { }
     }
 
     /// <summary>Una tablet pregunta a toda la red quién es CueLine. Se le contesta solo a ella.</summary>

@@ -350,6 +350,44 @@ internal static class PruebasServidor
             s2.Encender(false);
             es(s2.Estado == "Apagado" && !s2.Ajustes.Encendido, "apagar");
         }
+        // ---------- varias redes ----------
+        {
+            // 127.0.0.1 hace de wifi, y las otras, de las direcciones que va teniendo el cable USB
+            RedLocal wifi = new("Wi-Fi", "127.0.0.1", "Wi-Fi"), sonido = new("SoundGrid", "127.0.0.9", "SoundGrid");
+            RedLocal Cable(string ip) => new(Servidor.PorUsb, ip, "Ethernet 5");
+            RedLocal[] hay = [wifi, sonido];
+            bool Oye(string ip) { try { using var k = new TcpClient(); return k.ConnectAsync(ip, p).Wait(500); } catch (AggregateException) { return false; } }
+            async Task<bool> Contesta(string ip)
+            {
+                using var u = new UdpClient(new IPEndPoint(IPAddress.Parse("127.0.0.1"), 0));
+                await u.SendAsync(Encoding.ASCII.GetBytes("CUELINE?"), ip, p);
+                try { await u.ReceiveAsync().WaitAsync(TimeSpan.FromMilliseconds(600)); return true; } catch (Exception e) when (e is TimeoutException or SocketException) { return false; }
+            }
+            File.WriteAllText(Path.Combine(carpeta, "servidor.json"), "{\"encendido\":false,\"red\":\"Wi-Fi\"}");
+            using (var s4 = new Servidor(c, tarjetas, carpeta, "1.0.0", "PC") { VerRedes = () => hay, MirarRedMs = 100, SilencioMs = 60000 })
+            {
+                es(s4.Ajustes.Redes.SequenceEqual(["Wi-Fi"]) && s4.Ajustes.Red == "", "la red elegida en la 1.1 se conserva");
+                s4.Configurar(p, "Wi-Fi", Servidor.PorUsb);
+                s4.Encender(true);
+                es(await hasta(() => s4.Abierto, 3000) && Oye("127.0.0.1"), "atiende por el wifi aunque el cable no esté");
+                es(await hasta(() => s4.Estado == $"Atendiendo en el puerto {p}", 2000), "el cable suelto no es una falla: " + s4.Estado);
+                es(!Oye("127.0.0.9") && !await Contesta("127.0.0.9"), "por la red de sonido no atiende");
+                using var mia = new TabletFalsa(p);
+                es((string)(await mia.Vincular("tablet-redes", s4.Agregar()))!["tipo"]! == "adentro", "entra por el wifi");
+                hay = [wifi, sonido, Cable("127.0.0.2")];
+                es(await hasta(() => Oye("127.0.0.2"), 3000) && await Contesta("127.0.0.2"), "al conectar el cable atiende también por él");
+                hay = [wifi, sonido, Cable("127.0.0.3")];
+                es(await hasta(() => Oye("127.0.0.3"), 3000) && !Oye("127.0.0.2"), "si el cable cambia de dirección, lo sigue");
+                hay = [wifi, sonido];
+                es(await hasta(() => !Oye("127.0.0.3"), 3000) && s4.Abierto && Oye("127.0.0.1"), "al soltar el cable sigue por el wifi");
+                es(s4.Conectadas.Length == 1, "la tablet del wifi nunca se cortó");
+                s4.Configurar(p, "Ethernet 5"); hay = [wifi, sonido, Cable("127.0.0.2")];
+                es(await hasta(() => Oye("127.0.0.2"), 3000) && !Oye("127.0.0.1"), "el cable elegido antes por su nombre de Windows también sirve");
+                es(s4.Ajustes.Redes.SequenceEqual(["Ethernet 5"]), "guarda las redes");
+            }
+            using (var s5 = new Servidor(c, tarjetas, carpeta, "1.0.0", "PC")) es(s5.Ajustes.Redes.SequenceEqual(["Ethernet 5"]), "recuerda las redes");
+            es(Servidor.EsAnclajeUsb("Remote NDIS based Internet Sharing Device #2") && Servidor.EsAnclajeUsb("UsbNcm Host Device") && !Servidor.EsAnclajeUsb("Realtek USB GbE Family Controller"), "distingue el anclaje USB de un adaptador de red");
+        }
         File.WriteAllText(Path.Combine(carpeta, "servidor.json"), "{ dañado");
         using (var s3 = new Servidor(c, tarjetas, carpeta, "1.0.0")) es(!s3.Ajustes.Encendido && s3.Ajustes.Tablets.Count == 0, "con ajustes dañados queda apagado");
     }

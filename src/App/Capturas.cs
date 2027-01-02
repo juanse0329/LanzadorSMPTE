@@ -99,6 +99,14 @@ internal static class Capturas
         await Hasta(() => s.Abierto && p.Estado.Text.StartsWith("Encendido. Ninguna") && p.Direcciones.Children.Count > 0, "no encendió: " + s.Estado);
         p.Nombre.Text = "Mesa de video"; p.AlNombrar(p, new RoutedEventArgs());
         if (s.Equipo != "Mesa de video") throw new InvalidOperationException("No cambió el nombre");
+        System.Windows.Controls.CheckBox Red(string n) => p.Redes.Children.OfType<System.Windows.Controls.CheckBox>().First(x => System.Windows.Automation.AutomationProperties.GetName(x) == $"Red: {n}");
+        await Hasta(() => p.Redes.Children.Count >= 3, "no mostró las redes");
+        string una = s.VerRedes().First(r => !r.Ip.StartsWith("169.254.")).Nombre;
+        clic(Red(una)); await Hasta(() => s.Ajustes.Redes.SequenceEqual([una]) && s.Abierto && Red(una).IsChecked == true && Red("Todas las redes").IsChecked == false, "no eligió una red");
+        clic(Red(una)); if (s.Ajustes.Redes.Count != 1 || !p.Falla.IsVisible || Red(una).IsChecked != true) throw new InvalidOperationException("Servidor: dejó quitar la última red");
+        clic(Red(Servidor.PorUsb)); await Hasta(() => s.Ajustes.Redes.Count == 2 && s.Abierto && !p.Falla.IsVisible && p.Estado.Text.StartsWith("Encendido. Ninguna"), "no sumó el USB: " + s.Estado);
+        p.Redes.BringIntoView(); await Task.Delay(400); foto("servidor-redes");
+        clic(Red("Todas las redes")); await Hasta(() => s.Ajustes.Redes.Count == 0 && s.Abierto, "no volvió a todas las redes");
         clic(p.BotonAgregar);
         await Hasta(() => s.Pin.Length == 6 && p.CajaPin.IsVisible && p.Vence.Text.StartsWith("Vence en"), "no mostró el PIN");
         p.CajaPin.BringIntoView(); await Task.Delay(400); foto("servidor-pin");

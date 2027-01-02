@@ -89,3 +89,5 @@ Aprobadas por el Product Owner el 2026-12-22, en conversación.
 | D087 | Los editores del computador también preguntan si alguien cambió o borró lo mismo mientras estaba abierto. Completa D083 | APPROVED |
 | D088 | El nivel de entrada, al escuchar el simulador, sigue el volumen y el silencio de salida. La lectura del SMPTE interno no depende de ese volumen | APPROVED |
 | D089 | En vivo, cada cue tiene «Desactivar» o «Activar» al lado de «Lanzar», en el PC y en la tablet | APPROVED |
+| D090 | Las apps buscan versiones nuevas al abrir y cada 20 minutos, no cada seis horas; el PC, solo sin SMPTE. Al integrar se publica lo que ya se probó en la rama, sin repetir las pruebas si los archivos son los mismos. Cambia D053 en la frecuencia | APPROVED |
+| D091 | El servidor para tablets puede atender por varias redes elegidas, por ejemplo el wifi y la tablet por USB, dejando fuera la de SoundGrid. Cada red se atiende aparte: si una no está, las demás siguen, y al volver se abre sola aunque cambie de dirección. El anclaje USB se reconoce por el tipo de adaptador, no por el nombre que le ponga Windows. No cambia el protocolo | APPROVED |

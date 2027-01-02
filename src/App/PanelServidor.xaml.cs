@@ -11,9 +11,9 @@ public partial class PanelServidor : UserControl
 {
     private const string Todas = "Todas las redes";
     private Servidor? _s;
-    private (string Red, string Ip)[] _redes = [];
+    private RedLocal[] _redes = [];
     private long _miradas = -10000;
-    private bool _mirando, _llenando;
+    private bool _mirando;
     private string? _huellaRedes, _huellaTablets;
 
     public PanelServidor() => InitializeComponent();
@@ -41,7 +41,7 @@ public partial class PanelServidor : UserControl
         if (pin != "") (Pin.Text, Vence.Text) = ($"{pin[..3]} {pin[3..]}", $"Vence en {s.PinSegundos / 60}:{s.PinSegundos % 60:00}");
 
         MirarRedes();
-        string h = $"{a.Red}|{a.Puerto}|" + string.Join("|", _redes);
+        string h = $"{string.Join(",", a.Redes)}|{a.Puerto}|" + string.Join("|", _redes.Select(r => $"{r.Nombre},{r.Ip},{r.Adaptador}"));
         if (h != _huellaRedes) { _huellaRedes = h; PintarRedes(a); }
         h = DateTime.Today + string.Join("|", a.Tablets.Select(t => $"{t.Id},{t.Nombre},{t.SoloVer},{t.Vista:yyyyMMddHHmm},{dentro.Any(d => d.Id == t.Id)}"));
         if (h != _huellaTablets) { _huellaTablets = h; PintarTablets(a, dentro); }
@@ -58,13 +58,35 @@ public partial class PanelServidor : UserControl
 
     private void PintarRedes(AjustesServidor a)
     {
-        _llenando = true;
-        string[] nombres = [Todas, .. _redes.Select(r => r.Red).Append(a.Red).Where(r => r != "").Distinct()];
-        Redes.ItemsSource = nombres;
-        Redes.SelectedItem = a.Red == "" ? Todas : a.Red;
-        _llenando = false;
+        // una red elegida por su nombre de Windows y la misma por USB son una sola
+        bool Es(RedLocal r, string n) => r.Nombre == n || r.Adaptador == n;
+        string Nombre(string n) => _redes.FirstOrDefault(r => Es(r, n))?.Nombre ?? n;
+        string[] elegidas = [.. a.Redes.Select(Nombre).Distinct()];
+        Redes.Children.Clear();
+        CheckBox Marca(string nombre, string? detalle, bool puesta)
+        {
+            var texto = new StackPanel();
+            texto.Children.Add(new TextBlock { Text = nombre, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (detalle is not null) texto.Children.Add(new TextBlock { Text = detalle, FontSize = 12, Foreground = B("Suave") });
+            var m = new CheckBox { Content = texto, IsChecked = puesta, Margin = new Thickness(0, 4, 0, 4) };
+            System.Windows.Automation.AutomationProperties.SetName(m, $"Red: {nombre}");
+            Redes.Children.Add(m);
+            return m;
+        }
+        Marca(Todas, null, elegidas.Length == 0).Click += (_, _) => Cambiar(() => Elegir([]));
+        foreach (string n in _redes.Select(r => r.Nombre).Append(Servidor.PorUsb).Concat(elegidas).Distinct().ToArray())
+        {
+            bool puesta = elegidas.Contains(n);
+            string ips = string.Join(", ", _redes.Where(r => r.Nombre == n).Select(r => r.Ip));
+            Marca(n, ips != "" ? ips : n == Servidor.PorUsb ? "Sin conectar. En la tablet, enciende el anclaje USB" : "Sin conectar", puesta).Click += (_, _) => Cambiar(() =>
+            {
+                string[] quedan = puesta ? [.. elegidas.Where(x => x != n)] : [.. elegidas, n];
+                if (quedan.Length == 0) throw new FormatException("Deja al menos una red marcada, o apaga el servidor.");
+                Elegir(quedan);
+            });
+        }
         Direcciones.Children.Clear();
-        foreach (var r in _redes.Where(r => a.Red == "" || r.Red == a.Red))
+        foreach (var r in _redes.Where(r => elegidas.Length == 0 || elegidas.Contains(r.Nombre)))
         {
             string ip = $"{r.Ip}:{a.Puerto}";
             var copiar = new Button { Content = "Copiar", Margin = new Thickness(8, 0, 0, 0) };
@@ -72,10 +94,10 @@ public partial class PanelServidor : UserControl
             DockPanel.SetDock(copiar, Dock.Right);
             var texto = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
             texto.Children.Add(new TextBlock { Text = ip, FontFamily = (FontFamily)FindResource("Numeros"), FontSize = 15 });
-            if (a.Red == "") texto.Children.Add(new TextBlock { Text = r.Red, Foreground = B("Suave"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
+            if (elegidas.Length != 1) texto.Children.Add(new TextBlock { Text = r.Nombre, Foreground = B("Suave"), FontSize = 12, TextTrimming = TextTrimming.CharacterEllipsis });
             Direcciones.Children.Add(new DockPanel { Margin = new Thickness(0, 4, 0, 4), Children = { copiar, texto } });
         }
-        if (Direcciones.Children.Count == 0) Direcciones.Children.Add(new TextBlock { Text = "Esta red no está conectada.", Foreground = B("Aviso") });
+        if (Direcciones.Children.Count == 0) Direcciones.Children.Add(new TextBlock { Text = elegidas.Length > 1 ? "Ninguna de esas redes está conectada." : "Esta red no está conectada.", Foreground = B("Aviso") });
     }
 
     private void PintarTablets(AjustesServidor a, (string Id, string Nombre, string Ip)[] dentro)
@@ -136,9 +158,7 @@ public partial class PanelServidor : UserControl
     internal void AlNombrar(object s, RoutedEventArgs e) { _s?.Nombrar(Nombre.Text); if (_s is not null) Nombre.Text = _s.Equipo; }
     private void AlTeclaNombre(object s, KeyEventArgs e) { if (e.Key == Key.Enter) { AlNombrar(s, e); e.Handled = true; } }
 
-    private void AlElegirRed(object s, SelectionChangedEventArgs e)
-    {
-        if (_llenando || Redes.SelectedItem is not string r) return;
-        Intentar(() => _s!.Configurar(_s.Ajustes.Puerto, r == Todas ? "" : r));
-    }
+    /// <summary>Repinta siempre: si no se pudo, la marca vuelve a como estaba.</summary>
+    private void Cambiar(Action hacer) { _huellaRedes = null; Intentar(hacer); }
+    private void Elegir(string[] redes) { _s!.Configurar(_s.Ajustes.Puerto, redes); }
 }
