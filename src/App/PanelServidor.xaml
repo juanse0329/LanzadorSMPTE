@@ -9,9 +9,9 @@
     <StackPanel x:Name="Abierto" Visibility="Collapsed">
       <TextBlock Text="Nombre que se ve en la tablet" Style="{StaticResource Etiqueta}"/>
       <TextBox x:Name="Nombre" MaxLength="40" LostKeyboardFocus="AlNombrar" KeyDown="AlTeclaNombre" AutomationProperties.Name="Nombre que se ve en la tablet"/>
-      <TextBlock Text="Red" Style="{StaticResource Etiqueta}"/>
-      <ComboBox x:Name="Redes" HorizontalAlignment="Stretch" SelectionChanged="AlElegirRed" AutomationProperties.Name="Red para las tablets"/>
-      <TextBlock Text="Elige el Wi‑Fi de las tablets, no la red de SoundGrid." TextWrapping="Wrap" Foreground="{StaticResource Suave}" Margin="0,6,0,0"/>
+      <TextBlock Text="Redes para las tablets" Style="{StaticResource Etiqueta}"/>
+      <StackPanel x:Name="Redes"/>
+      <TextBlock Text="Marca el Wi‑Fi de las tablets y el USB si vas a usar el cable. Deja sin marcar la red de SoundGrid." TextWrapping="Wrap" Foreground="{StaticResource Suave}" Margin="0,6,0,0"/>
       <TextBlock Text="Para conectarse a mano" Style="{StaticResource Etiqueta}"/>
       <StackPanel x:Name="Direcciones"/>
       <TextBlock Text="Tablets" Style="{StaticResource Etiqueta}"/>
