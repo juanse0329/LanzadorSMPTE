@@ -332,7 +332,7 @@ private fun BarraEscena(servidor: Servidor, sesion: Sesion, e: Estado, buscando:
         }
         if (e.show.sinGuardar) Boton("Guardar", estilo = Estilo.Aviso, activo = !e.soloVer) { sesion.pedir(Orden.GuardarEscena) } else Texto("Guardado", 15, color = Tono.suave)
         Box(Modifier.weight(1f))
-        Boton(servidor.equipo.nombre) { if (servidor is ServidorDemo) menuDemo(capas, servidor, act, alSalir, alReiniciar) else menuEquipo(capas, servidor, act, alSalir) }
+        Boton(servidor.equipo.nombre + if (e.camino.texto == "") "" else " · ${e.camino.texto}") { if (servidor is ServidorDemo) menuDemo(capas, servidor, act, alSalir, alReiniciar) else menuEquipo(capas, servidor, act, alSalir) }
         BotonIcono(Trazo.buscar, if (buscando) "Cerrar la búsqueda" else "Buscar y ordenar canciones", alTocar = alBuscar)
         if (cabe) BotonesDeshacer(sesion, e, !e.soloVer)
         Boton("+ Canción", activo = !e.soloVer) { capas.abrir(560.dp) { EditorCancion(servidor, sesion, null) } }
@@ -351,7 +351,7 @@ private fun menuDemo(capas: Capas, s: ServidorDemo, act: Actualizador, alSalir: 
 private fun menuEquipo(capas: Capas, s: Servidor, act: Actualizador, alSalir: () -> Unit) = capas.elegir(s.equipo.nombre, listOf(
     Opcion("Cambiar de servidor", "El show sigue en ${s.equipo.nombre}", hacer = alSalir),
     opcionActualizar(capas, act, "Al actualizar se cierra la app. El show sigue en el computador."),
-    Opcion("Datos de la conexión") { capas.decir(s.equipo.nombre, "IP ${s.equipo.ip}, puerto ${s.equipo.puerto}\nCueLine ${s.equipo.version}") },
+    Opcion("Datos de la conexión") { capas.decir(s.equipo.nombre, (if (s.equipo.camino.texto == "") "" else "Por ${s.equipo.camino.texto}\n") + "IP ${s.equipo.ip}, puerto ${s.equipo.puerto}\nCueLine ${s.equipo.version}") },
 ))
 
 private fun opcionActualizar(capas: Capas, act: Actualizador, aviso: String) = Opcion(act.nueva?.let { "Actualizar a ${it.nombre}…" } ?: "Buscar actualizaciones…", "La app también las busca sola") {

@@ -233,7 +233,7 @@ class Recorrido {
         texto("PIN de PC de prueba"); Thread.sleep(500)
         fun pin(p: String) { nombre("PIN").text = p; Thread.sleep(500); tocar(texto("Entrar")) }
         pin(if (pc("pin") == "000000") "000001" else "000000"); texto("Ese no es el PIN."); foto("62-pin"); pin(pc("pin"))
-        texto("Canción uno"); texto("PC de prueba"); Thread.sleep(1500); foto("63-panel-real")
+        texto("Canción uno"); texto("PC de prueba · Wifi"); Thread.sleep(1500); foto("63-panel-real")
 
         // automático, y el cue que suena queda arriba
         tocar(texto("Bloqueado")); texto("Automático"); check(pc("automatico") == "True") { "El computador sigue bloqueado" }

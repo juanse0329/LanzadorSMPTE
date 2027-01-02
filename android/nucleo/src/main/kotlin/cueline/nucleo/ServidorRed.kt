@@ -8,7 +8,6 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -25,7 +24,7 @@ import java.util.concurrent.atomic.AtomicLong
 class ServidorRed internal constructor(private val red: Red, equipo: Equipo, private val alAnotar: (Equipo, Nota) -> Unit) : Servidor {
     override var equipo: Equipo = equipo
         private set
-    private val _estado = MutableStateFlow(Estado(show = Show(escenas = listOf(Escena("")), orden = red.memoria.leer("orden") ?: "hora")))
+    private val _estado = MutableStateFlow(Estado(show = Show(escenas = listOf(Escena("")), orden = red.memoria.leer("orden") ?: "hora"), camino = equipo.camino))
     private val _reloj = MutableStateFlow(Reloj())
     override val estado: StateFlow<Estado> = _estado
     override val reloj: StateFlow<Reloj> = _reloj
@@ -37,6 +36,9 @@ class ServidorRed internal constructor(private val red: Red, equipo: Equipo, pri
     private val esperan = ConcurrentHashMap<Long, CompletableDeferred<Datos>>()
     private val cuenta = AtomicLong()
     @Volatile private var linea: Linea? = null
+    /** La conexión por un camino mejor, mientras se abre. Nula por dentro si no se pudo. */
+    @Volatile private var cambio: CompletableDeferred<Linea?>? = null
+    private var proximoIntento = 0.0
     /** Diferencia con el reloj del computador, para decir en su hora cuándo se dio cada orden. */
     @Volatile private var diferencia = Double.NEGATIVE_INFINITY
     @Volatile private var ultimoReloj = 0.0
@@ -56,6 +58,9 @@ class ServidorRed internal constructor(private val red: Red, equipo: Equipo, pri
         ambito.launch { while (isActive) { delay(12); if (_estado.value.enlace == Enlace.Conectado && listo.isCompleted) { val h = fluido.ver(diferencia + ahora()); if (h != _reloj.value.hora) _reloj.update { it.copy(hora = h) } } } }
         // sin la hora por 2 segundos no se sabe qué pasa en el show: la pantalla no debe hacer creer que sí
         ambito.launch { while (isActive) { delay(200); if (_estado.value.enlace == Enlace.Conectado && listo.isCompleted && ahora() - ultimoReloj > 2000) perdido("") } }
+        // un cable que se suelta no siempre avisa: se mira si sigue ahí
+        ambito.launch { while (isActive) { delay(400); val l = linea; if (l != null && !red.llega(equipo)) l.cerrar() } }
+        ambito.launch { while (isActive) { delay(1000); mejorar() } }
         return withTimeoutOrNull(12000) { listo.await() } != null
     }
 
@@ -66,9 +71,11 @@ class ServidorRed internal constructor(private val red: Red, equipo: Equipo, pri
         while (true) {
             atender(l)
             l.cerrar(); linea = null
-            perdido("")
+            val nueva = cambio?.await(); cambio = null
+            if (nueva == null) perdido("")
             esperan.keys.toList().forEach { n -> esperan.remove(n)?.complete(mapOf("no" to "Se cortó la conexión y no se sabe si se hizo. Revisa antes de repetirlo.")) }
-            l = volver() ?: return
+            l = nueva ?: volver() ?: return
+            _estado.update { it.copy(camino = equipo.camino) }
         }
     }
 
@@ -83,12 +90,33 @@ class ServidorRed internal constructor(private val red: Red, equipo: Equipo, pri
         } catch (_: IOException) { }
     }
 
+    private fun quieto(): Boolean { val r = _reloj.value; return _estado.value.enlace == Enlace.Conectado && listo.isCompleted && hayShow && esperan.isEmpty() && (r.sinSenal || r.enPausa) }
+
+    /** Si apareció un camino mejor, como el cable USB, se pasa a él. Solo con el SMPTE quieto y sin órdenes en camino. */
+    private suspend fun mejorar() {
+        val l = linea ?: return
+        if (!quieto() || ahora() < proximoIntento) return
+        val mejores = red.vias().filter { it.camino < equipo.camino }.ifEmpty { return }
+        proximoIntento = ahora() + 10000
+        val e = red.hallar(equipo, mejores) ?: return
+        if (!quieto()) return
+        val c = CompletableDeferred<Linea?>()
+        cambio = c
+        try {
+            // el computador cierra la conexión vieja al entrar por la nueva: vivir() espera aquí a saber cuál sigue
+            if (linea !== l) return
+            val x = red.llamar(e.ip, e.puerto, esperado = equipo.id)
+            if (x is Red.Llamada.Dentro) { equipo = x.equipo; if (c.complete(x.linea)) l.cerrar() else x.linea.cerrar() }
+        } finally { c.complete(null) }
+    }
+
     /** Insiste cada segundo. Nulo si hace falta la persona. */
     private suspend fun volver(): Linea? {
         var intento = 0
         while (true) {
             delay(if (intento == 0) 300 else 1000)
-            when (val x = red.llamar(equipo.ip, equipo.puerto, esperado = equipo.id)) {
+            val llega = red.llega(equipo)
+            if (!llega) perdido("") else when (val x = red.llamar(equipo.ip, equipo.puerto, esperado = equipo.id)) {
                 is Red.Llamada.Dentro -> { equipo = x.equipo; return x.linea }
                 is Red.Llamada.No -> {
                     if (x.motivo in listOf("clave", "version")) {
@@ -96,10 +124,10 @@ class ServidorRed internal constructor(private val red: Red, equipo: Equipo, pri
                         return null
                     }
                     perdido(if (x.motivo in listOf("lleno", "apagado", "otro")) x.porque else "")
-                    // quizá le cambiaron la dirección
-                    if (++intento % 4 == 0) red.buscar(equipo.puerto).toList().find { it.id == equipo.id }?.let { equipo = it }
                 }
             }
+            // quizá le cambiaron la dirección, o ahora se llega por otra red. Si se fue la red por donde estaba, se busca enseguida
+            if (++intento % 4 == 0 || !red.cerca(equipo)) red.hallar(equipo)?.let { if (it.ip != equipo.ip) intento = 0; equipo = it }
         }
     }
 

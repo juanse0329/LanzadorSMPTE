@@ -58,7 +58,14 @@ fun Buscar(alDemo: () -> Unit, alEntrar: (Servidor) -> Unit) {
         while (true) {
             buscando = true
             val ahora = mutableListOf<Equipo>()
-            red.buscar().collect { e -> ahora.removeAll { it.id == e.id }; ahora.add(e); val i = vistos.indexOfFirst { it.id == e.id }; if (i < 0) vistos.add(e) else if (vistos[i] != e) vistos[i] = e }
+            red.buscar().collect { e ->
+                // en dos redes a la vez, queda la mejor: por el cable USB antes que por el wifi
+                if (ahora.any { it.id == e.id && it.camino < e.camino }) return@collect
+                ahora.removeAll { it.id == e.id }; ahora.add(e)
+                val i = vistos.indexOfFirst { it.id == e.id }; if (i < 0) vistos.add(e) else if (vistos[i] != e && e.camino <= vistos[i].camino) vistos[i] = e
+            }
+            // el que se fue de la red mejor queda con la que todavía contesta
+            ahora.forEach { e -> val i = vistos.indexOfFirst { it.id == e.id }; if (i >= 0 && vistos[i] != e) vistos[i] = e }
             vistos.removeAll { v -> ahora.none { it.id == v.id } }
             buscando = false
             // con calma: es un mensaje pequeño, pero por la misma red puede ir el audio
@@ -90,10 +97,10 @@ fun Buscar(alDemo: () -> Unit, alEntrar: (Servidor) -> Unit) {
                 if (buscando || entrando != null) Latido()
                 Texto(entrando?.let { "Entrando a ${it.nombre}" } ?: if (vistos.isNotEmpty()) "Elige un servidor" else if (buscando) "Buscando CueLine en la red" else "No se encontró ningún computador", 20, FontWeight.SemiBold)
             }
-            if (vistos.isEmpty() && !buscando) { Espacio(6.dp); Texto("La tablet y el computador deben estar en la misma red, y el servidor para tablets encendido en CueLine.", 15, color = Tono.suave, lineas = 3, centro = true) }
+            if (vistos.isEmpty() && !buscando) { Espacio(6.dp); Texto("La tablet y el computador deben estar en la misma red, o unidos por USB con el anclaje USB encendido en la tablet, y el servidor para tablets encendido en CueLine.", 15, color = Tono.suave, lineas = 3, centro = true) }
             Espacio(16.dp)
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                vistos.forEach { e -> Fila(e.nombre, "IP ${e.ip}, puerto ${e.puerto}", "CueLine ${e.version}", entrando == null) { tocar(e) } }
+                vistos.forEach { e -> Fila(e.nombre, "IP ${e.ip}, puerto ${e.puerto}", "CueLine ${e.version}" + if (e.camino.texto == "") "" else ", por ${e.camino.texto}", entrando == null) { tocar(e) } }
                 // los de antes también se ofrecen aunque no contesten: hay redes que no dejan preguntar
                 conocidos.filter { c -> vistos.none { it.id == c.id } }.forEach { e -> Fila(e.nombre, "IP ${e.ip}, puerto ${e.puerto}", if (buscando) "" else "No contesta por ahora", entrando == null, .6f) { tocar(e) } }
                 Fila(Demo.demo.nombre, "En esta tablet, para practicar sin computador", "", entrando == null, hacer = alDemo)

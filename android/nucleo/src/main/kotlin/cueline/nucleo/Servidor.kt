@@ -7,7 +7,10 @@ enum class Nivel { Info, Bien, Aviso, Error }
 data class Nota(val numero: Long, val hora: String, val nivel: Nivel, val texto: String)
 
 /** La información de red de un computador con CueLine. */
-data class Equipo(val nombre: String, val ip: String, val puerto: Int, val version: String, val demo: Boolean = false, val id: String = "")
+data class Equipo(val nombre: String, val ip: String, val puerto: Int, val version: String, val demo: Boolean = false, val id: String = "", val camino: Camino = Camino.Otro)
+
+/** Por dónde se llega a un computador. En orden: el primero se prefiere. texto: cómo se le dice a la persona; vacío si no se sabe. */
+enum class Camino(val texto: String) { Usb("USB"), Cable("Cable de red"), Wifi("Wifi"), Otro("") }
 
 /** Perdido: se está volviendo a conectar sola. Fuera: no va a volver sin la persona, por ejemplo si falta el PIN. */
 enum class Enlace { Conectado, Perdido, Fuera }
@@ -40,6 +43,8 @@ data class Estado(
     val enlace: Enlace = Enlace.Conectado,
     /** Por qué no hay conexión, si se sabe. */
     val porque: String = "",
+    /** Por dónde está conectada ahora. Puede cambiar sin que nadie lo pida, por ejemplo si se suelta el cable. */
+    val camino: Camino = Camino.Otro,
     /** El computador solo la deja mirar. */
     val soloVer: Boolean = false,
     val show: Show,
